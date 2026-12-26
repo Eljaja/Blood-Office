@@ -34,6 +34,22 @@ jobs:
           blood check
       - name: Test (VM engine)
         run: blood test --engine vm --all-reaching
+      - name: Probe ui.desktop C compile
+        shell: bash
+        run: |
+          python - <<'PY'
+          import glob, subprocess, sys
+          sys.path.insert(0, "scripts")
+          import windows_toolchain as wt
+          env = wt.make_env()
+          print("cc:", env["BLOOD_CC"])
+          print("include:", env["INCLUDE"])
+          src = glob.glob(".blood/pkgs/*/win/desktop_win.c")[0]
+          r = subprocess.run([env["BLOOD_CC"], "-c", src, "-o", "probe.obj", "-MD", "-MF", "probe.d"], env=env, capture_output=True, text=True)
+          print("rc:", r.returncode)
+          print(r.stdout[-3000:])
+          print(r.stderr[-3000:])
+          PY
       - name: Build native GUI
         shell: bash
         run: python scripts/windows_toolchain.py build -o blood-office.exe
