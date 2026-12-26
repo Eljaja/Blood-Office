@@ -1,63 +1,116 @@
-name: Windows
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  BLOOD_VERSION: 0.0.22
 
 jobs:
-  build-and-test:
+  windows:
+    name: Windows x64 (check, test, native build, OOXML validation)
     runs-on: windows-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - name: Install Blood 0.0.22
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Blood toolchain
+        id: blood-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/AppData/Local/Programs/Blood
+          key: blood-${{ runner.os }}-${{ runner.arch }}-${{ env.BLOOD_VERSION }}
+
+      - name: Install Blood ${{ env.BLOOD_VERSION }}
+        if: steps.blood-cache.outputs.cache-hit != 'true'
         shell: pwsh
         run: |
           for ($i = 1; $i -le 4; $i++) {
             try {
-              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.ps1" -OutFile install.ps1 -ErrorAction Stop
+              Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/v$env:BLOOD_VERSION/tools/install/install.ps1" -OutFile install.ps1 -ErrorAction Stop
               break
             } catch {
               if ($i -eq 4) { throw }
               Start-Sleep -Seconds 10
             }
           }
-          & ./install.ps1 -Version 0.0.22
+          & ./install.ps1 -Version $env:BLOOD_VERSION
+
       - name: Add Blood to PATH
         shell: bash
         run: echo "$LOCALAPPDATA/Programs/Blood/bin" >> "$GITHUB_PATH"
-      - name: Lock and check
+
+      - name: Resolve packages and type-check
+        shell: bash
         run: |
+          set -euo pipefail
           blood --version
           blood pkg lock
           blood check
-      - name: Test (VM engine)
+
+      - name: Lint
+        shell: bash
+        run: blood lint src/
+
+      - name: Unit and roundtrip tests (VM engine)
+        shell: bash
         run: blood test --engine vm --all-reaching
+
       - name: Build native GUI
         shell: bash
         run: python scripts/windows_toolchain.py build -o blood-office.exe
-      - name: Smoke test native binary
+
+      - name: Smoke test CLI and conversions
         shell: bash
         run: |
-          ./blood-office.exe --version
+          set -euo pipefail
+          ./blood-office.exe --version | tee version.txt
+          grep -q "Blood Office" version.txt
+          ./blood-office.exe --help | tee help.txt
+          grep -q "Usage:" help.txt
           ./blood-office.exe --write-samples target/ci-samples
-          ./blood-office.exe --convert target/ci-samples/sample.docx target/ci-samples/sample.pdf
-          test -s target/ci-samples/sample.pdf
-      - name: Validate generated OOXML
+          ./blood-office.exe --convert target/ci-samples/sample.docx target/ci-samples/converted.pdf
+          ./blood-office.exe --convert target/ci-samples/sample.xlsx target/ci-samples/converted.csv
+          ./blood-office.exe --convert target/ci-samples/sample.pptx target/ci-samples/converted.bslides
+          ./blood-office.exe --convert target/ci-samples/converted.bslides target/ci-samples/roundtrip.pptx
+          ./blood-office.exe --convert target/ci-samples/sample.bdoc target/ci-samples/roundtrip.docx
+          set +e
+          ./blood-office.exe --convert target/ci-samples/missing.docx target/ci-samples/out.pdf
+          missing_rc=$?
+          ./blood-office.exe --convert
+          usage_rc=$?
+          set -e
+          test "$missing_rc" -eq 1
+          test "$usage_rc" -eq 2
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate OOXML, CSV, Markdown, JSON and PDF with third-party parsers
         shell: bash
         run: |
-          ./blood-office.exe --write-samples target/ci-samples
-          python -m pip install --quiet python-docx openpyxl python-pptx
-          python - <<'PY'
-          import docx, openpyxl, pptx
-          d = docx.Document("target/ci-samples/sample.docx")
-          wb = openpyxl.load_workbook("target/ci-samples/sample.xlsx")
-          prs = pptx.Presentation("target/ci-samples/sample.pptx")
-          print(f"OOXML OK: docx {len(d.paragraphs)} paragraphs, xlsx sheets {wb.sheetnames}, pptx {len(prs.slides)} slides")
-          PY
-      - name: Upload Windows build artifact
+          set -euo pipefail
+          python -m pip install --quiet --disable-pip-version-check python-docx openpyxl python-pptx pypdf
+          python scripts/validate_samples.py target/ci-samples
+
+      - name: Upload Windows executable
         uses: actions/upload-artifact@v4
         with:
-          name: blood-office-windows-x86_64-ci
+          name: blood-office-windows-x86_64
           path: blood-office.exe
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,95 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and verify
+    uses: ./.github/workflows/windows.yml
+
+  publish:
+    name: Publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Windows executable
+        uses: actions/download-artifact@v4
+        with:
+          name: blood-office-windows-x86_64
+          path: dist/bin
+
+      - name: Assemble release archive
+        run: |
+          set -euo pipefail
+          pkg=dist/blood-office-windows-x86_64
+          mkdir -p "$pkg/examples"
+          cp dist/bin/blood-office.exe "$pkg/"
+          cp README.md LICENSE CHANGELOG.md "$pkg/"
+          cp examples/sample.docx examples/sample.xlsx examples/sample.pptx examples/sample.pdf examples/sample.csv examples/sample.md "$pkg/examples/"
+          (
+            cd dist
+            zip -r -X blood-office-windows-x86_64.zip blood-office-windows-x86_64 >/dev/null
+            sha256sum blood-office-windows-x86_64.zip > SHA256SUMS.txt
+          )
+          ls -lh dist/blood-office-windows-x86_64.zip dist/SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
+
+      - name: Compose release notes
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          python3 - "$tag" <<'PY' > dist/RELEASE_NOTES.md
+          import subprocess
+          import sys
+
+          tag = sys.argv[1]
+          try:
+              body = subprocess.run(
+                  [sys.executable, "scripts/release_notes.py", tag.lstrip("v")],
+                  capture_output=True, text=True, check=True,
+              ).stdout.strip()
+          except subprocess.CalledProcessError:
+              body = f"Blood Office {tag}"
+
+          footer = """
+
+          ### Download
+
+          | Asset | Description |
+          |---|---|
+          | `blood-office-windows-x86_64.zip` | Portable Windows 10/11 x64 build: `blood-office.exe`, README, LICENSE, CHANGELOG, and sample files |
+          | `SHA256SUMS.txt` | SHA-256 checksum of the Windows archive |
+
+          Verify the download with `certutil -hashfile blood-office-windows-x86_64.zip SHA256` on Windows, or `sha256sum -c SHA256SUMS.txt` on Linux and macOS.
+
+          **Requirements:** Windows 10/11 x86-64 with Direct3D 12 (hardware GPU or the built-in WARP software adapter). Blood is pre-alpha and pinned to `0.0.22`.
+          """
+          print(body + footer)
+          PY
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          gh release create "$tag" \
+            dist/blood-office-windows-x86_64.zip \
+            dist/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Blood Office ${tag}" \
+            --notes-file dist/RELEASE_NOTES.md \
+            --verify-tag
