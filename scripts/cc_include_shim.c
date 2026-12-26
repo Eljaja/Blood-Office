@@ -14,11 +14,16 @@
 
 int main(int argc, char **argv) {
     char self[MAX_PATH];
-    if (GetModuleFileNameA(NULL, self, MAX_PATH) == 0) return 2;
-    char *slash = strrchr(self, '\\');
-    if (slash == NULL) slash = strrchr(self, '/');
-    if (slash != NULL) strcpy(slash + 1, "clang.exe");
-    else strcpy(self, "clang.exe");
+    const char *real_cc = getenv("BLOOD_CC_REAL");
+    if (real_cc != NULL && *real_cc != '\0') {
+        strcpy(self, real_cc);
+    } else {
+        if (GetModuleFileNameA(NULL, self, MAX_PATH) == 0) return 2;
+        char *slash = strrchr(self, '\\');
+        if (slash == NULL) slash = strrchr(self, '/');
+        if (slash != NULL) strcpy(slash + 1, "clang.exe");
+        else strcpy(self, "clang.exe");
+    }
 
     const char *shim = getenv("BLOOD_CC_SHIM_INCLUDE");
     char flag[2048];
