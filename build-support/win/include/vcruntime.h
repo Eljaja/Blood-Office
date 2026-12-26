@@ -2,7 +2,10 @@
 #include <sal.h>
 #include <stdarg.h>
 #include <stddef.h>
-#include <stdint.h>
+#ifndef _UINTPTR_T_DEFINED
+#define _UINTPTR_T_DEFINED
+typedef __UINTPTR_TYPE__ uintptr_t;
+#endif
 #define _CRT_STRINGIZE(_Value) #_Value
 #define _CRT_STRINGIZEW(_Value) L#_Value
 #define _CRT_DEPRECATE_TEXT(_Text) __declspec(deprecated(_Text))
