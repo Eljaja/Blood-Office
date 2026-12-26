@@ -140,6 +140,35 @@ def build_crt_libraries(llvm: Path, sdk_root: Path, sdk_ver: str, env: dict[str,
     run_checked([llvm_lib, "/NOLOGO", "/llvmlibempty", f"/OUT:{legacy}"], env)
 
 
+def ensure_shim_launcher(llvm: Path, env: dict[str, str]) -> tuple[Path, Path]:
+    """Install the header shims under the clang resource dir (an admitted system
+    header root) and build the launcher that prepends them via -I."""
+    clang = str(llvm / "clang.exe")
+    resource = subprocess.run([clang, "-print-resource-dir"], capture_output=True, text=True, env=env)
+    shim_dir = Path(resource.stdout.strip()) / "include" / "blood_shims"
+    shim_dir.mkdir(parents=True, exist_ok=True)
+    for header in sorted(SHIM_INC.glob("*.h")):
+        dest = shim_dir / header.name
+        if not dest.exists() or dest.read_bytes() != header.read_bytes():
+            shutil.copyfile(header, dest)
+    launcher = WORK_DIR / "ccshim.exe"
+    src = ROOT / "scripts" / "cc_include_shim.c"
+    obj = CRT_OBJ_DIR / "ccshim.obj"
+    if not launcher.exists() or launcher.stat().st_mtime < src.stat().st_mtime:
+        run_checked([clang, "-O2", "-c", str(src), "-o", str(obj)], env)
+        run_checked([
+            str(llvm / "lld-link.exe"),
+            "/NOLOGO",
+            "/SUBSYSTEM:CONSOLE",
+            "/ENTRY:mainCRTStartup",
+            f"/OUT:{launcher}",
+            str(obj),
+            str(CRT_OBJ_DIR / "chkstk.obj"),
+            "kernel32.lib",
+        ], env)
+    return launcher, shim_dir
+
+
 def make_env() -> dict[str, str]:
     llvm = find_llvm_bin()
     sdk_root, sdk_ver = find_sdk()
@@ -153,13 +182,16 @@ def make_env() -> dict[str, str]:
     ]
     env["INCLUDE"] = ";".join(inc_dirs)
     env["PATH"] = str(llvm) + os.pathsep + env.get("PATH", "")
-    env["BLOOD_CC"] = str(llvm / "clang.exe")
     env["LIB"] = ";".join([
         str(CRT_LIB_DIR),
         str(sdk_root / "Lib" / sdk_ver / "ucrt" / "x64"),
         str(sdk_root / "Lib" / sdk_ver / "um" / "x64"),
     ])
     build_crt_libraries(llvm, sdk_root, sdk_ver, env)
+    launcher, shim_dir = ensure_shim_launcher(llvm, env)
+    env["BLOOD_CC"] = str(launcher)
+    env["BLOOD_CC_REAL"] = str(llvm / "clang.exe")
+    env["BLOOD_CC_SHIM_INCLUDE"] = str(shim_dir)
     return env
 
 
