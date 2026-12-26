@@ -46,8 +46,10 @@ jobs:
           blood build office.main -o blood-office.exe
           if ($LASTEXITCODE -ne 0) {
             if (Test-Path $env:BLOOD_CC_LOG) {
-              Write-Host "=== WRAPPER LOG TAIL ==="
-              Get-Content $env:BLOOD_CC_LOG | Select-Object -Last 60 | ForEach-Object { Write-Host $_ }
+              Write-Host "=== WRAPPER C CALLS ==="
+              $lines = Get-Content $env:BLOOD_CC_LOG
+              Write-Host "TOTAL_LINES=$($lines.Count)"
+              $lines | Where-Object { $_ -match "\.c\]|###|\[-E\]|-I" } | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
             }
             exit $LASTEXITCODE
           }
