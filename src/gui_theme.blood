@@ -2,14 +2,14 @@ namespace office
 
 pub fn ucol(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
 
-pub fn theme_bg() -> u32 { 0x15151Du32 }
-pub fn theme_panel() -> u32 { 0x1E1E28u32 }
-pub fn theme_ribbon() -> u32 { 0x23232Fu32 }
-pub fn theme_card() -> u32 { 0x2A2A38u32 }
-pub fn theme_hover() -> u32 { 0x353548u32 }
-pub fn theme_border() -> u32 { 0x3D3D52u32 }
+pub fn theme_bg() -> u32 { 0x101117u32 }
+pub fn theme_panel() -> u32 { 0x171922u32 }
+pub fn theme_ribbon() -> u32 { 0x1D1F2Au32 }
+pub fn theme_card() -> u32 { 0x262939u32 }
+pub fn theme_hover() -> u32 { 0x323650u32 }
+pub fn theme_border() -> u32 { 0x383C58u32 }
 pub fn theme_text() -> u32 { 0xF3F4F8u32 }
-pub fn theme_muted() -> u32 { 0x9FA6BCu32 }
+pub fn theme_muted() -> u32 { 0xAAB1C9u32 }
 pub fn theme_accent() -> u32 { 0xD62839u32 }
 
 pub fn st_tool(active: bool) -> ui.Style {
@@ -17,8 +17,8 @@ pub fn st_tool(active: bool) -> ui.Style {
         bg: .Some(ucol(if active { theme_accent() } else { theme_ribbon() }))
         hover_bg: .Some(ucol(if active { 0xE83849u32 } else { theme_hover() }))
         color: .Some(ucol(if active { 0xFFFFFFFFu32 } else { theme_text() }))
-        pad: ui.Insets.xy(10.0, 5.0)
-        radius: 6.0
+        pad: ui.Insets.xy(12.0, 6.0)
+        radius: 8.0
         font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
     }
 }
@@ -41,8 +41,8 @@ pub fn st_prim() -> ui.Style {
         bg: .Some(ucol(theme_accent()))
         hover_bg: .Some(ucol(0xEA394Bu32))
         color: .Some(ucol(0xFFFFFFu32))
-        pad: ui.Insets.xy(12.0, 5.0)
-        radius: 6.0
+        pad: ui.Insets.xy(15.0, 6.0)
+        radius: 8.0
         font: ui.Font.sized(12.0, ui.FACE_BOLD)
     }
 }
