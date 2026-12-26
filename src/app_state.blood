@@ -555,7 +555,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                     for i in 0..lines.len() {
                         if i != ix { kept.push(lines[i].clone()) }
                     }
-                    let joined = if kept.len() == 0 { "".clone() } else { std.text.join(kept, "
+                    let joined = if kept.len() == 0 { "" } else { std.text.join(kept, "
 ") }
                     s.slides.slides[s.slides.active].body = joined
                 }

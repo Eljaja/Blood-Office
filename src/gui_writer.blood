@@ -177,7 +177,7 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
             }
             lbl_b(mut v, "Text Color", theme_text(), 12.0)
             let swatches: [str; 6] = ["1E1E28", "B01E2E", "D62839", "2B6CB0", "2F855A", "6B46C1"]
-            let cur_color = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].color.clone() } else { "".clone() }
+            let cur_color = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].color.clone() } else { "" }
             let sw_st = v.style(st_box(theme_panel(), 0.0, 0.0, 0.0))
             v.row("w-swatches", ui.Box { w: .Fill, gap: 5.0, style: sw_st }) { mut v =>
                 for si in 0..6u64 {
@@ -201,7 +201,7 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
             v.field("w-find-f", "Find text", s.w_find, fspec, { move t => .WFindInput(t) })
             v.field("w-repl-f", "Replace with", s.w_repl, fspec, { move t => .WReplInput(t) })
             let matches = writer_find_paragraphs(s.writer, s.w_find).len()
-            let mtxt = if s.w_find.is_empty() { "".clone() } else { "${matches} paragraph(s) match" }
+            let mtxt = if s.w_find.is_empty() { "" } else { "${matches} paragraph(s) match" }
             lbl(mut v, mtxt, theme_muted(), 10.5)
             v.row("w-find-btns", ui.Box { w: .Fill, gap: 6.0, style: sw_st }) { mut v =>
                 sec_btn(mut v, "w-fnext", "Find Next", .WFindNext)
