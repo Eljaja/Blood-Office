@@ -40,6 +40,14 @@ jobs:
         env:
           BLOOD_CC_SHIM_INCLUDE: ${{ github.workspace }}\build-support\win\include
           BLOOD_CC_REAL: C:\Program Files\LLVM\bin\clang.exe
+          BLOOD_CC_LOG: ${{ runner.temp }}\ccwrap.log
         run: |
           $env:BLOOD_CC = "$env:RUNNER_TEMP\ccshim.exe"
           blood build office.main -o blood-office.exe
+          if ($LASTEXITCODE -ne 0) {
+            if (Test-Path $env:BLOOD_CC_LOG) {
+              Write-Host "=== WRAPPER LOG TAIL ==="
+              Get-Content $env:BLOOD_CC_LOG | Select-Object -Last 60 | ForEach-Object { Write-Host $_ }
+            }
+            exit $LASTEXITCODE
+          }

@@ -41,6 +41,16 @@ int main(int argc, char **argv) {
     for (int i = 1; i < argc; ++i) args[k++] = argv[i];
     args[k] = NULL;
 
+    const char *logp = getenv("BLOOD_CC_LOG");
+    if (logp != NULL && *logp != '\0') {
+        FILE *lf = fopen(logp, "a");
+        if (lf != NULL) {
+            fprintf(lf, "CALL self=%s argc=%d\n", self, argc);
+            for (int i = 0; i < argc; ++i) fprintf(lf, "  argv[%d]=[%s]\n", i, argv[i]);
+            fclose(lf);
+        }
+    }
+
     int rc = _spawnv(_P_WAIT, self, (const char *const *)args);
     free(args);
     return rc;
