@@ -80,6 +80,7 @@ jobs:
           grep -q "Blood Office" version.txt
           ./blood-office.exe --help | tee help.txt
           grep -q "Usage:" help.txt
+          python -c "import ctypes; n = ctypes.windll.shell32.ExtractIconExW(r'blood-office.exe', -1, None, None, 0); assert n >= 1, f'no icon resource: {n}'; print(f'embedded icon groups: {n}')"
           ./blood-office.exe --write-samples target/ci-samples
           ./blood-office.exe --convert target/ci-samples/sample.docx target/ci-samples/converted.pdf
           ./blood-office.exe --convert target/ci-samples/sample.xlsx target/ci-samples/converted.csv
