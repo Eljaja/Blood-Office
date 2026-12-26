@@ -47,8 +47,12 @@ def find_llvm_bin() -> Path:
         Path(r"C:\Program Files (x86)\LLVM\bin"),
         Path(os.environ.get("USERPROFILE", "")) / "scoop" / "apps" / "llvm" / "current" / "bin",
     ])
+    home = Path(os.environ.get("USERPROFILE", ""))
     for pattern in [
-        str(Path(os.environ.get("USERPROFILE", "")) / ".capy" / "work" / "llvm" / "*" / "bin"),
+        # Agent workspaces and per-user tool directories keep LLVM in hidden or local folders.
+        str(home / ".*" / "work" / "llvm" / "*" / "bin"),
+        str(home / ".local" / "llvm" / "*" / "bin"),
+        str(home / "llvm" / "*" / "bin"),
         r"C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\x64\bin",
         r"C:\Program Files (x86)\Microsoft Visual Studio\*\*\VC\Tools\Llvm\x64\bin",
     ]:
