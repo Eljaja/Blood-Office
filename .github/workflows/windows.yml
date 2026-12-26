@@ -26,5 +26,12 @@ jobs:
           blood check
       - name: Test (VM engine)
         run: blood test --engine vm --all-reaching
+      - name: Set up MSVC x64 environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
       - name: Build native GUI
+        env:
+          BLOOD_CC: C:\Program Files\LLVM\bin\clang.exe
+          PATH: C:\Program Files\LLVM\bin;${{ env.PATH }}
         run: blood build office.main -o blood-office.exe
