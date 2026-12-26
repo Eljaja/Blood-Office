@@ -620,10 +620,10 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
             let s = to_text(nth_scalar(args, 0))
             let st = to_num(nth_scalar(args, 1)).to_i64()
             let n = to_num(nth_scalar(args, 2)).to_i64()
-            if st < 1 || n <= 0 { return fv_str("".clone()) }
+            if st < 1 || n <= 0 { return fv_str("") }
             let start = utf8_prefix_len(s, (st - 1).to_u64())
             let end = utf8_prefix_len(s, (st - 1 + n).to_u64())
-            if start >= s.len() || end <= start { fv_str("".clone()) } else { fv_str(s[start..end].clone()) }
+            if start >= s.len() || end <= start { fv_str("") } else { fv_str(s[start..end].clone()) }
         }
         "FIND" | "SEARCH" => {
             let needle = to_text(nth_scalar(args, 0))
@@ -641,8 +641,10 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
         }
         "VALUE" => {
             let t = to_text(nth_scalar(args, 0)).trim()
-            let parsed = std.num.parse_f64(t) catch { _ => return fv_err("#VALUE!") }
-            fv_num(parsed)
+            match (try std.num.parse_f64(t)) {
+                .Ok(n) => fv_num(n)
+                .Err(_) => fv_err("#VALUE!")
+            }
         }
         "ISNUMBER" => fv_bool(nth_scalar(args, 0).kind == 0)
         "ISTEXT" => fv_bool(nth_scalar(args, 0).kind == 1)
