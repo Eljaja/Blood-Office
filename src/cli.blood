@@ -138,11 +138,11 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
     if args.is_empty() { return .None }
     let a0 = args[0]
     if a0 == "--version" || a0 == "-v" {
-        cli_out("Blood Office 0.2.0 (built with Blood 0.0.22)\n")?
+        cli_out("Blood Office ${app_version()} (built with Blood 0.0.22)\n")?
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office 0.2.0 - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc\n  Calc     .xlsx  .csv  .tsv  .bsheet\n  Slides   .pptx  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc\n  Calc     .xlsx  .csv  .tsv  .bsheet\n  Slides   .pptx  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {

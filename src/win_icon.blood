@@ -1,0 +1,9 @@
+namespace office
+
+extern service WindowIcon {
+    fn install() = "blood_office_install_window_icon"
+}
+
+pub fn install_window_icon() needs { WindowIcon } {
+    WindowIcon.install()
+}

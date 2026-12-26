@@ -41,6 +41,18 @@ test "apply_ui_msg slides insert theme layout and present nav" {
     assert s.slides.active == 2
 }
 
+test "headless capture suppresses the About modal from the brand badge" {
+    let s = initial_state(1)
+    s.headless = true
+    apply_ui_msg(mut s, .OpenModal("about"))
+    assert s.modal.is_empty()
+    apply_ui_msg(mut s, .OpenModal("new"))
+    assert s.modal == "new"
+    let s2 = initial_state(1)
+    apply_ui_msg(mut s2, .OpenModal("about"))
+    assert s2.modal == "about"
+}
+
 fn apply_ui_msg_copy(s: State, move msg: Msg) -> State {
     let local_s = s.clone()
     apply_ui_msg(mut local_s, move msg)

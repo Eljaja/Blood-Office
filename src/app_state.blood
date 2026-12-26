@@ -123,6 +123,8 @@ pub struct State {
     pub rename_buf: str = ""
     pub status: str = "Welcome to Blood Office — native Writer, Calc, and Slides in Blood."
     pub presenting: bool = false
+    /// True while running the offscreen `--headless-render` smoke capture.
+    pub headless: bool = false
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
@@ -258,9 +260,13 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .Noop => {}
         .SwitchApp(ix) => { s.active = ix; s.modal = ""; s.presenting = false }
         .OpenModal(name) => {
-            s.modal = name.clone()
-            if name == "rename_sheet" && s.calc.active < s.calc.sheets.len() {
-                s.rename_buf = s.calc.sheets[s.calc.active].name.clone()
+            // Offscreen smoke rendering sends Tab+Space to the first focusable control (the
+            // brand badge, which opens About). Skip that modal so captures stay unobstructed.
+            if !(s.headless && name == "about") {
+                s.modal = name.clone()
+                if name == "rename_sheet" && s.calc.active < s.calc.sheets.len() {
+                    s.rename_buf = s.calc.sheets[s.calc.active].name.clone()
+                }
             }
         }
         .CloseModal => { s.modal = "" }

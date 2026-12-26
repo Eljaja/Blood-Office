@@ -1,6 +1,6 @@
 Package {
     name: "bloodoffice"
-    version: "0.2.0"
+    version: "0.3.0"
     entry: "office.main"
     toolchain: "0.0.22"
     src: "src"
@@ -14,4 +14,15 @@ Package {
     test_deps: [
         Dep { name: "pdf", source: .Blood }
     ]
+    ffi: Ffi {
+        symbols: ["blood_office_install_window_icon"]
+        common: Link {
+            c_sources: ["build-support/icon/window_icon.c"]
+        }
+        windows: Link {
+            c_flags: ["-DWIN32_LEAN_AND_MEAN", "-DUNICODE", "-D_UNICODE"]
+            lib_dirs: ["assets/icon"]
+            libs: ["blood-office.res"]
+        }
+    }
 }

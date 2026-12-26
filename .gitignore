@@ -6,6 +6,7 @@ dist/
 *.exe
 *.pdb
 *.lib
+!assets/icon/blood-office.res.lib
 *.obj
 *.ilk
 *.map

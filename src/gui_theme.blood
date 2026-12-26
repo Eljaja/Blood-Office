@@ -16,7 +16,7 @@ pub fn theme_chrome() -> u32 { 0x1A1A24u32 }
 pub fn theme_desk() -> u32 { 0x2B2C39u32 }
 pub fn theme_input() -> u32 { 0x282836u32 }
 pub fn theme_present() -> u32 { 0x0B0B12u32 }
-pub fn app_version() -> str { "0.2.0" }
+pub fn app_version() -> str { "0.3.0" }
 
 pub fn st_tool(active: bool) -> ui.Style {
     ui.Style {

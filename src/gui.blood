@@ -63,7 +63,7 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
         v.col("modal-card", ui.Box { w: .Fixed(470.0), h: .Hug, gap: 12.0, style: card }) { mut v =>
             if s.modal == "about" {
                 lbl_b(mut v, "Blood Office", theme_text(), 22.0)
-                lbl(mut v, "Version 0.2.0 — written entirely in the Blood programming language.", theme_muted(), 12.0)
+                lbl(mut v, "Version ${app_version()} — written entirely in the Blood programming language.", theme_muted(), 12.0)
                 lbl(mut v, "Writer, Calc, and Slides sharing one native GPU-accelerated shell on Blood's ui toolkit (Direct3D 12 + DirectWrite on Windows).", theme_text(), 12.5)
                 lbl(mut v, "Formats: .docx, .xlsx, .pptx OpenXML, .pdf, .csv/.tsv, .md, and native .bdoc/.bsheet/.bslides JSON formats.", theme_text(), 12.0)
                 lbl(mut v, "Shortcuts: Ctrl+S Save  •  Ctrl+Z Undo  •  Ctrl+Y Redo  •  Arrows in Calc  •  Arrow keys & Esc in Present.", theme_muted(), 11.5)
@@ -136,13 +136,16 @@ pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.
     }
 }
 
-fn start_state(initial_tab: u64, present_mode: bool) -> State {
+fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.Env } {
     let st = initial_state(initial_tab)
     st.presenting = present_mode
+    let args = std.os.args()
+    for a in args { if a == "--headless-render" { st.headless = true } }
     st
 }
 
-pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Fs, ui.WindowHost, ui.desktop.Host } {
+pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, WindowIcon } {
+    install_window_icon()
     ui.app.run(
         "Blood Office",
         1440.0,
