@@ -612,6 +612,38 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
             let len = if n > s.len() { s.len() } else { n }
             fv_str(s[s.len() - len..s.len()].clone())
         }
+        "IFERROR" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { nth_scalar(args, 1) } else { v }
+        }
+        "MID" => {
+            let s = to_text(nth_scalar(args, 0))
+            let st = to_num(nth_scalar(args, 1)).to_i64()
+            let n = to_num(nth_scalar(args, 2)).to_i64()
+            if st < 1 || n <= 0 { return fv_str("".clone()) }
+            let start = utf8_prefix_len(s, (st - 1).to_u64())
+            let end = utf8_prefix_len(s, (st - 1 + n).to_u64())
+            if start >= s.len() || end <= start { fv_str("".clone()) } else { fv_str(s[start..end].clone()) }
+        }
+        "FIND" | "SEARCH" => {
+            let needle = to_text(nth_scalar(args, 0))
+            let hay = to_text(nth_scalar(args, 1))
+            let from = if args.len() > 2 { to_num(nth_scalar(args, 2)).to_u64() } else { 1u64 }
+            let startb = if from < 1u64 { 0u64 } else { utf8_prefix_len(hay, from - 1u64) }
+            let idx = find_bytes(hay, needle, startb)
+            if idx < 0 { fv_err("#VALUE!") } else { fv_num(idx.to_f64() + 1.0) }
+        }
+        "SUBSTITUTE" => {
+            let s = to_text(nth_scalar(args, 0))
+            let old = to_text(nth_scalar(args, 1))
+            let new = to_text(nth_scalar(args, 2))
+            fv_str(replace_all(s, old, new))
+        }
+        "VALUE" => {
+            let t = to_text(nth_scalar(args, 0)).trim()
+            let parsed = std.num.parse_f64(t) catch { _ => return fv_err("#VALUE!") }
+            fv_num(parsed)
+        }
         "ISNUMBER" => fv_bool(nth_scalar(args, 0).kind == 0)
         "ISTEXT" => fv_bool(nth_scalar(args, 0).kind == 1)
         _ => fv_err("#NAME?")
@@ -663,3 +695,40 @@ priv fn aggregate_fn(name: str, args: Vec<Vec<FVal>>) -> FVal {
     }
 }
 
+
+priv fn find_bytes(hay: str, needle: str, from: u64) -> i64 {
+    if needle.len == 0u64 { return from.to_i64() }
+    if hay.len < needle.len || from > hay.len { return -1i64 }
+    let i = from
+    while i + needle.len <= hay.len {
+        let ok = true
+        for k in 0..needle.len {
+            if hay.byte(i + k) != needle.byte(k) { ok = false; break }
+        }
+        if ok { return i.to_i64() }
+        i += 1u64
+    }
+    -1i64
+}
+
+priv fn replace_all(s: str, old: str, new: str) -> str {
+    if old.len == 0u64 { return s.clone() }
+    let b = std.bytes.Bytes.new()
+    let i = 0u64
+    while i < s.len {
+        if i + old.len <= s.len {
+            let ok = true
+            for k in 0..old.len {
+                if s.byte(i + k) != old.byte(k) { ok = false; break }
+            }
+            if ok {
+                b.push_str(new)
+                i += old.len
+                continue
+            }
+        }
+        b.push_byte(s.byte(i))
+        i += 1u64
+    }
+    b.to_str() ?? s.clone()
+}

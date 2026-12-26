@@ -51,3 +51,21 @@ test "sample spreadsheet totals and currency formatting" {
     assert cell_display(b, 0, 1, 4) == "20.83%"
     assert format_decimal(1234.5, 2, false) == "1234.50"
 }
+
+test "formula lookup text helpers and iferror" {
+    let b0 = calc_blank("T")
+    let b1 = calc_set_cell(b0, 0, 0, 0, "=MID(\"Blood Office\", 7, 6)")
+    assert cell_display(b1, 0, 0, 0) == "Office"
+    let b2 = calc_set_cell(b1, 0, 0, 1, "=FIND(\"Office\", \"Blood Office\")")
+    assert eval_cell(b2, 0, 0, 1).n == 7.0
+    let b3 = calc_set_cell(b2, 0, 0, 2, "=SUBSTITUTE(\"a-b-c\", \"-\", \"+\")")
+    assert cell_display(b3, 0, 0, 2) == "a+b+c"
+    let b4 = calc_set_cell(b3, 0, 0, 3, "=IFERROR(1/0, 99)")
+    assert eval_cell(b4, 0, 0, 3).n == 99.0
+    let b5 = calc_set_cell(b4, 0, 0, 4, "=IFERROR(7, 99)")
+    assert eval_cell(b5, 0, 0, 4).n == 7.0
+    let b6 = calc_set_cell(b5, 0, 0, 5, "=VALUE(\"42.5\")")
+    assert eval_cell(b6, 0, 0, 5).n == 42.5
+    let b7 = calc_set_cell(b6, 0, 0, 6, "=FIND(\"zzz\", \"abc\")")
+    assert eval_cell(b7, 0, 0, 6).kind == 3
+}
