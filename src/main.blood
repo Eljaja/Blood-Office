@@ -1,0 +1,11 @@
+namespace office
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, ui.WindowHost, ui.desktop.DesktopSys, ui.desktop.Host.Live } {
+        let args = std.os.args()
+        match run_cli_command(args) {
+            .Some(code) => code
+            .None => run_gui_app(gui_tab_from_args(args), gui_present_from_args(args))
+        }
+    }
+}

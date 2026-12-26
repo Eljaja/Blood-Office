@@ -1,0 +1,30 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blood 0.0.22
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://raw.githubusercontent.com/anomalyco/blood/v0.0.22/tools/install/install.ps1" -OutFile install.ps1
+          & ./install.ps1 -Version 0.0.22
+      - name: Add Blood to PATH
+        shell: bash
+        run: echo "$LOCALAPPDATA/Programs/Blood/bin" >> "$GITHUB_PATH"
+      - name: Lock and check
+        run: |
+          blood --version
+          blood pkg lock
+          blood check
+      - name: Test (VM engine)
+        run: blood test --engine vm --all-reaching
+      - name: Build native GUI
+        run: blood build office.main -o blood-office.exe

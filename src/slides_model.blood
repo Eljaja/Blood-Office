@@ -1,0 +1,125 @@
+namespace office
+
+@derive(std.Json, Eq)
+pub struct Slide {
+    pub title: str = ""
+    pub subtitle: str = ""
+    pub body: str = ""
+    pub notes: str = ""
+    pub layout: str = "title_content"
+    pub bg: str = "FFFFFF"
+    pub accent: str = "B01E2E"
+}
+
+@derive(std.Json, Eq)
+pub struct Deck {
+    pub title: str = "Untitled Presentation"
+    pub author: str = "Blood Office"
+    pub slides: Vec<Slide> = []
+    pub active: u64 = 0
+}
+
+pub fn slide_blank(title: str, layout: str) -> Slide {
+    match layout {
+        "title" => Slide { title: title.clone(), subtitle: "Subtitle or presenter", layout: "title" }
+        "section" => Slide { title: title.clone(), subtitle: "Section divider", layout: "section", bg: "B01E2E" }
+        "two_col" => Slide { title: title.clone(), body: "Left column points\n• Point one\n• Point two", subtitle: "Right column notes\n• Detail one\n• Detail two", layout: "two_col" }
+        "quote" => Slide { title: "", body: title.clone(), notes: "Attribution", layout: "quote" }
+        "blank" => Slide { layout: "blank" }
+        _ => Slide { title: title.clone(), body: "Key point one\nKey point two\nKey point three", layout: "title_content" }
+    }
+}
+
+pub fn deck_blank(title: str) -> Deck {
+    Deck { title: title.clone(), author: "Blood Office", slides: [slide_blank(title, "title")] }
+}
+
+pub fn deck_sample() -> Deck {
+    Deck {
+        title: "Introducing Blood Office"
+        author: "Blood Office Team"
+        slides: [
+            Slide {
+                title: "Introducing Blood Office"
+                subtitle: "A native Office suite written in the Blood language"
+                layout: "title"
+                bg: "B01E2E"
+                accent: "FFFFFF"
+            }
+            Slide {
+                title: "Built differently from day one"
+                body: "100% Blood source code — models, codecs, formula engine, PDF writer, and UI\nNative GPU rendering via Direct3D 12 and DirectWrite\nReal OpenXML files: .docx, .xlsx, .pptx — plus CSV, Markdown, and PDF\nZero browser shell, zero Electron, instant startup"
+                layout: "title_content"
+                accent: "B01E2E"
+            }
+            Slide {
+                title: "Three studios, one workspace"
+                subtitle: "Writer • Calc • Slides"
+                body: "Write styled documents and export to DOCX or PDF\nCrunch numbers with a native Blood formula engine\nDesign 16:9 presentations with speaker notes and Present mode"
+                layout: "two_col"
+                accent: "2B6CB0"
+            }
+            Slide {
+                title: "Own your documents."
+                notes: "Closing statement — thank the audience and open Q&A."
+                layout: "section"
+                bg: "1E1E28"
+                accent: "FFFFFF"
+            }
+        ]
+    }
+}
+
+pub fn deck_set_slide(deck: Deck, ix: u64, slide: Slide) -> Deck {
+    let slides = deck.slides.clone()
+    if ix < slides.len() { slides[ix] = slide.clone() }
+    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+}
+
+pub fn deck_add_slide(deck: Deck, layout: str) -> Deck {
+    let slides = deck.slides.clone()
+    slides.push(slide_blank("New Slide", layout))
+    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+}
+
+pub fn deck_insert_after(deck: Deck, at: u64, layout: str) -> Deck {
+    let out: Vec<Slide> = []
+    let pos = at + 1
+    for i in 0..deck.slides.len() {
+        out.push(deck.slides[i].clone())
+        if i + 1 == pos { out.push(slide_blank("New Slide", layout)) }
+    }
+    if pos > deck.slides.len() { out.push(slide_blank("New Slide", layout)) }
+    Deck { title: deck.title.clone(), author: deck.author.clone(), slides: out, active: deck.active }
+}
+
+pub fn deck_remove_slide(deck: Deck, ix: u64) -> Deck {
+    if deck.slides.len() <= 1 {
+        return Deck { title: deck.title.clone(), author: deck.author.clone(), slides: [slide_blank("New Slide", "title")] }
+    }
+    let out: Vec<Slide> = []
+    for i in 0..deck.slides.len() {
+        if i != ix { out.push(deck.slides[i].clone()) }
+    }
+    Deck { title: deck.title.clone(), author: deck.author.clone(), slides: out, active: deck.active }
+}
+
+pub fn deck_move_slide(deck: Deck, ix: u64, up: bool) -> Deck {
+    if ix >= deck.slides.len() { return deck.clone() }
+    let target = if up { if ix == 0 { 0u64 } else { ix - 1 } } else { if ix + 1 >= deck.slides.len() { ix } else { ix + 1 } }
+    if target == ix { return deck.clone() }
+    let slides = deck.slides.clone()
+    let tmp = slides[ix].clone()
+    slides[ix] = slides[target].clone()
+    slides[target] = tmp
+    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+}
+
+pub fn body_bullets(body: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in body.lines() {
+        let t = line.trim()
+        if !t.is_empty() { out.push(t) }
+    }
+    out
+}

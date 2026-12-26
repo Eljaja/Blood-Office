@@ -1,0 +1,507 @@
+namespace office
+
+@derive(Eq)
+pub enum Msg {
+    Noop
+    SwitchApp(u64)
+    OpenModal(str)
+    CloseModal
+    NewBlank
+    NewSample
+    OpenDialog
+    Save
+    SaveAs
+    ExportPrimary
+    Undo
+    Redo
+    RenameSheetInput(str)
+    ConfirmRenameSheet
+
+    WSelect(u64)
+    WTextInput(str)
+    WStyle(str)
+    WToggleBold
+    WToggleItalic
+    WToggleUnderline
+    WFontSizeStep(bool)
+    WAlign(str)
+    WColor(str)
+    WListToggle(str)
+    WInsertBelow
+    WDelete
+    WMoveUp
+    WMoveDown
+    WFindInput(str)
+    WReplInput(str)
+    WFindNext
+    WReplaceAll
+
+    CalcSelect(u64, u64)
+    CalcNav(u64)
+    CalcPageNav(bool)
+    CalcGridShift(u64, bool)
+    BarInput(str)
+    CommitBar
+    CalcToggleBold
+    CalcFmt(str)
+    CalcAlign(str)
+    CalcFill(str)
+    CalcFg(str)
+    CalcInsertRow
+    CalcDeleteRow
+    CalcSort(bool)
+    CalcAddSheet
+    CalcRemoveSheet
+    CalcSwitchSheet(u64)
+    CalcAutoSum
+
+    SlideSelect(u64)
+    SlideInsertLayout(str)
+    SlideDelete
+    SlideAddEnd
+    SlideDuplicate
+    SlideMove(bool)
+    SlideSetLayout(str)
+    SlideThemePreset(u64)
+    STitleInput(str)
+    SSubtitleInput(str)
+    SBodyLineInput(u64, str)
+    SAddBodyLine
+    SNotesInput(str)
+    PresentToggle
+    PresentNext
+    PresentPrev
+}
+
+pub struct State {
+    pub active: u64 = 0
+    pub writer: WriterDoc = writer_sample()
+    pub calc: CalcBook = calc_sample()
+    pub slides: Deck = deck_sample()
+
+    pub w_undo: Vec<WriterDoc> = []
+    pub w_redo: Vec<WriterDoc> = []
+    pub c_undo: Vec<CalcBook> = []
+    pub c_redo: Vec<CalcBook> = []
+    pub s_undo: Vec<Deck> = []
+    pub s_redo: Vec<Deck> = []
+
+    pub w_path: str = ""
+    pub c_path: str = ""
+    pub s_path: str = ""
+    pub w_dirty: bool = false
+    pub c_dirty: bool = false
+    pub s_dirty: bool = false
+
+    pub w_sel: u64 = 2
+    pub w_find: str = ""
+    pub w_repl: str = ""
+
+    pub c_row: u64 = 1
+    pub c_col: u64 = 1
+    pub c_top: u64 = 0
+    pub c_left: u64 = 0
+    pub bar_text: str = "1200"
+
+    pub modal: str = ""
+    pub rename_buf: str = ""
+    pub status: str = "Welcome to Blood Office — native Writer, Calc, and Slides in Blood."
+    pub presenting: bool = false
+}
+
+pub fn initial_state(initial_tab: u64) -> State {
+    State { active: initial_tab }
+}
+
+pub fn active_doc_title(s: State) -> str {
+    if s.active == 0 { return s.writer.title.clone() }
+    if s.active == 1 { return s.calc.title.clone() }
+    s.slides.title.clone()
+}
+
+pub fn active_path(s: State) -> str {
+    if s.active == 0 { return s.w_path.clone() }
+    if s.active == 1 { return s.c_path.clone() }
+    s.s_path.clone()
+}
+
+pub fn active_dirty(s: State) -> bool {
+    if s.active == 0 { return s.w_dirty }
+    if s.active == 1 { return s.c_dirty }
+    s.s_dirty
+}
+
+pub fn active_file_label(s: State) -> str {
+    let p = active_path(s)
+    let base = if p.is_empty() { active_doc_title(s) } else { path_stem(p) }
+    if active_dirty(s) { "${base} •" } else { base }
+}
+
+priv fn w_snapshot(mut s: State) {
+    s.w_undo.push(s.writer.clone())
+    s.w_redo = []
+    s.w_dirty = true
+}
+
+priv fn c_snapshot(mut s: State) {
+    s.c_undo.push(s.calc.clone())
+    s.c_redo = []
+    s.c_dirty = true
+}
+
+priv fn s_snapshot(mut s: State) {
+    s.s_undo.push(s.slides.clone())
+    s.s_redo = []
+    s.s_dirty = true
+}
+
+priv fn sync_bar(mut s: State) {
+    if s.calc.active < s.calc.sheets.len() {
+        s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
+    } else {
+        s.bar_text = ""
+    }
+}
+
+priv fn move_selected_para(mut s: State, up: bool) {
+    let ix = s.w_sel
+    if ix >= s.writer.paragraphs.len() { return }
+    let target = if up { if ix == 0 { 0u64 } else { ix - 1 } } else { if ix + 1 >= s.writer.paragraphs.len() { ix } else { ix + 1 } }
+    if target == ix { return }
+    w_snapshot(mut s)
+    let paras = s.writer.paragraphs.clone()
+    let tmp = paras[ix].clone()
+    paras[ix] = paras[target].clone()
+    paras[target] = tmp
+    s.writer.paragraphs = paras
+    s.w_sel = target
+}
+
+priv fn replace_body_line(mut s: State, line_ix: u64, new_text: str) {
+    let body_copy = s.slides.slides[s.slides.active].body.clone()
+    let lines: Vec<str> = []
+    for ln in body_copy.lines() { lines.push(ln.clone()) }
+    while lines.len() <= line_ix { lines.push("") }
+    lines[line_ix] = new_text.clone()
+    let joined = std.text.join(lines, "\n")
+    s_snapshot(mut s)
+    let mut_sl = s.slides.slides.clone()
+    mut_sl[s.slides.active].body = joined
+    s.slides.slides = mut_sl
+}
+
+pub fn apply_undo(mut s: State) {
+    if s.active == 0 {
+        if (try s.w_undo.pop()).ok() is .Some(prev) {
+            s.w_redo.push(s.writer.clone())
+            s.writer = prev.clone()
+            if s.w_sel >= s.writer.paragraphs.len() { s.w_sel = s.writer.paragraphs.len() - 1 }
+            s.w_dirty = true
+        }
+    } else if s.active == 1 {
+        if (try s.c_undo.pop()).ok() is .Some(prev) {
+            s.c_redo.push(s.calc.clone())
+            s.calc = prev.clone()
+            sync_bar(mut s)
+            s.c_dirty = true
+        }
+    } else {
+        if (try s.s_undo.pop()).ok() is .Some(prev) {
+            s.s_redo.push(s.slides.clone())
+            s.slides = prev.clone()
+            s.s_dirty = true
+        }
+    }
+}
+
+pub fn apply_redo(mut s: State) {
+    if s.active == 0 {
+        if (try s.w_redo.pop()).ok() is .Some(nxt) {
+            s.w_undo.push(s.writer.clone())
+            s.writer = nxt.clone()
+            s.w_dirty = true
+        }
+    } else if s.active == 1 {
+        if (try s.c_redo.pop()).ok() is .Some(nxt) {
+            s.c_undo.push(s.calc.clone())
+            s.calc = nxt.clone()
+            sync_bar(mut s)
+            s.c_dirty = true
+        }
+    } else {
+        if (try s.s_redo.pop()).ok() is .Some(nxt) {
+            s.s_undo.push(s.slides.clone())
+            s.slides = nxt.clone()
+            s.s_dirty = true
+        }
+    }
+}
+
+pub fn apply_ui_msg(mut s: State, move msg: Msg) {
+    match move msg {
+        .Noop => {}
+        .SwitchApp(ix) => { s.active = ix; s.modal = ""; s.presenting = false }
+        .OpenModal(name) => {
+            s.modal = name.clone()
+            if name == "rename_sheet" && s.calc.active < s.calc.sheets.len() {
+                s.rename_buf = s.calc.sheets[s.calc.active].name.clone()
+            }
+        }
+        .CloseModal => { s.modal = "" }
+        .NewBlank => {
+            if s.active == 0 { w_snapshot(mut s); s.writer = writer_blank("Untitled Document"); s.w_path = ""; s.w_sel = 0; s.w_dirty = false }
+            else if s.active == 1 { c_snapshot(mut s); s.calc = calc_blank("Untitled Spreadsheet"); s.c_path = ""; s.c_row = 0; s.c_col = 0; sync_bar(mut s); s.c_dirty = false }
+            else { s_snapshot(mut s); s.slides = deck_blank("Untitled Presentation"); s.s_path = ""; s.s_dirty = false }
+            s.modal = ""
+            s.status = "Created a new document."
+        }
+        .NewSample => {
+            if s.active == 0 { w_snapshot(mut s); s.writer = writer_sample(); s.w_dirty = false }
+            else if s.active == 1 { c_snapshot(mut s); s.calc = calc_sample(); sync_bar(mut s); s.c_dirty = false }
+            else { s_snapshot(mut s); s.slides = deck_sample(); s.s_dirty = false }
+            s.modal = ""
+            s.status = "Loaded sample document."
+        }
+        .Undo => apply_undo(mut s)
+        .Redo => apply_redo(mut s)
+        .RenameSheetInput(t) => { s.rename_buf = t }
+        .ConfirmRenameSheet => {
+            s.calc = calc_rename_sheet(s.calc, s.calc.active, s.rename_buf)
+            s.c_dirty = true
+            s.modal = ""
+            s.status = "Sheet renamed."
+        }
+        .WSelect(ix) => {
+            if ix < s.writer.paragraphs.len() { s.w_sel = ix }
+        }
+        .WTextInput(t) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                s.writer.paragraphs[s.w_sel].text = t
+                s.w_dirty = true
+            }
+        }
+        .WStyle(st) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                s.writer.paragraphs[s.w_sel].style = st.clone()
+                s.writer.paragraphs[s.w_sel].size_pt = style_default_size(st)
+                s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
+            }
+        }
+        .WToggleBold => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].bold = !s.writer.paragraphs[s.w_sel].bold } }
+        .WToggleItalic => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].italic = !s.writer.paragraphs[s.w_sel].italic } }
+        .WToggleUnderline => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].underline = !s.writer.paragraphs[s.w_sel].underline } }
+        .WFontSizeStep(up) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let cur_sz = s.writer.paragraphs[s.w_sel].size_pt
+                s.writer.paragraphs[s.w_sel].size_pt = if up { if cur_sz >= 48 { 48 } else { cur_sz + 1 } } else { if cur_sz <= 8 { 8 } else { cur_sz - 1 } }
+            }
+        }
+        .WAlign(a) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].align = a } }
+        .WColor(c) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].color = c } }
+        .WListToggle(kind) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let cur = s.writer.paragraphs[s.w_sel].list_kind
+                s.writer.paragraphs[s.w_sel].list_kind = if cur == kind { "none" } else { kind }
+            }
+        }
+        .WInsertBelow => {
+            w_snapshot(mut s)
+            s.writer = writer_insert_para(s.writer, s.w_sel + 1, WPara {})
+            s.w_sel = s.w_sel + 1
+        }
+        .WDelete => {
+            w_snapshot(mut s)
+            s.writer = writer_delete_para(s.writer, s.w_sel)
+            if s.w_sel >= s.writer.paragraphs.len() { s.w_sel = s.writer.paragraphs.len() - 1 }
+        }
+        .WMoveUp => move_selected_para(mut s, true)
+        .WMoveDown => move_selected_para(mut s, false)
+        .WFindInput(q) => { s.w_find = q }
+        .WReplInput(r) => { s.w_repl = r }
+        .WFindNext => {
+            let hits = writer_find_paragraphs(s.writer, s.w_find)
+            if hits.is_empty() { s.status = "No matches found." }
+            else {
+                let next_ix = hits[0]
+                for h in hits { if h > s.w_sel { next_ix = h } }
+                s.w_sel = next_ix
+                s.status = "Match in paragraph ${s.w_sel + 1}."
+            }
+        }
+        .WReplaceAll => {
+            w_snapshot(mut s)
+            let (nd, n) = writer_replace_all(s.writer, s.w_find, s.w_repl)
+            s.writer = nd
+            s.status = "Replaced ${n} occurrence(s)."
+        }
+
+        .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
+        .CalcNav(dir) => {
+            if dir == 0 { if s.c_row > 0 { s.c_row -= 1 } }
+            else if dir == 1 { s.c_row += 1 }
+            else if dir == 2 { if s.c_col > 0 { s.c_col -= 1 } }
+            else if dir == 3 { s.c_col += 1 }
+            if s.c_row < s.c_top { s.c_top = s.c_row }
+            if s.c_row >= s.c_top + 20 { s.c_top = s.c_row - 19 }
+            if s.c_col < s.c_left { s.c_left = s.c_col }
+            if s.c_col >= s.c_left + 12 { s.c_left = s.c_col - 11 }
+            sync_bar(mut s)
+        }
+        .CalcPageNav(down) => {
+            if down { s.c_row += 20 } else if s.c_row > 20 { s.c_row -= 20 } else { s.c_row = 0 }
+            if s.c_row < s.c_top { s.c_top = s.c_row }
+            if s.c_row >= s.c_top + 20 { s.c_top = s.c_row - 19 }
+            sync_bar(mut s)
+        }
+        .CalcGridShift(axis, forward) => {
+            if axis == 0 {
+                if forward { s.c_top += 5 } else if s.c_top >= 5 { s.c_top -= 5 } else { s.c_top = 0 }
+            } else {
+                if forward { s.c_left += 3 } else if s.c_left >= 3 { s.c_left -= 3 } else { s.c_left = 0 }
+            }
+        }
+        .BarInput(t) => { s.bar_text = t }
+        .CommitBar => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
+                s.status = "${cell_ref(s.c_row, s.c_col)} updated."
+            }
+        }
+        .CalcToggleBold => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let cur_b = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold
+                s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, true, !cur_b, "", "", "", "")
+            }
+        }
+        .CalcFmt(f) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, f, "", "", "") }
+        .CalcAlign(a) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", a, "", "") }
+        .CalcFill(bg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", bg, "") }
+        .CalcFg(fg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", "", fg) }
+        .CalcInsertRow => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let sh = s.calc.sheets[s.calc.active]
+                let new_cells: Vec<Cell> = []
+                for cell in sh.cells {
+                    if cell.row >= s.c_row { new_cells.push(Cell { row: cell.row + 1, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: cell.bg.clone(), fg: cell.fg.clone() }) }
+                    else { new_cells.push(cell.clone()) }
+                }
+                let sheets = s.calc.sheets.clone()
+                sheets[s.calc.active].cells = new_cells
+                s.calc.sheets = sheets
+            }
+        }
+        .CalcDeleteRow => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let sh = s.calc.sheets[s.calc.active]
+                let new_cells: Vec<Cell> = []
+                for cell in sh.cells {
+                    if cell.row < s.c_row { new_cells.push(cell.clone()) }
+                    else if cell.row > s.c_row { new_cells.push(Cell { row: cell.row - 1, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: cell.bg.clone(), fg: cell.fg.clone() }) }
+                }
+                let sheets = s.calc.sheets.clone()
+                sheets[s.calc.active].cells = new_cells
+                s.calc.sheets = sheets
+            }
+        }
+        .CalcSort(asc) => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let sh = s.calc.sheets[s.calc.active]
+                let max_r: u64 = 0
+                for c in sh.cells { if !c.raw.is_empty() && c.row > max_r { max_r = c.row } }
+                if max_r > 0 { s.calc = calc_sort_range(s.calc, s.calc.active, 1, max_r, s.c_col, asc); s.status = "Sorted data rows by column ${col_letters(s.c_col)}." }
+            }
+        }
+        .CalcAddSheet => { c_snapshot(mut s); s.calc = calc_add_sheet(s.calc); s.c_row = 0; s.c_col = 0; sync_bar(mut s) }
+        .CalcRemoveSheet => { c_snapshot(mut s); s.calc = calc_remove_sheet(s.calc, s.calc.active); s.c_row = 0; s.c_col = 0; sync_bar(mut s) }
+        .CalcSwitchSheet(ix) => {
+            if ix < s.calc.sheets.len() { s.calc.active = ix; sync_bar(mut s) }
+        }
+        .CalcAutoSum => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let col_l = col_letters(s.c_col)
+                let end_r = if s.c_row > 0 { s.c_row } else { 1u64 }
+                let start_r = if end_r > 8 { end_r - 8 } else { 1u64 }
+                s.bar_text = "=SUM(${col_l}${start_r}:${col_l}${end_r})"
+                s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
+            }
+        }
+
+        .SlideSelect(ix) => { if ix < s.slides.slides.len() { s.slides.active = ix } }
+        .SlideInsertLayout(lay) => { s_snapshot(mut s); s.slides = deck_insert_after(s.slides, s.slides.active, lay); s.slides.active = s.slides.active + 1 }
+        .SlideAddEnd => { s_snapshot(mut s); s.slides = deck_add_slide(s.slides, "title_content"); s.slides.active = s.slides.slides.len() - 1 }
+        .SlideDelete => {
+            if s.slides.slides.len() > 1 {
+                s_snapshot(mut s)
+                let keep = if s.slides.active >= s.slides.slides.len() - 1 { if s.slides.active == 0 { 0u64 } else { s.slides.active - 1 } } else { s.slides.active }
+                s.slides = deck_remove_slide(s.slides, s.slides.active)
+                s.slides.active = keep
+            }
+        }
+        .SlideDuplicate => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                let cur_sl = s.slides.slides[s.slides.active].clone()
+                let out: Vec<Slide> = []
+                for i in 0..s.slides.slides.len() {
+                    out.push(s.slides.slides[i].clone())
+                    if i == s.slides.active { out.push(cur_sl.clone()) }
+                }
+                s.slides = Deck { title: s.slides.title.clone(), author: s.slides.author.clone(), slides: out }
+                s.slides.active = s.slides.active + 1
+            }
+        }
+        .SlideMove(earlier) => {
+            if s.slides.active < s.slides.slides.len() {
+                let old_ix = s.slides.active
+                let new_ix = if earlier { if old_ix == 0 { 0u64 } else { old_ix - 1 } } else { if old_ix + 1 >= s.slides.slides.len() { old_ix } else { old_ix + 1 } }
+                s_snapshot(mut s)
+                s.slides = deck_move_slide(s.slides, old_ix, earlier)
+                s.slides.active = new_ix
+            }
+        }
+        .SlideSetLayout(lay) => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                s.slides.slides[s.slides.active].layout = lay
+            }
+        }
+        .SlideThemePreset(preset) => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                let (bg, acc) = match preset {
+                    0 => ("FFFFFF", "B01E2E")
+                    1 => ("F4F8FD", "2B6CB0")
+                    2 => ("F3FBF6", "2F855A")
+                    3 => ("1E1E28", "D62839")
+                    _ => ("B01E2E", "FFFFFF")
+                }
+                s.slides.slides[s.slides.active].bg = bg
+                s.slides.slides[s.slides.active].accent = acc
+            }
+        }
+        .STitleInput(t) => { if s.slides.active < s.slides.slides.len() { s.slides.slides[s.slides.active].title = t; s.s_dirty = true } }
+        .SSubtitleInput(t) => { if s.slides.active < s.slides.slides.len() { s.slides.slides[s.slides.active].subtitle = t; s.s_dirty = true } }
+        .SBodyLineInput(ix, t) => { replace_body_line(mut s, ix, t) }
+        .SAddBodyLine => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                s.slides.slides[s.slides.active].body.push("\nNew point")
+            }
+        }
+        .SNotesInput(t) => { if s.slides.active < s.slides.slides.len() { s.slides.slides[s.slides.active].notes = t; s.s_dirty = true } }
+        .PresentToggle => { s.presenting = !s.presenting; s.modal = "" }
+        .PresentNext => { if s.slides.active + 1 < s.slides.slides.len() { s.slides.active += 1 } else { s.presenting = false } }
+        .PresentPrev => { if s.slides.active > 0 { s.slides.active -= 1 } }
+        .OpenDialog | .Save | .SaveAs | .ExportPrimary => {}
+    }
+}
+

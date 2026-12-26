@@ -1,0 +1,181 @@
+namespace office
+
+fn ensure_path_ext(path: str, default_ext: str) -> str {
+    if file_ext_lower(path).is_empty() { "${path}.${default_ext}" } else { path.clone() }
+}
+
+fn active_allowed_exts(s: State) -> Vec<str> {
+    if s.active == 0 { ["docx", "md", "txt", "bdoc"] }
+    else if s.active == 1 { ["xlsx", "csv", "tsv", "bsheet"] }
+    else { ["pptx", "bslides"] }
+}
+
+fn save_dialog_exts(s: State, export_mode: bool) -> Vec<str> {
+    if export_mode {
+        if s.active == 0 { return ["pdf", "md", "docx"] }
+        if s.active == 1 { return ["csv", "xlsx"] }
+        return ["pptx", "bslides"]
+    }
+    active_allowed_exts(s)
+}
+
+fn default_save_name(s: State, export_mode: bool) -> str {
+    if export_mode {
+        if s.active == 0 { return "${s.writer.title}.pdf" }
+        if s.active == 1 { return "${s.calc.title}.csv" }
+        return "${s.slides.title}.pptx"
+    }
+    let p = active_path(s)
+    if !p.is_empty() { return p }
+    if s.active == 0 { return "${s.writer.title}.docx" }
+    if s.active == 1 { return "${s.calc.title}.xlsx" }
+    "${s.slides.title}.pptx"
+}
+
+fn write_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails { OError, std.sys.IoError } {
+    let ext = file_ext_lower(path)
+    if s.active == 0 {
+        if ext == "pdf" { std.sys.Fs.write(path, export_pdf(s.writer))? }
+        else if ext == "md" || ext == "markdown" { std.sys.write_text(path, writer_to_markdown(s.writer))? }
+        else if ext == "txt" { std.sys.write_text(path, writer_plain_text(s.writer))? }
+        else if ext == "bdoc" { std.sys.write_text(path, writer_to_json(s.writer))? }
+        else { std.sys.Fs.write(path, export_docx(s.writer)?)? }
+        s.w_path = path.clone()
+        s.w_dirty = false
+    } else if s.active == 1 {
+        if ext == "csv" { std.sys.write_text(path, export_sheet_csv(s.calc, s.calc.active, ','))? }
+        else if ext == "tsv" { std.sys.write_text(path, export_sheet_csv(s.calc, s.calc.active, '\t'))? }
+        else if ext == "bsheet" { std.sys.write_text(path, calc_to_json(s.calc))? }
+        else { std.sys.Fs.write(path, export_xlsx(s.calc)?)? }
+        s.c_path = path.clone()
+        s.c_dirty = false
+    } else {
+        if ext == "bslides" { std.sys.write_text(path, deck_to_json(s.slides))? }
+        else { std.sys.Fs.write(path, export_pptx(s.slides)?)? }
+        s.s_path = path.clone()
+        s.s_dirty = false
+    }
+    true
+}
+
+pub fn save_active_to(mut s: State, path: str) -> bool needs { std.sys.Fs } {
+    let p = ensure_path_ext(path, if s.active == 0 { "docx" } else if s.active == 1 { "xlsx" } else { "pptx" })
+    if write_active_impl(mut s, p) catch { OError.Invalid { .. } => false, std.sys.IoError { .. } => false } {
+        s.status = "Saved ${p}"
+        true
+    } else {
+        s.status = "Save failed for ${p}"
+        false
+    }
+}
+
+fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails { OError, std.sys.IoError } {
+    let ext = file_ext_lower(path)
+    let raw = std.sys.Fs.read(path)?
+    let stem = path_stem(path)
+    if s.active == 0 {
+        let doc = if ext == "docx" { import_docx(raw)? }
+        else if ext == "bdoc" {
+            let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
+            writer_from_json(t)?
+        } else {
+            let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
+            writer_from_markdown(t, stem)
+        }
+        s.writer = WriterDoc {
+            title: if doc.title == "Imported Document" || doc.title == "Untitled Document" { stem } else { doc.title.clone() }
+            author: doc.author.clone()
+            paragraphs: doc.paragraphs.clone()
+        }
+        s.w_path = path.clone()
+        s.w_sel = 0
+        s.w_undo = []
+        s.w_redo = []
+        s.w_dirty = false
+    } else if s.active == 1 {
+        let book = if ext == "xlsx" { import_xlsx(raw)? }
+        else if ext == "bsheet" {
+            let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
+            calc_from_json(t)?
+        } else {
+            let delim: u8 = if ext == "tsv" { '\t' } else { ',' }
+            let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
+            import_csv_book(t, stem, delim)
+        }
+        s.calc = CalcBook {
+            title: if book.title == "Imported Spreadsheet" { stem } else { book.title.clone() }
+            sheets: book.sheets.clone()
+            active: book.active
+        }
+        s.c_path = path.clone()
+        s.c_row = 1
+        s.c_col = 1
+        s.c_top = 0
+        s.c_left = 0
+        s.c_undo = []
+        s.c_redo = []
+        s.c_dirty = false
+        if s.calc.active < s.calc.sheets.len() {
+            s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
+        }
+    } else {
+        let deck = if ext == "pptx" { import_pptx(raw)? }
+        else {
+            let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
+            deck_from_json(t)?
+        }
+        s.slides = Deck {
+            title: if deck.title == "Imported Presentation" { stem } else { deck.title.clone() }
+            author: deck.author.clone()
+            slides: deck.slides.clone()
+            active: deck.active
+        }
+        s.s_path = path.clone()
+        s.s_undo = []
+        s.s_redo = []
+        s.s_dirty = false
+    }
+    true
+}
+
+pub fn open_active_from(mut s: State, path: str) -> bool needs { std.sys.Fs } {
+    if open_active_impl(mut s, path) catch { OError.Invalid { .. } => false, std.sys.IoError { .. } => false } {
+        s.status = "Opened ${path}"
+        true
+    } else {
+        s.status = "Could not open ${path} — check format compatibility."
+        false
+    }
+}
+
+pub fn handle_file_action(mut s: State, action: u64) needs { std.sys.Fs, ui.desktop.Host } {
+    if action == 0 {
+        let opts = ui.desktop.OpenFileOptions {
+            title: .Some("Open in Blood Office")
+            prompt: .Some("Open")
+            allows_multiple: false
+            allowed_extensions: active_allowed_exts(s)
+        }
+        let picked: Option<Vec<str>> = ui.desktop.open_files(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
+        if picked is .Some(paths) {
+            if paths.len() > 0 { let _ = open_active_from(mut s, paths[0]) }
+        } else {
+            s.status = "Open cancelled."
+        }
+    } else {
+        let export_mode = action == 3
+        let default_name = default_save_name(s, export_mode)
+        let opts = ui.desktop.SaveFileOptions {
+            title: .Some(if export_mode { "Export document" } else { "Save document" })
+            prompt: .Some(if export_mode { "Export" } else { "Save" })
+            default_name: .Some(default_name)
+            allowed_extensions: save_dialog_exts(s, export_mode)
+        }
+        let picked: Option<str> = ui.desktop.save_file(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
+        if picked is .Some(path) {
+            let _ = save_active_to(mut s, path)
+        } else {
+            s.status = if export_mode { "Export cancelled." } else { "Save cancelled." }
+        }
+    }
+}

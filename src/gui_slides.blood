@@ -1,0 +1,253 @@
+namespace office
+
+priv fn slide_fg_u32(s: Slide) -> u32 {
+    let rgb = parse_hex_color(s.bg)
+    let r = ((rgb >> 16) & 255).to_u64()
+    let g = ((rgb >> 8) & 255).to_u64()
+    let b = (rgb & 255).to_u64()
+    if r * 3 + g * 6 + b < 1380 { 0xFFFFFFu32 } else { 0x1E1E28u32 }
+}
+
+priv fn slide_muted_u32(s: Slide) -> u32 {
+    if slide_fg_u32(s) == 0xFFFFFFu32 { 0xE6E8EEu32 } else { 0x56586Au32 }
+}
+
+priv fn slide_input_field(mut v: ui.View<Msg>, key: str, label: str, val: str, size: f32, color: u32, bold: bool, bg: u32, center: bool, send: (move str) -> Msg) {
+    let style_obj = ui.Style {
+        font: ui.Font.sized(size, if bold { ui.FACE_BOLD } else { ui.FACE_REGULAR })
+        color: .Some(ucol(color))
+        bg: .Some(ucol(bg))
+        border_w: 1.0
+        border: .Some(ucol(bg))
+        text_align: .Some(if center { ui.TextAlign.Center } else { ui.TextAlign.Left })
+        radius: 4.0
+    }
+    let sid = v.style(style_obj)
+    let spec = ui.FieldSpec { w: .Fill, h: .Fixed(size + 20.0), font: .Some(style_obj.font), style: sid }
+    v.field(key, label, val, spec, send)
+}
+
+fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, scale: f32) {
+    let fg = slide_fg_u32(sl)
+    let muted = slide_muted_u32(sl)
+    let pad = if sl.layout == "title" || sl.layout == "section" || sl.layout == "quote" { 44.0 } else { 44.0 }
+    v.col("st-content", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(pad) }) { mut v =>
+        if sl.layout != "blank" {
+            let tsize = match sl.layout {
+                "title" => 42.0 * scale
+                "section" => 38.0 * scale
+                _ => 30.0 * scale
+            }
+            let tcol = if sl.layout == "title_content" && sl.bg == "FFFFFF" { parse_hex_color(sl.accent) } else { fg }
+            text_box_w(mut v, "st-title", if sl.title.is_empty() { "Untitled" } else { sl.title }, tsize, tcol, true)
+            if sl.layout != "section" && sl.layout != "quote" {
+                let bar_st = v.style(st_box(parse_hex_color(sl.accent), 0.0, 0.0, 2.0))
+                v.rect("st-bar", ui.Box { w: .Fixed(110.0 * scale), h: .Fixed(5.0 * scale), style: bar_st })
+            }
+            if sl.layout == "title" || sl.layout == "section" || sl.layout == "quote" || !sl.subtitle.is_empty() {
+                let sub_txt = if sl.layout == "quote" && !sl.subtitle.is_empty() { "— ${sl.subtitle}" } else { sl.subtitle }
+                if !sub_txt.is_empty() {
+                    text_box_w(mut v, "st-sub", sub_txt, 21.0 * scale, muted, false)
+                }
+            }
+            if sl.layout == "two_col" {
+                v.row("st-two", ui.Box { w: .Fill, h: .Fill, gap: 24.0 }) { mut v =>
+                    let lcol = v.style(st_box(parse_hex_color(sl.bg), 0.0, 0.0, 0.0))
+                    v.col("st-col-l", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: lcol }) { mut v =>
+                        let llines = body_bullets(sl.body)
+                        for li in 0..llines.len() {
+                            text_box_w(mut v, "l-${li}", "• ${llines[li]}", 18.0 * scale, fg, false)
+                        }
+                    }
+                    let rcol = v.style(st_box(parse_hex_color(sl.bg), 0.0, 0.0, 0.0))
+                    v.col("st-col-r", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: rcol }) { mut v =>
+                        if sl.subtitle.is_empty() { lbl(mut v, "Right column notes appear here.", muted, 18.0 * scale) }
+                        else {
+                            let rlines = body_bullets(sl.subtitle)
+                            for ri in 0..rlines.len() {
+                                text_box_w(mut v, "r-${ri}", "• ${rlines[ri]}", 18.0 * scale, fg, false)
+                            }
+                        }
+                    }
+                }
+            } else if !sl.body.is_empty() {
+                let blines = body_bullets(sl.body)
+                for bi in 0..blines.len() {
+                    let line = blines[bi].clone()
+                    let shown = if sl.layout == "quote" { line } else if line.starts_with("• ") { line } else { "•  ${line}" }
+                    let bsize = if sl.layout == "quote" { 26.0 } else { 20.0 }
+                    text_box_w(mut v, "bl-${bi}", shown, bsize * scale, fg, false)
+                }
+            }
+        }
+    }
+}
+
+pub fn draw_present(s: State, mut v: ui.View<Msg>) {
+    let sl = s.slides.slides[s.slides.active]
+    let bg_st = v.style(st_box(0x0B0B12u32, 24.0, 18.0, 0.0))
+    v.col("present-root", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, style: bg_st }) { mut v =>
+        let slide_st = v.style(ui.Style {
+            bg: .Some(ucol(parse_hex_color(sl.bg)))
+            radius: 8.0
+            shadow_blur: 28.0
+            shadow_alpha: 0.5
+            shadow_dy: 8.0
+        })
+        v.col("present-slide", ui.Box { w: .Fixed(1152.0), h: .Fixed(648.0), style: slide_st }) { mut v =>
+            draw_slide_static_content(mut v, sl, 1.25)
+        }
+        let bar_st = v.style(st_box(0x1C1C26u32, 14.0, 8.0, 8.0))
+        v.row("present-bar", ui.Box { w: .Fixed(1152.0), gap: 14.0, align: .Center, style: bar_st }) { mut v =>
+            sec_btn(mut v, "pr-prev", "◀ Previous", .PresentPrev)
+            lbl_b(mut v, "Slide ${s.slides.active + 1} of ${s.slides.slides.len()} — ${s.slides.title}", theme_text(), 14.0)
+            v.space()
+            prim_btn(mut v, "pr-next", "Next ▶", .PresentNext)
+            sec_btn(mut v, "pr-exit", "Exit (Esc)", .PresentToggle)
+        }
+        v.key(ui.KeyIn.Escape, ui.Mods {}, .PresentToggle)
+        v.key(ui.KeyIn.Right, ui.Mods {}, .PresentNext)
+        v.key(ui.KeyIn.Enter, ui.Mods {}, .PresentNext)
+        v.key(ui.KeyIn.PageDown, ui.Mods {}, .PresentNext)
+        v.key(ui.KeyIn.Left, ui.Mods {}, .PresentPrev)
+        v.key(ui.KeyIn.PageUp, ui.Mods {}, .PresentPrev)
+    }
+}
+
+fn draw_slide_thumbnails(mut v: ui.View<Msg>, s: State) {
+    let rail = v.style(st_box(theme_panel(), 12.0, 12.0, 0.0))
+    v.col("s-rail", ui.Box { w: .Fixed(205.0), h: .Fill, gap: 8.0, style: rail }) { mut v =>
+        lbl_b(mut v, "SLIDES (${s.slides.slides.len()})", theme_text(), 11.0)
+        let sc = v.style(st_box(theme_panel(), 0.0, 0.0, 0.0))
+        v.scroll("s-thumb-scroll", ui.Box { w: .Fill, h: .Fill, gap: 8.0, style: sc }) { mut v =>
+            for i in 0..s.slides.slides.len() {
+                let sl = s.slides.slides[i]
+                let is_sel = s.slides.active == i
+                let card = v.style(ui.Style {
+                    bg: .Some(ucol(parse_hex_color(sl.bg)))
+                    border_w: if is_sel { 3.0 } else { 1.0 }
+                    border: .Some(ucol(if is_sel { 0xD62839 } else { theme_border() }))
+                    pad: ui.Insets.xy(12.0, 12.0)
+                    radius: 6.0
+                })
+                v.col_ix(i, ui.Box { w: .Fill, h: .Fixed(92.0), gap: 4.0, style: card }) { mut v =>
+                    v.on_click(.SlideSelect(i))
+                    let fg = slide_fg_u32(sl)
+                    lbl_b(mut v, "${i + 1}", parse_hex_color(sl.accent), 11.0)
+                    let short = sl.title
+                    text_box_w(mut v, "tt", if short.is_empty() { "Untitled slide" } else { short }, 12.0, fg, true)
+                }
+            }
+        }
+    }
+}
+
+fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
+    let sl = s.slides.slides[s.slides.active]
+    let bg_rgb = parse_hex_color(sl.bg)
+    let fg = slide_fg_u32(sl)
+    let muted = slide_muted_u32(sl)
+    let inner = v.style(ui.Style { pad: ui.Insets.xy(46.0, 36.0) })
+    v.col("sl-edit", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: inner }) { mut v =>
+        if sl.layout != "blank" {
+            let centered = sl.layout == "title" || sl.layout == "section" || sl.layout == "quote"
+            let tsz: f32 = if sl.layout == "title" { 40.0 } else if sl.layout == "section" { 36.0 } else { 30.0 }
+            slide_input_field(mut v, "sl-title-f", "Slide title", sl.title, tsz, if sl.layout == "title_content" { parse_hex_color(sl.accent) } else { fg }, true, bg_rgb, centered, { move t => .STitleInput(t) })
+            if sl.layout != "quote" {
+                let bar_st = v.style(st_box(parse_hex_color(sl.accent), 0.0, 0.0, 2.0))
+                v.rect("sl-bar", ui.Box { w: .Fixed(110.0), h: .Fixed(4.0), style: bar_st })
+            }
+            if sl.layout == "title" || sl.layout == "section" || !sl.subtitle.is_empty() {
+                slide_input_field(mut v, "sl-sub-f", "Subtitle", sl.subtitle, 19.0, muted, false, bg_rgb, centered, { move t => .SSubtitleInput(t) })
+            }
+            let lines = sl.body.split("\n")
+            let count = if lines.is_empty() { 0u64 } else { lines.len() }
+            let show_body = sl.layout != "title" && sl.layout != "section"
+            if show_body && count > 0 {
+                let body_area = v.style(ui.Style { pad: ui.Insets.xy(0.0, 8.0) })
+                v.col("sl-body-lines", ui.Box { w: .Fill, h: .Fill, gap: 6.0, style: body_area }) { mut v =>
+                    for bi in 0..count {
+                        let val = lines[bi].clone()
+                        v.row_ix(bi, ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                            if sl.layout != "quote" { lbl(mut v, "•", parse_hex_color(sl.accent), 20.0) }
+                            slide_input_field(mut v, "sl-body-f-${bi}", "Bullet", val, if sl.layout == "quote" { 24.0 } else { 19.0 }, fg, false, bg_rgb, sl.layout == "quote", { move t => .SBodyLineInput(bi, t) })
+                        }
+                    }
+                    if sl.layout != "quote" {
+                        sec_btn(mut v, "sl-add-bullet", "+ Add Bullet", .SAddBodyLine)
+                    }
+                }
+            } else if sl.layout == "title_content" || sl.layout == "two_col" {
+                sec_btn(mut v, "sl-add-first", "+ Add Bullet", .SAddBodyLine)
+            }
+        }
+    }
+}
+
+pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
+    let rb = v.style(st_box(theme_ribbon(), 10.0, 6.0, 0.0))
+    v.row("s-ribbon", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 5.0, align: .Center, style: rb }) { mut v =>
+        lbl_b(mut v, "+ Insert:", theme_muted(), 11.5)
+        tool_btn(mut v, "s-new-tc", "Title+Body", false, .SlideInsertLayout("title_content"))
+        tool_btn(mut v, "s-new-t", "Title Slide", false, .SlideInsertLayout("title"))
+        tool_btn(mut v, "s-new-2c", "Two Col", false, .SlideInsertLayout("two_col"))
+        tool_btn(mut v, "s-new-sec", "Section", false, .SlideInsertLayout("section"))
+        tool_btn(mut v, "s-new-q", "Quote", false, .SlideInsertLayout("quote"))
+        vsep(mut v, "sv1")
+        tool_btn(mut v, "s-dup", "Duplicate", false, .SlideDuplicate)
+        sec_btn(mut v, "s-prev-m", "◀ Move", .SlideMove(true))
+        sec_btn(mut v, "s-next-m", "Move ▶", .SlideMove(false))
+        sec_btn(mut v, "s-del", "Delete", .SlideDelete)
+        sec_btn(mut v, "s-add-end", "Add at End", .SlideAddEnd)
+        vsep(mut v, "sv2")
+        prim_btn(mut v, "s-present", "▶ Present", .PresentToggle)
+    }
+    let body_bg = v.style(st_box(theme_bg(), 0.0, 0.0, 0.0))
+    v.row("s-body", ui.Box { w: .Fill, h: .Fill, style: body_bg }) { mut v =>
+        draw_slide_thumbnails(mut v, s)
+
+        let mid_bg = v.style(st_box(0x262734u32, 18.0, 14.0, 0.0))
+        v.col("s-center", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: mid_bg }) { mut v =>
+            let sl = s.slides.slides[s.slides.active]
+            lbl(mut v, "Slide ${s.slides.active + 1} of ${s.slides.slides.len()}  •  ${sl.layout}  •  16:9 Widescreen", 0xC8CCDAu32, 12.0)
+            v.col("s-canvas-center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let slide_box_st = v.style(ui.Style {
+                    bg: .Some(ucol(parse_hex_color(sl.bg)))
+                    radius: 6.0
+                    shadow_blur: 24.0
+                    shadow_alpha: 0.35
+                    shadow_dy: 6.0
+                })
+                v.col("s-slide-card", ui.Box { w: .Fixed(850.0), h: .Fixed(478.0), style: slide_box_st }) { mut v =>
+                    draw_slide_editor(mut v, s)
+                }
+            }
+            let notes_st = v.style(st_box(theme_panel(), 10.0, 6.0, 6.0))
+            v.row("s-notes-row", ui.Box { w: .Fill, h: .Fixed(44.0), gap: 8.0, align: .Center, style: notes_st }) { mut v =>
+                lbl_b(mut v, "Speaker Notes:", theme_text(), 12.0)
+                let nfst = st_field(0x2A2A38u32, 0xF3F4F8u32)
+                let nfsid = v.style(nfst)
+                let nspec = ui.FieldSpec { style: nfsid, font: .Some(nfst.font) }
+                v.field("s-notes-f", "Notes for presenter…", sl.notes, nspec, { move t => .SNotesInput(t) })
+            }
+        }
+
+        let insp = v.style(st_box(theme_panel(), 12.0, 12.0, 0.0))
+        v.col("s-insp", ui.Box { w: .Fixed(224.0), h: .Fill, gap: 8.0, style: insp }) { mut v =>
+            lbl_b(mut v, "DESIGN & THEME", theme_text(), 11.5)
+            let tnames: [str; 5] = ["Paper Crimson", "Ocean Blue", "Forest Green", "Dark Slate", "Solid Crimson"]
+            for pi in 0..5u64 {
+                sec_btn(mut v, "theme-${pi}", tnames[pi].clone(), .SlideThemePreset(pi))
+            }
+            lbl_b(mut v, "Current Slide Layout", theme_text(), 12.0)
+            let sl_cur = s.slides.slides[s.slides.active]
+            let lnames: [str; 6] = ["title_content", "title", "two_col", "section", "quote", "blank"]
+            let llabels: [str; 6] = ["Title + Content", "Title Slide", "Two Column", "Section", "Quote", "Blank"]
+            for li in 0..6u64 {
+                tool_btn(mut v, "lay-${li}", llabels[li].clone(), sl_cur.layout == lnames[li], .SlideSetLayout(lnames[li].clone()))
+            }
+            v.space()
+            lbl(mut v, "Click text on the slide to edit directly. Press Present for full-screen playback with arrow keys.", theme_muted(), 11.0)
+        }
+    }
+}

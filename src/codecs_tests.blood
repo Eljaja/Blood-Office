@@ -1,0 +1,75 @@
+namespace office
+
+test "docx export import roundtrip preserves text styles and escapes" {
+    let mut_src = writer_sample()
+    mut_src.paragraphs.push(WPara { text: "Unicode & <tags> \"quotes\" — test", align: "center", underline: true, color: "B01E2E" })
+    let bytes = export_docx(mut_src)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("word/document.xml") is .Some(_)
+    assert arch.find("[Content_Types].xml") is .Some(_)
+    let back = import_docx(bytes)?
+    assert back.paragraphs.len() == mut_src.paragraphs.len()
+    assert back.paragraphs[0].text == "The Blood Office Manifesto"
+    assert back.paragraphs[0].style == "Title"
+    assert back.paragraphs[5].list_kind == "bullet"
+    let last = back.paragraphs[back.paragraphs.len() - 1]
+    assert last.text == "Unicode & <tags> \"quotes\" — test"
+    assert last.align == "center"
+    assert last.underline
+}
+
+test "xlsx export import roundtrip preserves sheets formulas and strings" {
+    let b = calc_sample()
+    let bytes = export_xlsx(b)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("xl/workbook.xml") is .Some(_)
+    assert arch.find("xl/sharedStrings.xml") is .Some(_)
+    let back = import_xlsx(bytes)?
+    assert back.sheets.len() == 1
+    assert back.sheets[0].name == "Revenue"
+    let sh = back.sheets[0]
+    assert get_cell(sh, 0, 0).raw == "Region"
+    assert get_cell(sh, 1, 1).raw == "1200"
+    assert get_cell(sh, 1, 3).raw == "=SUM(B2:C2)"
+    assert get_cell(sh, 5, 3).raw == "=IF(D5>5000,\"Above target\",\"Below target\")"
+    assert cell_display(back, 0, 4, 3) == "$6,600.00"
+}
+
+test "pptx export import roundtrip preserves slides titles and backgrounds" {
+    let d = deck_sample()
+    let bytes = export_pptx(d)?
+    let back = import_pptx(bytes)?
+    assert back.slides.len() == d.slides.len()
+    assert back.slides[0].title == "Introducing Blood Office"
+    assert back.slides[0].bg == "B01E2E"
+    assert back.slides[1].title == "Built differently from day one"
+    assert back.slides[1].body.contains("100% Blood source code")
+}
+
+test "csv rfc4180 quoting multiline and delimiter roundtrip" {
+    let text = "Name,Note,Value\r\n\"Acme, Inc.\",\"Said \"\"hi\"\" twice\",42\r\n\"Line\nTwo\",7\r\n"
+    let rows = parse_csv_rows(text, ',')
+    assert rows.len() == 3
+    assert rows[0].len() == 3
+    assert rows[1][0] == "Acme, Inc."
+    assert rows[1][1] == "Said \"hi\" twice"
+    assert rows[2][0] == "Line\nTwo" && rows[2][1] == "7"
+    let b = import_csv_book(text, "Test", ',')
+    let out = export_sheet_csv(b, 0, ',')
+    assert out.contains("\"Acme, Inc.\"")
+}
+
+test "pdf export produces structurally valid pdf with extractable text" {
+    let doc = writer_sample()
+    let bytes = export_pdf(doc)
+    assert bytes.len() > 1000
+    let pdf_doc = pdf.parse_doc(bytes)?
+    let _summary = pdf.check_doc(bytes, mut pdf_doc)?
+    let pages = pdf.collect_pages(bytes, mut pdf_doc)?
+    assert pages.len() >= 1
+    let out = std.bytes.Bytes.new()
+    pdf.extract_all_text(bytes, mut pdf_doc, pages.view_of(), mut out)?
+    let text = out.to_str() ?? ""
+    assert text.contains("Blood")
+}
+

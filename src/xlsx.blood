@@ -1,0 +1,541 @@
+namespace office
+
+priv fn find_str_pos(items: Vec<str>, target: str) -> Option<u64> {
+    for i in 0..items.len() {
+        if items[i] == target { return .Some(i) }
+    }
+    .None
+}
+
+priv fn intern_str(mut items: Vec<str>, val: str) -> u64 {
+    if find_str_pos(items, val) is .Some(ix) { return ix }
+    let idx = items.len()
+    items.push(val.clone())
+    idx
+}
+
+fn xlsx_font_xml(bold: bool, fg: str) -> str {
+    let hex = if fg.is_empty() { "1E1E28" } else { fg }
+    if bold {
+        "<font><b/><sz val=\"11\"/><color rgb=\"FF${hex}\"/><name val=\"Calibri\"/></font>"
+    } else {
+        "<font><sz val=\"11\"/><color rgb=\"FF${hex}\"/><name val=\"Calibri\"/></font>"
+    }
+}
+
+fn xlsx_fill_xml(bg: str) -> str {
+    if bg.is_empty() { return "" }
+    "<fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF${bg}\"/><bgColor indexed=\"64\"/></patternFill></fill>"
+}
+
+fn xlsx_num_fmt_id(fmt: str) -> u64 {
+    match fmt {
+        "currency" => 164
+        "percent" => 165
+        "decimal" => 166
+        "int" => 1
+        _ => 0
+    }
+}
+
+pub struct XlsxStyles {
+    pub fonts: Vec<str> = []
+    pub fills: Vec<str> = []
+    pub xfs: Vec<str> = []
+}
+
+pub fn xlsx_style_index(mut styles: XlsxStyles, cell: Cell) -> u64 {
+    let font_xml = xlsx_font_xml(cell.bold, cell.fg)
+    let fill_xml = xlsx_fill_xml(cell.bg)
+    let font_id = intern_str(mut styles.fonts, font_xml)
+    let fill_id = if fill_xml.is_empty() { 0u64 } else { 2u64 + intern_str(mut styles.fills, fill_xml) }
+    let nf = xlsx_num_fmt_id(cell.fmt)
+    let horiz = match cell.align {
+        "center" => "<alignment horizontal=\"center\"/>"
+        "right" => "<alignment horizontal=\"right\"/>"
+        _ => ""
+    }
+    let xf = "<xf numFmtId=\"${nf}\" fontId=\"${font_id}\" fillId=\"${fill_id}\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" applyFill=\"1\" applyAlignment=\"1\">${horiz}</xf>"
+    // Dedup on xf body string itself; alignment/font/fill/numFmt uniquely determine xf XML.
+    if find_str_pos(styles.xfs, xf) is .Some(ix) { return ix }
+    styles.xfs.push(xf)
+    styles.xfs.len() - 1
+}
+
+fn render_xlsx_styles(styles: XlsxStyles) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><styleSheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><numFmts count=\"3\"><numFmt numFmtId=\"164\" formatCode=\"$#,##0.00\"/><numFmt numFmtId=\"165\" formatCode=\"0.00%\"/><numFmt numFmtId=\"166\" formatCode=\"0.00\"/></numFmts>")
+    out.push_str("<fonts count=\"${styles.fonts.len()}\">")
+    for f in styles.fonts { out.push_str(f) }
+    out.push_str("</fonts><fills count=\"${styles.fills.len() + 2}\"><fill><patternFill patternType=\"none\"/></fill><fill><patternFill patternType=\"gray125\"/></fill>")
+    for fl in styles.fills { out.push_str(fl) }
+    out.push_str("</fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>")
+    out.push_str("<cellXfs count=\"${styles.xfs.len()}\">")
+    for xf in styles.xfs { out.push_str(xf) }
+    out.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>")
+    out.to_str() ?? ""
+}
+
+fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst: Vec<str>) -> str {
+    let sheet = book.sheets[sheet_ix]
+    let rows: Vec<u64> = []
+    for c in sheet.cells {
+        if !c.raw.is_empty() && !rows.contains(c.row) { rows.push(c.row) }
+    }
+    rows.sort()
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
+    out.push_str("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>")
+    out.push_str("<cols><col min=\"1\" max=\"26\" width=\"18\" customWidth=\"1\"/></cols><sheetData>")
+    for r in rows {
+        let rn = r + 1
+        out.push_str("<row r=\"${rn}\">")
+        let cols: Vec<u64> = []
+        for c in sheet.cells {
+            if c.row == r && !c.raw.is_empty() && !cols.contains(c.col) { cols.push(c.col) }
+        }
+        cols.sort()
+        for col in cols {
+            let cell = get_cell(sheet, r, col)
+            let xref = cell_ref(r, col)
+            let sidx = xlsx_style_index(mut styles, cell)
+            if cell.raw.starts_with("=") {
+                let ftxt = cell.raw[1..cell.raw.len()].clone()
+                let v = eval_cell(book, sheet_ix, r, col)
+                if v.kind == 3 {
+                    out.push_str("<c r=\"${xref}\" s=\"${sidx}\" t=\"e\"><f>${xml_escape(ftxt)}</f><v>${xml_escape(v.s)}</v></c>")
+                } else if v.kind == 1 {
+                    out.push_str("<c r=\"${xref}\" s=\"${sidx}\" t=\"str\"><f>${xml_escape(ftxt)}</f><v>${xml_escape(v.s)}</v></c>")
+                } else if v.kind == 2 {
+                    let bv = if v.n != 0.0 { "1" } else { "0" }
+                    out.push_str("<c r=\"${xref}\" s=\"${sidx}\" t=\"b\"><f>${xml_escape(ftxt)}</f><v>${bv}</v></c>")
+                } else {
+                    let nv = format_decimal(v.n, 8, true)
+                    out.push_str("<c r=\"${xref}\" s=\"${sidx}\"><f>${xml_escape(ftxt)}</f><v>${nv}</v></c>")
+                }
+            } else if is_numeric_str(cell.raw) {
+                let raw_n = cell.raw.trim()
+                out.push_str("<c r=\"${xref}\" s=\"${sidx}\"><v>${raw_n}</v></c>")
+            } else if cell.raw.trim() == "TRUE" || cell.raw.trim() == "FALSE" {
+                let bv = if cell.raw.trim() == "TRUE" { "1" } else { "0" }
+                out.push_str("<c r=\"${xref}\" s=\"${sidx}\" t=\"b\"><v>${bv}</v></c>")
+            } else {
+                let si = intern_str(mut sst, cell.raw)
+                out.push_str("<c r=\"${xref}\" s=\"${sidx}\" t=\"s\"><v>${si}</v></c>")
+            }
+        }
+        out.push_str("</row>")
+    }
+    out.push_str("</sheetData><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
+    out.to_str() ?? ""
+}
+
+fn shared_strings_xml(sst: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><sst xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" count=\"${sst.len()}\" uniqueCount=\"${sst.len()}\">")
+    for s in sst {
+        out.push_str("<si><t xml:space=\"preserve\">${xml_escape(s)}</t></si>")
+    }
+    out.push_str("</sst>")
+    out.to_str() ?? ""
+}
+
+pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
+    let styles = XlsxStyles {
+        fonts: [xlsx_font_xml(false, "")]
+        fills: []
+        xfs: ["<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"]
+    }
+    let sst: Vec<str> = []
+    let sheet_parts: Vec<str> = []
+    for si in 0..book.sheets.len() {
+        sheet_parts.push(worksheet_xml(book, si, mut styles, mut sst))
+    }
+    let wb_xml = std.bytes.Bytes.new()
+    wb_xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>")
+    let wb_rels = std.bytes.Bytes.new()
+    wb_rels.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+    let n = book.sheets.len()
+    let ct_overrides = ""
+    for i in 0..n {
+        let name = xml_escape(book.sheets[i].name)
+        let rid = i + 1
+        wb_xml.push_str("<sheet name=\"${name}\" sheetId=\"${rid}\" r:id=\"rId${rid}\"/>")
+        wb_rels.push_str("<Relationship Id=\"rId${rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet${rid}.xml\"/>")
+        ct_overrides.push("<Override PartName=\"/xl/worksheets/sheet${rid}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>")
+    }
+    let styles_rid = n + 1
+    let sst_rid = n + 2
+    wb_rels.push_str("<Relationship Id=\"rId${styles_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>")
+    wb_rels.push_str("<Relationship Id=\"rId${sst_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>")
+    wb_xml.push_str("</sheets></workbook>")
+
+    let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${ct_overrides}</Types>"
+
+    let parts: Vec<ZipEntryText> = [
+        ZipEntryText { path: "[Content_Types].xml", text: content_types },
+        ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "xl/workbook.xml") },
+        ZipEntryText { path: "docProps/core.xml", text: core_props_xml(book.title, "Blood Office") },
+        ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Calc") },
+        ZipEntryText { path: "xl/workbook.xml", text: wb_xml.to_str() ?? "" },
+        ZipEntryText { path: "xl/_rels/workbook.xml.rels", text: wb_rels.to_str() ?? "" },
+        ZipEntryText { path: "xl/styles.xml", text: render_xlsx_styles(styles) },
+        ZipEntryText { path: "xl/sharedStrings.xml", text: shared_strings_xml(sst) },
+    ]
+    for i in 0..n {
+        parts.push(ZipEntryText { path: "xl/worksheets/sheet${i + 1}.xml", text: sheet_parts[i].clone() })
+    }
+    zip_write_text_entries(parts)?
+}
+
+pub struct SheetRel {
+    pub name: str = ""
+    pub target: str = ""
+}
+
+priv struct RelTarget {
+    id: str = ""
+    target: str = ""
+}
+
+fn normalize_xl_target(target: str) -> str {
+    let t = target.trim()
+    if t.starts_with("/") { return t[1..t.len()].clone() }
+    if t.starts_with("xl/") { return t }
+    "xl/${t}"
+}
+
+fn parse_relationships(xml_text: str) -> Vec<RelTarget> fails { xml.Error} {
+    let out: Vec<RelTarget> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(s.buffer(), "Relationship") {
+                    let buf = s.buffer()
+                    out.push(RelTarget {
+                        id: xml_attr(buf, token, "Id")
+                        target: xml_attr(buf, token, "Target")
+                    })
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_workbook_sheet_refs(xml_text: str) -> Vec<(str, str)> fails { xml.Error} {
+    let out: Vec<(str, str)> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(s.buffer(), "sheet") {
+                    let buf = s.buffer()
+                    let rid0 = xml_attr(buf, token, "id")
+                    let rid = if token.attr_qualified(buf, "r:id") is .Some(a) { a.value(buf) } else { rid0 }
+                    out.push((xml_attr(buf, token, "name"), rid))
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_shared_strings(xml_text: str) -> Vec<str> fails { xml.Error} {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_si = false
+    let in_t = false
+    let cur_text = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "si") {
+                    in_si = true
+                    cur_text = ""
+                } else if token.kind is .EndTag && token.named(buf, "si") {
+                    out.push(cur_text.clone())
+                    in_si = false
+                    cur_text = ""
+                } else if in_si && token.kind is .StartTag && token.named(buf, "t") {
+                    in_t = true
+                } else if token.kind is .EndTag && token.named(buf, "t") {
+                    in_t = false
+                } else if in_t && token.kind is .Text {
+                    cur_text.push(xml_text_content(buf, token))
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+
+priv struct XfInfo {
+    num_fmt_id: u64 = 0
+    font_id: u64 = 0
+    align: str = "left"
+}
+
+fn parse_custom_numfmts(xml_text: str) -> Map<u64, str> fails { xml.Error} {
+    let out = Map.new<u64, str>()
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(s.buffer(), "numFmt") {
+                    let buf = s.buffer()
+                    let id = std.num.parse_u64(xml_attr(buf, token, "numFmtId")) ?? 0
+                    out.insert(id, xml_attr(buf, token, "formatCode"))
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn fmt_from_numfmt(id: u64, custom: Map<u64, str>) -> str {
+    if id == 164 { return "currency" }
+    if id == 165 || id == 9 || id == 10 { return "percent" }
+    if id == 1 || id == 2 || id == 3 || id == 4 { return if id == 3 { "currency" } else { "int" } }
+    if id == 5 || id == 6 || id == 7 || id == 8 { return "currency" }
+    let code = custom.get(id) ?? ""
+    if code.contains("$") || code.contains("¥") || code.contains("€") { return "currency" }
+    if code.contains("%") { return "percent" }
+    if code.contains("0.00") { return "decimal" }
+    "general"
+}
+
+fn parse_font_bold_flags(xml_text: str) -> Vec<bool> fails { xml.Error} {
+    let out: Vec<bool> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_fonts = false
+    let in_font = false
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "fonts") { in_fonts = true }
+                else if token.kind is .EndTag && token.named(buf, "fonts") { in_fonts = false }
+                else if in_fonts && token.kind is .StartTag && token.named(buf, "font") {
+                    in_font = true
+                    out.push(false)
+                } else if token.kind is .EndTag && token.named(buf, "font") { in_font = false }
+                else if in_font && (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "b") {
+                    if !out.is_empty() {
+                        let last = out.len() - 1
+                        out[last] = xml_attr(buf, token, "val") != "0"
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_cell_xfs(xml_text: str) -> Vec<XfInfo> fails { xml.Error} {
+    let out: Vec<XfInfo> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_xfs = false
+    let cur_ix: u64 = 0
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "cellXfs") { in_xfs = true }
+                else if token.kind is .EndTag && token.named(buf, "cellXfs") { in_xfs = false }
+                else if in_xfs && (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "xf") {
+                    out.push(XfInfo {
+                        num_fmt_id: std.num.parse_u64(xml_attr(buf, token, "numFmtId")) ?? 0
+                        font_id: std.num.parse_u64(xml_attr(buf, token, "fontId")) ?? 0
+                        align: "left"
+                    })
+                    cur_ix = out.len() - 1
+                } else if in_xfs && (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "alignment") {
+                    if !out.is_empty() {
+                        out[cur_ix].align = match xml_attr(buf, token, "horizontal") {
+                            "center" => "center"
+                            "right" => "right"
+                            _ => "left"
+                        }
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_worksheet_cells(xml_bytes: Vec<u8>, sst: Vec<str>, xfs: Vec<XfInfo>, font_bolds: Vec<bool>, custom_fmts: Map<u64, str>) -> Vec<Cell> fails { xml.Error} {
+    let cells: Vec<Cell> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    let cur_row: u64 = 0
+    let next_row: u64 = 0
+    let next_col: u64 = 0
+    let in_c = false
+    let in_f = false
+    let in_v = false
+    let in_t = false
+    let cref = ""
+    let ctype = ""
+    let c_style: u64 = 0
+    let f_buf = ""
+    let v_buf = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let emp = token.kind is .EmptyTag
+                let en = token.kind is .EndTag
+                if (st || emp) && token.named(buf, "row") {
+                    let rv = std.num.parse_u64(xml_attr(buf, token, "r")) ?? (next_row + 1)
+                    cur_row = if rv > 0 { rv - 1 } else { 0 }
+                    next_row = cur_row + 1
+                    next_col = 0
+                } else if st && token.named(buf, "c") {
+                    in_c = true
+                    cref = xml_attr(buf, token, "r")
+                    ctype = xml_attr(buf, token, "t")
+                    c_style = std.num.parse_u64(xml_attr(buf, token, "s")) ?? 0
+                    f_buf = ""
+                    v_buf = ""
+                } else if in_c && st && token.named(buf, "f") {
+                    in_f = true
+                } else if token.kind is .EndTag && token.named(buf, "f") {
+                    in_f = false
+                } else if in_c && st && token.named(buf, "v") {
+                    in_v = true
+                } else if token.kind is .EndTag && token.named(buf, "v") {
+                    in_v = false
+                } else if in_c && st && token.named(buf, "t") {
+                    in_t = true
+                } else if token.kind is .EndTag && token.named(buf, "t") {
+                    in_t = false
+                } else if token.kind is .Text {
+                    let txt = xml_text_content(buf, token)
+                    if in_f { f_buf.push(txt.clone()) }
+                    else if in_v || in_t { v_buf.push(txt) }
+                } else if en && token.named(buf, "c") {
+                    if in_c {
+                        let rr = cur_row
+                        let cc = next_col
+                        if parse_cell_ref(cref) is .Some((pr, pc)) {
+                            rr = pr
+                            cc = pc
+                        }
+                        let raw_s = ""
+                        if !f_buf.is_empty() {
+                            raw_s = "=${f_buf}"
+                        } else if ctype == "s" {
+                            let si = std.num.parse_u64(v_buf.trim()) ?? 0
+                            raw_s = sst.get_cloned(si) ?? ""
+                        } else if ctype == "b" {
+                            raw_s = if v_buf.trim() == "1" { "TRUE" } else { "FALSE" }
+                        } else {
+                            raw_s = v_buf.clone()
+                        }
+                        let cfmt = "general"
+                        let calign = if is_numeric_str(raw_s) { "right" } else { "left" }
+                        let cbold = false
+                        if c_style < xfs.len() {
+                            let xfi = xfs[c_style]
+                            cfmt = fmt_from_numfmt(xfi.num_fmt_id, custom_fmts)
+                            if xfi.align != "left" { calign = xfi.align.clone() }
+                            if xfi.font_id < font_bolds.len() { cbold = font_bolds[xfi.font_id] }
+                        }
+                        if !raw_s.is_empty() || cfmt != "general" || cbold {
+                            cells.push(Cell { row: rr, col: cc, raw: raw_s.clone(), fmt: cfmt.clone(), align: calign.clone(), bold: cbold })
+                        }
+                        next_col = cc + 1
+                    }
+                    in_c = false
+                    in_f = false
+                    in_v = false
+                    in_t = false
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    cells
+}
+
+pub fn import_xlsx(raw: [u8]) -> CalcBook fails { OError } {
+    import_xlsx_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid XLSX package XML" } }
+}
+
+priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
+    let arch = zip.Archive.from_bytes_with(raw, zip.Options.default()) catch { _ =>
+        fail OError.Invalid { message: "Not a valid ZIP/XLSX archive" }
+    }
+    let .Some(wb_bytes) = zip_read_bytes(arch, "xl/workbook.xml") else {
+        fail OError.Invalid { message: "XLSX is missing xl/workbook.xml" }
+    }
+    let wb_text = std.text.from_utf8(wb_bytes) catch { _ =>
+        fail OError.Invalid { message: "Invalid UTF-8 in workbook.xml" }
+    }
+    let rel_text = zip_read_text(arch, "xl/_rels/workbook.xml.rels")
+    let rels = parse_relationships(rel_text)?
+    let refs = parse_workbook_sheet_refs(wb_text)?
+    let sst = if zip_read_bytes(arch, "xl/sharedStrings.xml") is .Some(sbytes) {
+        parse_shared_strings(std.text.from_utf8_lossy(sbytes.view_of()))?
+    } else { [] }
+
+    let styles_xml = zip_read_text(arch, "xl/styles.xml")
+    let custom_fmts = if styles_xml.is_empty() { Map.new<u64, str>() } else { parse_custom_numfmts(styles_xml)? }
+    let xfs = if styles_xml.is_empty() { [] } else { parse_cell_xfs(styles_xml)? }
+    let font_bolds = if styles_xml.is_empty() { [] } else { parse_font_bold_flags(styles_xml)? }
+    let sheets: Vec<Sheet> = []
+    for ref_item in refs {
+        let (sheet_name, rid) = ref_item
+        let target = ""
+        for r in rels {
+            if r.id == rid { target = r.target.clone() }
+        }
+        if target.is_empty() { target = "worksheets/sheet1.xml" }
+        let path = normalize_xl_target(target)
+        if zip_read_bytes(arch, path) is .Some(data) {
+            let cells = parse_worksheet_cells(data, sst, xfs, font_bolds, custom_fmts)?
+            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells })
+        }
+    }
+    if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }
+    CalcBook { title: "Imported Spreadsheet", sheets, active: 0 }
+}

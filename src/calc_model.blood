@@ -1,0 +1,263 @@
+namespace office
+
+@derive(std.Json, Eq)
+pub struct Cell {
+    pub row: u64 = 0
+    pub col: u64 = 0
+    pub raw: str = ""
+    pub fmt: str = "general"
+    pub bold: bool = false
+    pub align: str = "left"
+    pub bg: str = ""
+    pub fg: str = ""
+}
+
+@derive(std.Json, Eq)
+pub struct Sheet {
+    pub name: str = "Sheet1"
+    pub cells: Vec<Cell> = []
+}
+
+@derive(std.Json, Eq)
+pub struct CalcBook {
+    pub title: str = "Untitled Spreadsheet"
+    pub sheets: Vec<Sheet> = [Sheet {}]
+    pub active: u64 = 0
+}
+
+pub fn col_letters(col: u64) -> str {
+    let n = col + 1
+    let rev: Vec<u8> = []
+    while n > 0 {
+        let rem = (n - 1) % 26
+        rev.push(65u8 + rem.to_u8())
+        n = (n - 1) / 26
+    }
+    let out = std.bytes.Bytes.new()
+    let i = rev.len()
+    while i > 0 {
+        i -= 1
+        out.push_byte(rev[i])
+    }
+    out.to_str() ?? "A"
+}
+
+pub fn cell_ref(row: u64, col: u64) -> str {
+    "${col_letters(col)}${row + 1}"
+}
+
+/// Parse an A1 reference (optionally with $ signs) into 0-based (row, col).
+pub fn parse_cell_ref(raw: str) -> Option<(u64, u64)> {
+    let s = raw.replace("$", "").trim()
+    if s.is_empty() { return .None }
+    let col_acc: u64 = 0
+    let row_str = ""
+    let letters_done = false
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') {
+            if letters_done { return .None }
+            let ch = if b >= 'a' { b - 32u8 } else { b }
+            col_acc = col_acc * 26 + (ch - 'A' + 1).to_u64()
+        } else if b >= '0' && b <= '9' {
+            letters_done = true
+            row_str.push(s[i..i + 1])
+        } else {
+            return .None
+        }
+    }
+    if col_acc == 0 || row_str.is_empty() { return .None }
+    let rn = std.num.parse_u64(row_str) ?? 0
+    if rn == 0 || col_acc > 16384u64 || rn > 1048576u64 { return .None }
+    .Some((rn - 1, col_acc - 1))
+}
+
+pub fn find_cell_index(sheet: Sheet, row: u64, col: u64) -> Option<u64> {
+    for i in 0..sheet.cells.len() {
+        if sheet.cells[i].row == row && sheet.cells[i].col == col { return .Some(i) }
+    }
+    .None
+}
+
+pub fn get_cell(sheet: Sheet, row: u64, col: u64) -> Cell {
+    for c in sheet.cells {
+        if c.row == row && c.col == col { return c.clone() }
+    }
+    Cell { row, col }
+}
+
+pub fn set_cell(sheet: Sheet, row: u64, col: u64, raw: str) -> Sheet {
+    let out = sheet.cells.clone()
+    if find_cell_index(sheet, row, col) is .Some(ix) {
+        out[ix].raw = raw.clone()
+    } else if !raw.is_empty() {
+        out.push(Cell { row, col, raw: raw.clone() })
+    }
+    Sheet { name: sheet.name.clone(), cells: out }
+}
+
+priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> Sheet {
+    let out = sheet.cells.clone()
+    if find_cell_index(sheet, row, col) is .None {
+        out.push(Cell { row, col })
+    }
+    for i in 0..out.len() {
+        if out[i].row == row && out[i].col == col {
+            if bold_set { out[i].bold = bold_val }
+            if !fmt_set.is_empty() { out[i].fmt = fmt_set.clone() }
+            if !align_set.is_empty() { out[i].align = align_set.clone() }
+            if !bg_set.is_empty() { out[i].bg = bg_set.clone() }
+            if !fg_set.is_empty() { out[i].fg = fg_set.clone() }
+        }
+    }
+    Sheet { name: sheet.name.clone(), cells: out }
+}
+
+pub fn calc_blank(title: str) -> CalcBook {
+    CalcBook { title: title.clone(), sheets: [Sheet { name: "Sheet1" }], active: 0 }
+}
+
+pub fn calc_sample() -> CalcBook {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Region", bold: true, bg: "B01E2E", fg: "FFFFFF" }
+        Cell { row: 0, col: 1, raw: "Q1 Sales", bold: true, align: "right", bg: "F3E6E8" }
+        Cell { row: 0, col: 2, raw: "Q2 Sales", bold: true, align: "right", bg: "F3E6E8" }
+        Cell { row: 0, col: 3, raw: "Total", bold: true, align: "right", bg: "F3E6E8" }
+        Cell { row: 0, col: 4, raw: "Growth", bold: true, align: "right", bg: "F3E6E8" }
+        Cell { row: 1, col: 0, raw: "North" }
+        Cell { row: 1, col: 1, raw: "1200", fmt: "currency", align: "right" }
+        Cell { row: 1, col: 2, raw: "1450", fmt: "currency", align: "right" }
+        Cell { row: 1, col: 3, raw: "=SUM(B2:C2)", fmt: "currency", align: "right", bold: true }
+        Cell { row: 1, col: 4, raw: "=(C2-B2)/B2", fmt: "percent", align: "right" }
+        Cell { row: 2, col: 0, raw: "East" }
+        Cell { row: 2, col: 1, raw: "980", fmt: "currency", align: "right" }
+        Cell { row: 2, col: 2, raw: "1120", fmt: "currency", align: "right" }
+        Cell { row: 2, col: 3, raw: "=SUM(B3:C3)", fmt: "currency", align: "right", bold: true }
+        Cell { row: 2, col: 4, raw: "=(C3-B3)/B3", fmt: "percent", align: "right" }
+        Cell { row: 3, col: 0, raw: "South" }
+        Cell { row: 3, col: 1, raw: "860", fmt: "currency", align: "right" }
+        Cell { row: 3, col: 2, raw: "990", fmt: "currency", align: "right" }
+        Cell { row: 3, col: 3, raw: "=SUM(B4:C4)", fmt: "currency", align: "right", bold: true }
+        Cell { row: 3, col: 4, raw: "=(C4-B4)/B4", fmt: "percent", align: "right" }
+        Cell { row: 4, col: 0, raw: "Total Revenue", bold: true, bg: "F5ECEE" }
+        Cell { row: 4, col: 1, raw: "=SUM(B2:B4)", fmt: "currency", bold: true, align: "right", bg: "F5ECEE" }
+        Cell { row: 4, col: 2, raw: "=SUM(C2:C4)", fmt: "currency", bold: true, align: "right", bg: "F5ECEE" }
+        Cell { row: 4, col: 3, raw: "=SUM(D2:D4)", fmt: "currency", bold: true, align: "right", bg: "F5ECEE" }
+        Cell { row: 5, col: 0, raw: "Average Quarter" }
+        Cell { row: 5, col: 1, raw: "=AVERAGE(B2:B4)", fmt: "currency", align: "right" }
+        Cell { row: 5, col: 2, raw: "=AVERAGE(C2:C4)", fmt: "currency", align: "right" }
+        Cell { row: 5, col: 3, raw: "=IF(D5>5000,\"Above target\",\"Below target\")" }
+    ]
+    CalcBook { title: "FY26 Revenue Plan", sheets: [Sheet { name: "Revenue", cells }], active: 0 }
+}
+
+pub fn calc_set_cell(book: CalcBook, sheet_ix: u64, row: u64, col: u64, raw: str) -> CalcBook {
+    let sheets = book.sheets.clone()
+    if sheet_ix < sheets.len() { sheets[sheet_ix] = set_cell(sheets[sheet_ix], row, col, raw) }
+    CalcBook { title: book.title.clone(), sheets, active: book.active }
+}
+
+pub fn calc_set_props(book: CalcBook, sheet_ix: u64, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> CalcBook {
+    let sheets = book.sheets.clone()
+    if sheet_ix < sheets.len() {
+        sheets[sheet_ix] = update_cell_props(sheets[sheet_ix], row, col, bold_set, bold_val, fmt_set, align_set, bg_set, fg_set)
+    }
+    CalcBook { title: book.title.clone(), sheets, active: book.active }
+}
+
+pub fn calc_add_sheet(book: CalcBook) -> CalcBook {
+    let sheets = book.sheets.clone()
+    let n = sheets.len() + 1
+    sheets.push(Sheet { name: "Sheet${n}" })
+    CalcBook { title: book.title.clone(), sheets, active: n - 1 }
+}
+
+pub fn calc_remove_sheet(book: CalcBook, ix: u64) -> CalcBook {
+    if book.sheets.len() <= 1 { return CalcBook { title: book.title.clone(), sheets: [Sheet { name: "Sheet1" }], active: 0 } }
+    let out: Vec<Sheet> = []
+    for i in 0..book.sheets.len() {
+        if i != ix { out.push(book.sheets[i].clone()) }
+    }
+    let active = if book.active >= out.len() { out.len() - 1 } else { book.active }
+    CalcBook { title: book.title.clone(), sheets: out, active }
+}
+
+pub fn calc_rename_sheet(book: CalcBook, ix: u64, name: str) -> CalcBook {
+    let sheets = book.sheets.clone()
+    let clean = name.replace("[", "").replace("]", "").replace(":", "").replace("*", "").replace("?", "").replace("/", "").replace("\\", "")
+    let t = clean.trim()
+    let limit = if t.len() > 31 { 31u64 } else { t.len() }
+    let final_name = if t.is_empty() { "Sheet" } else { t[0..limit].clone() }
+    if ix < sheets.len() { sheets[ix].name = final_name }
+    CalcBook { title: book.title.clone(), sheets, active: book.active }
+}
+
+/// Sort rows [r0..=r1] on sheet by column `col` ascending (numeric first, then text).
+pub fn calc_sort_range(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64, col: u64, ascending: bool) -> CalcBook {
+    if sheet_ix >= book.sheets.len() || r0 >= r1 { return book.clone() }
+    let sheet = book.sheets[sheet_ix]
+    let keys: Vec<str> = []
+    for r in r0..=r1 {
+        let cell_v = get_cell(sheet, r, col)
+        keys.push(cell_v.raw.clone())
+    }
+    // Insertion sort indices (stable, simple, bounded range)
+    let order: Vec<u64> = []
+    for i in 0..(r1 - r0 + 1) { order.push(i) }
+    for i in 1..order.len() {
+        let key_idx = order[i]
+        let key_val = keys[key_idx]
+        let key_num = std.num.parse_f64(key_val) ?? 0.0
+        let key_is_num = is_numeric_str(key_val)
+        let pos: u64 = i
+        while pos > 0 {
+            let prev_idx = order[pos - 1]
+            let prev_val = keys[prev_idx]
+            let prev_num = std.num.parse_f64(prev_val) ?? 0.0
+            let prev_is_num = is_numeric_str(prev_val)
+            let prev_before = if prev_is_num && key_is_num {
+                if ascending { prev_num <= key_num } else { prev_num >= key_num }
+            } else {
+                if ascending { prev_val <= key_val } else { prev_val >= key_val }
+            }
+            if prev_before { break }
+            order[pos] = order[pos - 1]
+            pos -= 1
+        }
+        order[pos] = key_idx
+        let _ = key_num
+    }
+    // Remove existing cells in range
+    let kept: Vec<Cell> = []
+    for c in sheet.cells {
+        if c.row < r0 || c.row > r1 { kept.push(c.clone()) }
+    }
+    for dest_row in r0..=r1 {
+        let src_row = r0 + order[dest_row - r0]
+        for c in sheet.cells {
+            if c.row == src_row {
+                kept.push(Cell {
+                    row: dest_row
+                    col: c.col
+                    raw: c.raw.clone()
+                    fmt: c.fmt.clone()
+                    bold: c.bold
+                    align: c.align.clone()
+                    bg: c.bg.clone()
+                    fg: c.fg.clone()
+                })
+            }
+        }
+    }
+    let sheets = book.sheets.clone()
+    sheets[sheet_ix] = Sheet { name: sheet.name.clone(), cells: kept }
+    CalcBook { title: book.title.clone(), sheets, active: book.active }
+}
+
+pub fn is_numeric_str(s: str) -> bool {
+    if s.trim().is_empty() { return false }
+    match (try std.num.parse_f64(s.trim())) {
+        .Ok(_) => true
+        .Err(_) => false
+    }
+}

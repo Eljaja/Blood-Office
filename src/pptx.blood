@@ -1,0 +1,329 @@
+namespace office
+
+priv fn is_dark_hex(hex: str) -> bool {
+    let rgb = parse_hex_color(hex)
+    let r = ((rgb >> 16) & 255).to_u64()
+    let g = ((rgb >> 8) & 255).to_u64()
+    let b = (rgb & 255).to_u64()
+    r * 3 + g * 6 + b < 1380
+}
+
+fn slide_text_color(s: Slide) -> str {
+    if is_dark_hex(s.bg) { "FFFFFF" } else { "1E1E28" }
+}
+
+fn slide_muted_color(s: Slide) -> str {
+    if is_dark_hex(s.bg) { "E6E8EE" } else { "555566" }
+}
+
+fn pptx_paragraphs(lines: Vec<str>, size_pt: u64, color: str, bold: bool, align: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let algn = match align {
+        "center" => "ctr"
+        "right" => "r"
+        _ => "l"
+    }
+    let battr = if bold { " b=\"1\"" } else { "" }
+    let sz = size_pt * 100
+    for line in lines {
+        out.push_str("<a:p><a:pPr algn=\"${algn}\"><a:buNone/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"${sz}\"${battr}><a:solidFill><a:srgbClr val=\"${color}\"/></a:solidFill></a:rPr><a:t>${xml_escape(line)}</a:t></a:r></a:p>")
+    }
+    out.to_str() ?? ""
+}
+
+fn pptx_bullet_paragraphs(body: str, size_pt: u64, color: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let lines = body_bullets(body)
+    let sz = size_pt * 100
+    for line in lines {
+        out.push_str("<a:p><a:pPr marL=\"285750\" indent=\"-285750\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr><a:r><a:rPr lang=\"en-US\" sz=\"${sz}\"><a:solidFill><a:srgbClr val=\"${color}\"/></a:solidFill></a:rPr><a:t>${xml_escape(line)}</a:t></a:r></a:p>")
+    }
+    out.to_str() ?? ""
+}
+
+fn pptx_text_box(id: u64, name: str, ph_type: str, x: u64, y: u64, cx: u64, cy: u64, paras: str, anchor: str) -> str {
+    let ph_xml = if ph_type.is_empty() { "<p:nvPr/>" } else { "<p:nvPr><p:ph type=\"${ph_type}\"/></p:nvPr>" }
+    "<p:sp><p:nvSpPr><p:cNvPr id=\"${id}\" name=\"${xml_escape(name)}\"/><p:cNvSpPr txBox=\"1\"/>${ph_xml}</p:nvSpPr><p:spPr><a:xfrm><a:off x=\"${x}\" y=\"${y}\"/><a:ext cx=\"${cx}\" cy=\"${cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap=\"square\" anchor=\"${anchor}\"><a:normAutofit/></a:bodyPr><a:lstStyle/>${paras}</p:txBody></p:sp>"
+}
+
+fn pptx_rect_shape(id: u64, x: u64, y: u64, cx: u64, cy: u64, fill_hex: str) -> str {
+    "<p:sp><p:nvSpPr><p:cNvPr id=\"${id}\" name=\"Accent Bar\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"${x}\" y=\"${y}\"/><a:ext cx=\"${cx}\" cy=\"${cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"${fill_hex}\"/></a:solidFill></p:spPr></p:sp>"
+}
+
+fn slide_shapes_xml(s: Slide) -> str {
+    let fg = slide_text_color(s)
+    let muted = slide_muted_color(s)
+    let out = std.bytes.Bytes.new()
+    out.push_str("<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>")
+    let sub_lines: Vec<str> = if s.subtitle.is_empty() { [] } else { s.subtitle.lines() }
+    match s.layout {
+        "title" => {
+            out.push_str(pptx_text_box(2, "Title", "ctrTitle", 914400, 2050000, 10363200, 1300000, pptx_paragraphs([s.title.clone()], 44, if is_dark_hex(s.bg) { "FFFFFF" } else { s.accent }, true, "center"), "ctr"))
+            out.push_str(pptx_text_box(3, "Subtitle", "subTitle", 914400, 3550000, 10363200, 900000, pptx_paragraphs(sub_lines, 22, if is_dark_hex(s.bg) { "E6E8EE" } else { muted }, false, "center"), "t"))
+            if !s.body.is_empty() {
+                out.push_str(pptx_text_box(4, "Body", "body", 1500000, 4650000, 9192000, 1200000, pptx_bullet_paragraphs(s.body, 18, muted), "t"))
+            }
+        }
+        "section" => {
+            out.push_str(pptx_text_box(2, "Title", "title", 914400, 2400000, 10363200, 1300000, pptx_paragraphs([s.title.clone()], 40, fg, true, "center"), "ctr"))
+            if !s.subtitle.is_empty() {
+                out.push_str(pptx_text_box(3, "Subtitle", "subTitle", 914400, 3800000, 10363200, 700000, pptx_paragraphs(sub_lines, 20, muted, false, "center"), "t"))
+            }
+        }
+        "two_col" => {
+            out.push_str(pptx_text_box(2, "Title", "title", 640000, 380000, 10900000, 900000, pptx_paragraphs([s.title.clone()], 32, if is_dark_hex(s.bg) { fg } else { s.accent }, true, "left"), "ctr"))
+            out.push_str(pptx_rect_shape(3, 640000, 1360000, 1800000, 55000, s.accent))
+            out.push_str(pptx_text_box(4, "Body", "body", 640000, 1600000, 5100000, 4600000, pptx_bullet_paragraphs(s.body, 19, fg), "t"))
+            out.push_str(pptx_text_box(5, "Right Column", "subTitle", 6400000, 1600000, 5200000, 4600000, pptx_paragraphs(sub_lines, 19, fg, false, "left"), "t"))
+        }
+        "quote" => {
+            let qsize: u64 = if s.body.len() > 120 { 24 } else { 30 }
+            out.push_str(pptx_text_box(2, "Quote", "body", 1200000, 2000000, 9800000, 2800000, pptx_paragraphs(body_bullets(s.body), qsize, fg, false, "center"), "ctr"))
+            if !s.subtitle.is_empty() {
+                out.push_str(pptx_text_box(3, "Attribution", "subTitle", 1200000, 5000000, 9800000, 700000, pptx_paragraphs(sub_lines, 18, muted, false, "center"), "ctr"))
+            }
+        }
+        "blank" => {}
+        _ => {
+            out.push_str(pptx_text_box(2, "Title", "title", 640000, 380000, 10900000, 900000, pptx_paragraphs([s.title.clone()], 32, if is_dark_hex(s.bg) { fg } else { s.accent }, true, "left"), "ctr"))
+            out.push_str(pptx_rect_shape(3, 640000, 1360000, 1800000, 55000, s.accent))
+            if s.subtitle != "" && !s.subtitle.starts_with("•") {
+                out.push_str(pptx_text_box(4, "Subtitle", "subTitle", 640000, 1500000, 10900000, 650000, pptx_paragraphs(sub_lines, 18, muted, false, "left"), "ctr"))
+                out.push_str(pptx_text_box(5, "Body", "body", 640000, 2250000, 10900000, 4000000, pptx_bullet_paragraphs(s.body, 20, fg), "t"))
+            } else {
+                out.push_str(pptx_text_box(5, "Body", "body", 640000, 1650000, 10900000, 4600000, pptx_bullet_paragraphs(s.body, 22, fg), "t"))
+            }
+        }
+    }
+    out.push_str("</p:spTree>")
+    out.to_str() ?? ""
+}
+
+fn pptx_group_sp_tree_empty() -> str {
+    "<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr></p:spTree>"
+}
+
+fn pptx_ns_decl() -> str {
+    "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\""
+}
+
+fn pptx_slide_xml(s: Slide) -> str {
+    let shapes = slide_shapes_xml(s)
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld ${pptx_ns_decl()}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"${s.bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${shapes}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"
+}
+
+fn pptx_theme_xml() -> str {
+    """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="BloodOffice"><a:themeElements><a:clrScheme name="BloodOffice"><a:dk1><a:srgbClr val="1E1E28"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="3A3A48"/></a:dk2><a:lt2><a:srgbClr val="F5F5F8"/></a:lt2><a:accent1><a:srgbClr val="B01E2E"/></a:accent1><a:accent2><a:srgbClr val="2B6CB0"/></a:accent2><a:accent3><a:srgbClr val="2F855A"/></a:accent3><a:accent4><a:srgbClr val="B7791F"/></a:accent4><a:accent5><a:srgbClr val="6B46C1"/></a:accent5><a:accent6><a:srgbClr val="2C7A7B"/></a:accent6><a:hlink><a:srgbClr val="2B6CB0"/></a:hlink><a:folHlink><a:srgbClr val="6B46C1"/></a:folHlink></a:clrScheme><a:fontScheme name="BloodOffice"><a:majorFont><a:latin typeface="Calibri Light"/><a:ea typeface=""/><a:cs typeface=""/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/><a:ea typeface=""/><a:cs typeface=""/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:fillStyleLst><a:lnStyleLst><a:ln w="6350"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="12700"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln><a:ln w="19050"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"/></a:solidFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults/><a:extraClrSchemeLst/></a:theme>
+"""
+}
+
+fn pptx_master_xml() -> str {
+    let st = pptx_group_sp_tree_empty()
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sldMaster ${pptx_ns_decl()}><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val=\"bg1\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${st}</p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:sldLayoutIdLst><p:sldLayoutId id=\"2147483649\" r:id=\"rId1\"/></p:sldLayoutIdLst></p:sldMaster>"
+}
+
+fn pptx_layout_xml() -> str {
+    let st = pptx_group_sp_tree_empty()
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sldLayout ${pptx_ns_decl()} type=\"blank\" preserve=\"1\"><p:cSld name=\"Blank\">${st}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>"
+}
+
+pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
+    let n = deck.slides.len()
+    let pres = std.bytes.Bytes.new()
+    pres.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:presentation ")
+    pres.push_str(pptx_ns_decl())
+    pres.push_str("><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:sldIdLst>")
+    let rels = std.bytes.Bytes.new()
+    rels.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/>")
+    let mut_ct = ""
+    for i in 0..n {
+        let rid = i + 2
+        let sid = 256 + i
+        pres.push_str("<p:sldId id=\"${sid}\" r:id=\"rId${rid}\"/>")
+        rels.push_str("<Relationship Id=\"rId${rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"slides/slide${i + 1}.xml\"/>")
+        mut_ct.push("<Override PartName=\"/ppt/slides/slide${i + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>")
+    }
+    let theme_rid = n + 2
+    rels.push_str("<Relationship Id=\"rId${theme_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/></Relationships>")
+    pres.push_str("</p:sldIdLst><p:sldSz cx=\"12192000\" cy=\"6858000\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>")
+
+    let ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${mut_ct}</Types>"
+
+    let master_rels = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="../theme/theme1.xml"/></Relationships>
+"""
+    let layout_rels = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster" Target="../slideMasters/slideMaster1.xml"/></Relationships>
+"""
+    let slide_rels = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>
+"""
+
+    let parts: Vec<ZipEntryText> = [
+        ZipEntryText { path: "[Content_Types].xml", text: ct },
+        ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "ppt/presentation.xml") },
+        ZipEntryText { path: "docProps/core.xml", text: core_props_xml(deck.title, deck.author) },
+        ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Slides") },
+        ZipEntryText { path: "ppt/presentation.xml", text: pres.to_str() ?? "" },
+        ZipEntryText { path: "ppt/_rels/presentation.xml.rels", text: rels.to_str() ?? "" },
+        ZipEntryText { path: "ppt/slideMasters/slideMaster1.xml", text: pptx_master_xml() },
+        ZipEntryText { path: "ppt/slideMasters/_rels/slideMaster1.xml.rels", text: master_rels },
+        ZipEntryText { path: "ppt/slideLayouts/slideLayout1.xml", text: pptx_layout_xml() },
+        ZipEntryText { path: "ppt/slideLayouts/_rels/slideLayout1.xml.rels", text: layout_rels },
+        ZipEntryText { path: "ppt/theme/theme1.xml", text: pptx_theme_xml() },
+    ]
+    let out_parts = parts.clone()
+    for i in 0..n {
+        out_parts.push(ZipEntryText { path: "ppt/slides/slide${i + 1}.xml", text: pptx_slide_xml(deck.slides[i]) })
+        out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${i + 1}.xml.rels", text: slide_rels.clone() })
+    }
+    zip_write_text_entries(out_parts)?
+}
+
+priv fn normalize_ppt_target(target: str) -> str {
+    let t = target.trim()
+    if t.starts_with("/") { return t[1..t.len()].clone() }
+    if t.starts_with("ppt/") { return t }
+    "ppt/${t}"
+}
+
+fn parse_presentation_slide_ids(xml_text: str) -> Vec<str> fails { xml.Error } {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(s.buffer(), "sldId") {
+                    let buf = s.buffer()
+                    let rid0 = xml_attr(buf, token, "id")
+                    let rid = if token.attr_qualified(buf, "r:id") is .Some(a) { a.value(buf) } else { rid0 }
+                    if !rid.is_empty() { out.push(rid) }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+priv struct SlideShapeParse {
+    ph: str = ""
+    lines: Vec<str> = []
+}
+
+fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
+    let slide = Slide {}
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_bg = false
+    let in_sp = false
+    let cur_ph = ""
+    let cur_lines: Vec<str> = []
+    let in_t = false
+    let cur_p = ""
+
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let emp = token.kind is .EmptyTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "bg") {
+                    in_bg = true
+                } else if en && token.named(buf, "bg") {
+                    in_bg = false
+                } else if in_bg && (st || emp) && token.named(buf, "srgbClr") {
+                    let v = xml_attr(buf, token, "val")
+                    if v.len() == 6 { slide.bg = v }
+                } else if st && token.named(buf, "sp") {
+                    in_sp = true
+                    cur_ph = ""
+                    cur_lines = []
+                } else if in_sp && (st || emp) && token.named(buf, "ph") {
+                    cur_ph = xml_attr(buf, token, "type")
+                } else if in_sp && st && token.named(buf, "t") {
+                    in_t = true
+                    cur_p = ""
+                } else if token.kind is .EndTag && token.named(buf, "t") {
+                    in_t = false
+                } else if in_t && token.kind is .Text {
+                    cur_p.push(xml_text_content(buf, token))
+                } else if in_sp && en && token.named(buf, "p") {
+                    let cleaned = cur_p.trim()
+                    if !cleaned.is_empty() { cur_lines.push(cleaned.clone()) }
+                    cur_p = ""
+                } else if en && token.named(buf, "sp") {
+                    let text_joined = std.text.join(cur_lines, "\n")
+                    if !text_joined.is_empty() {
+                        match cur_ph {
+                            "title" | "ctrTitle" => slide.title = text_joined.clone()
+                            "subTitle" => {
+                                if slide.subtitle.is_empty() { slide.subtitle = text_joined.clone() }
+                                else { slide.body = if slide.body.is_empty() { text_joined.clone() } else { "${slide.body}\n${text_joined}" } }
+                            }
+                            _ => {
+                                slide.body = if slide.body.is_empty() { text_joined.clone() } else { "${slide.body}\n${text_joined}" }
+                            }
+                        }
+                    }
+                    in_sp = false
+                    cur_ph = ""
+                    cur_lines = []
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    if slide.layout != "section" {
+        slide.layout = if slide.title != "" && slide.body == "" && slide.subtitle != "" { "title" } else { "title_content" }
+    }
+    slide
+}
+
+pub fn import_pptx(raw: [u8]) -> Deck fails { OError } {
+    import_pptx_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid PPTX package XML" } }
+}
+
+priv fn import_pptx_inner(raw: [u8]) -> Deck fails { OError, xml.Error } {
+    let arch = zip.Archive.from_bytes_with(raw, zip.Options.default()) catch { _ =>
+        fail OError.Invalid { message: "Not a valid ZIP/PPTX archive" }
+    }
+    let .Some(pres_bytes) = zip_read_bytes(arch, "ppt/presentation.xml") else {
+        fail OError.Invalid { message: "PPTX is missing ppt/presentation.xml" }
+    }
+    let pres_text = std.text.from_utf8(pres_bytes) catch { _ =>
+        fail OError.Invalid { message: "Invalid UTF-8 in presentation.xml" }
+    }
+    let rels = parse_relationships(zip_read_text(arch, "ppt/_rels/presentation.xml.rels"))?
+    let rids = parse_presentation_slide_ids(pres_text)?
+    let slides: Vec<Slide> = []
+    for rid in rids {
+        let target = ""
+        for r in rels {
+            if r.id == rid { target = r.target.clone() }
+        }
+        if target.is_empty() { continue }
+        let path = normalize_ppt_target(target)
+        if zip_read_bytes(arch, path) is .Some(data) {
+            let txt = std.text.from_utf8_lossy(data.view_of())
+            slides.push(parse_slide_pptx(txt)?)
+        }
+    }
+    if slides.is_empty() { slides.push(slide_blank("Imported Presentation", "title")) }
+    Deck { title: "Imported Presentation", author: "Blood Office", slides }
+}
+
+

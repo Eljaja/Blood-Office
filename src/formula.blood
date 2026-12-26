@@ -1,0 +1,665 @@
+namespace office
+
+/// Evaluated formula value kind: 0=number, 1=string, 2=boolean, 3=error code.
+pub struct FVal {
+    pub kind: u64 = 0
+    pub n: f64 = 0.0
+    pub s: str = ""
+}
+
+priv fn fv_num(n: f64) -> FVal { FVal { kind: 0, n } }
+priv fn fv_str(s: str) -> FVal { FVal { kind: 1, s: s.clone() } }
+priv fn fv_bool(b: bool) -> FVal { FVal { kind: 2, n: if b { 1.0 } else { 0.0 } } }
+priv fn fv_err(code: str) -> FVal { FVal { kind: 3, s: code.clone() } }
+
+fn upper_ascii(s: str) -> str {
+    let out = std.bytes.Bytes.new()
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        out.push_byte(if b >= 'a' && b <= 'z' { b - 32u8 } else { b })
+    }
+    out.to_str() ?? ""
+}
+
+fn to_num(v: FVal) -> f64 {
+    if v.kind == 0 || v.kind == 2 { return v.n }
+    if v.kind == 1 { return std.num.parse_f64(v.s.trim()) ?? 0.0 }
+    0.0
+}
+
+fn to_bool(v: FVal) -> bool {
+    if v.kind == 3 { return false }
+    to_num(v) != 0.0
+}
+
+priv fn compute_scale(decimals: u64) -> u64 {
+    let scale: u64 = 1
+    let cap = if decimals > 12 { 12u64 } else { decimals }
+    for _i in 0..cap { scale = scale * 10 }
+    scale
+}
+
+pub fn format_decimal(n: f64, decimals: u64, trim_zeros: bool) -> str {
+    if !(n > -1.0e300 && n < 1.0e300) { return "#NUM!" }
+    let neg = n < 0.0
+    let abs_n = if neg { 0.0 - n } else { n }
+    let scale = compute_scale(decimals)
+    if abs_n * scale.to_f64() > 9.0e18 { return "${n}" }
+    let scaled = (abs_n * scale.to_f64() + 0.5).to_u64()
+    let int_part = scaled / scale
+    let frac_part = scaled % scale
+    let sign = if neg && scaled > 0 { "-" } else { "" }
+    let out = std.bytes.Bytes.new()
+    out.push_str(sign)
+    out.push_u64(int_part)
+    if decimals > 0 {
+        let fs = "${frac_part}"
+        let frac_buf = std.bytes.Bytes.new()
+        let pad_count = if fs.len() >= decimals { 0u64 } else { decimals - fs.len() }
+        for _i in 0..pad_count { frac_buf.push_byte('0') }
+        frac_buf.push_str(fs)
+        let fbytes = frac_buf.view_of()
+        let end_pos = if trim_zeros { trim_zero_end(fbytes) } else { fbytes.len() }
+        if end_pos > 0 {
+            out.push_byte('.')
+            out.push_bytes(fbytes[0..end_pos])
+        }
+    }
+    out.to_str() ?? "0"
+}
+
+priv fn trim_zero_end(bytes: [u8]) -> u64 {
+    let end_pos = bytes.len()
+    while end_pos > 0 && bytes[end_pos - 1] == '0' {
+        // Decrement outer mutable local via helper-free loop: handled in caller wrapper
+        return trim_zero_end_loop(bytes, end_pos - 1)
+    }
+    end_pos
+}
+
+priv fn trim_zero_end_loop(bytes: [u8], start_end: u64) -> u64 {
+    loop (i: u64 = start_end) {
+        if i == 0 || bytes[i - 1] != '0' { break i }
+        continue(i - 1)
+    }
+}
+
+fn format_grouped(n: f64, decimals: u64) -> str {
+    if !(n > -1.0e300 && n < 1.0e300) { return "#NUM!" }
+    let plain = format_decimal(n.abs(), decimals, false)
+    let parts = plain.split(".")
+    let int_digits = parts[0]
+    let int_buf = std.bytes.Bytes.new()
+    let len = int_digits.len()
+    for i in 0..len {
+        if i > 0 && (len - i) % 3 == 0 { int_buf.push_byte(',') }
+        int_buf.push_byte(int_digits.byte(i))
+    }
+    if parts.len() > 1 {
+        int_buf.push_byte('.')
+        int_buf.push_str(parts[1])
+    }
+    let body = int_buf.to_str() ?? plain
+    if n < 0.0 { "-$$${body}" } else { "$$${body}" }
+}
+
+fn to_text(v: FVal) -> str {
+    if v.kind == 3 { return v.s.clone() }
+    if v.kind == 1 { return v.s.clone() }
+    if v.kind == 2 { return if v.n != 0.0 { "TRUE" } else { "FALSE" } }
+    format_decimal(v.n, 10, true)
+}
+
+pub fn format_cell_display(cell: Cell, v: FVal) -> str {
+    if v.kind == 3 { return v.s.clone() }
+    if v.kind == 1 { return v.s.clone() }
+    if v.kind == 2 { return if v.n != 0.0 { "TRUE" } else { "FALSE" } }
+    match cell.fmt {
+        "currency" => format_grouped(v.n, 2)
+        "percent" => "${format_decimal(v.n * 100.0, 2, true)}%"
+        "decimal" => format_decimal(v.n, 2, false)
+        "int" => format_decimal(v.n, 0, true)
+        _ => format_decimal(v.n, 8, true)
+    }
+}
+
+pub fn cell_display(book: CalcBook, sheet_ix: u64, row: u64, col: u64) -> str {
+    if sheet_ix >= book.sheets.len() { return "" }
+    let cell = get_cell(book.sheets[sheet_ix], row, col)
+    if cell.raw.is_empty() { return "" }
+    format_cell_display(cell, eval_cell(book, sheet_ix, row, col))
+}
+
+pub fn eval_cell(book: CalcBook, sheet_ix: u64, row: u64, col: u64) -> FVal {
+    eval_cell_depth(book, sheet_ix, row, col, 0)
+}
+
+priv fn eval_cell_depth(book: CalcBook, sheet_ix: u64, row: u64, col: u64, depth: u64) -> FVal {
+    if depth > 48 { return fv_err("#CYCLE!") }
+    if sheet_ix >= book.sheets.len() { return fv_err("#REF!") }
+    let cell = get_cell(book.sheets[sheet_ix], row, col)
+    let raw = cell.raw.trim()
+    if raw.is_empty() { return fv_num(0.0) }
+    if raw.starts_with("=") {
+        if raw.len() <= 1 { return fv_err("#ERROR!") }
+        return eval_expr_text(book, sheet_ix, raw[1..raw.len()].clone(), depth + 1)
+    }
+    if raw == "TRUE" || raw == "true" { return fv_bool(true) }
+    if raw == "FALSE" || raw == "false" { return fv_bool(false) }
+    if is_numeric_str(raw) { return fv_num(std.num.parse_f64(raw) ?? 0.0) }
+    fv_str(raw)
+}
+
+priv fn eval_expr_text(book: CalcBook, sheet_ix: u64, text: str, depth: u64) -> FVal {
+    let p = FParser { src: text.clone(), pos: 0 }
+    let v = parse_compare(mut p, book, sheet_ix, depth)
+    skip_ws(mut p)
+    if p.pos < p.src.len() { return fv_err("#ERROR!") }
+    v
+}
+
+pub struct FParser {
+    pub src: str = ""
+    pub pos: u64 = 0
+}
+
+priv fn skip_ws(mut p: FParser) {
+    p.pos = skip_ws_pos(p.src, p.pos)
+}
+
+priv fn skip_ws_pos(s: str, start: u64) -> u64 {
+    loop (pos: u64 = start) {
+        if pos >= s.len() { break pos }
+        let b = s.byte(pos)
+        if b != ' ' && b != '\t' && b != '\n' && b != '\r' { break pos }
+        continue(pos + 1)
+    }
+}
+
+/// Pure lookahead: scan an A1 cell reference at `start` -> (end_pos, row, col).
+priv fn scan_ref_token(src: str, start: u64) -> Option<(u64, u64, u64)> {
+    let p = skip_ws_pos(src, start)
+    let pos = if p < src.len() && src.byte(p) == '$' { p + 1 } else { p }
+    let letters_end = loop (cur: u64 = pos) {
+        if cur >= src.len() { break cur }
+        let b = src.byte(cur)
+        if (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') { continue(cur + 1) }
+        break cur
+    }
+    let col_val = compute_col_value(src, pos, letters_end)
+    if col_val == 0 { return .None }
+    let after_cols = letters_end
+    let num_start = if after_cols < src.len() && src.byte(after_cols) == '$' { after_cols + 1 } else { after_cols }
+    let mut_end_pos = num_start
+    while mut_end_pos < src.len() && src.byte(mut_end_pos) >= '0' && src.byte(mut_end_pos) <= '9' {
+        mut_end_pos += 1
+    }
+    if mut_end_pos == num_start { return .None }
+    if mut_end_pos < src.len() {
+        let nb = src.byte(mut_end_pos)
+        if (nb >= 'A' && nb <= 'Z') || (nb >= 'a' && nb <= 'z') || nb == '_' { return .None }
+    }
+    let mut_row_text = ""
+    let mut_ri = num_start
+    while mut_ri < mut_end_pos {
+        mut_row_text.push(src[mut_ri..mut_ri + 1])
+        mut_ri += 1
+    }
+    let rn = std.num.parse_u64(mut_row_text) ?? 0
+    if rn == 0 || col_val > 16384u64 || rn > 1048576u64 { return .None }
+    .Some((mut_end_pos, rn - 1, col_val - 1))
+}
+
+priv fn compute_col_value(src: str, start: u64, end: u64) -> u64 {
+    loop (i: u64 = start, acc: u64 = 0u64) {
+        if i >= end { break acc }
+        let b = src.byte(i)
+        let ch = if b >= 'a' { b - 32u8 } else { b }
+        continue(i + 1, acc * 26 + (ch - 'A' + 1).to_u64())
+    }
+}
+
+priv fn match_op(mut p: FParser, op: str) -> bool {
+    skip_ws(mut p)
+    if p.pos + op.len() <= p.src.len() && p.src[p.pos..p.pos + op.len()] == op {
+        p.pos += op.len()
+        return true
+    }
+    false
+}
+
+priv fn peek_op(p: FParser, ops: Vec<str>) -> str {
+    let at = skip_ws_pos(p.src, p.pos)
+    for op in ops {
+        if at + op.len() <= p.src.len() && p.src[at..at + op.len()] == op { return op.clone() }
+    }
+    ""
+}
+
+fn compare_vals(a: FVal, b: FVal, op: str) -> FVal {
+    if a.kind == 3 { return a.clone() }
+    if b.kind == 3 { return b.clone() }
+    if a.kind == 1 || b.kind == 1 {
+        let sa = to_text(a)
+        let sb = to_text(b)
+        return fv_bool(match op {
+            "=" => sa == sb
+            "<>" => sa != sb
+            "<" => sa < sb
+            ">" => sa > sb
+            "<=" => sa <= sb
+            _ => sa >= sb
+        })
+    }
+    let x = to_num(a)
+    let y = to_num(b)
+    fv_bool(match op {
+        "=" => x == y
+        "<>" => x != y
+        "<" => x < y
+        ">" => x > y
+        "<=" => x <= y
+        _ => x >= y
+    })
+}
+
+priv fn parse_compare(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    let start = parse_concat(mut p, book, sheet_ix, depth)
+    loop (cur: FVal = start) {
+        let op = peek_op(p, ["<=", ">=", "<>", "=", "<", ">"])
+        if op.is_empty() { break cur }
+        skip_ws(mut p)
+        p.pos += op.len()
+        let right = parse_concat(mut p, book, sheet_ix, depth)
+        continue(compare_vals(cur, right, op))
+    }
+}
+
+priv fn parse_concat(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    let start = parse_addsub(mut p, book, sheet_ix, depth)
+    loop (cur: FVal = start) {
+        if !match_op(mut p, "&") { break cur }
+        let right = parse_addsub(mut p, book, sheet_ix, depth)
+        continue(fv_str("${to_text(cur)}${to_text(right)}"))
+    }
+}
+
+priv fn parse_addsub(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    let start = parse_muldiv(mut p, book, sheet_ix, depth)
+    loop (cur: FVal = start) {
+        let op = peek_op(p, ["+", "-"])
+        if op.is_empty() { break cur }
+        skip_ws(mut p)
+        p.pos += 1
+        let right = parse_muldiv(mut p, book, sheet_ix, depth)
+        if cur.kind == 3 { continue(cur) }
+        if right.kind == 3 { continue(right) }
+        let x = to_num(cur)
+        let y = to_num(right)
+        continue(if op == "+" { fv_num(x + y) } else { fv_num(x - y) })
+    }
+}
+
+priv fn parse_muldiv(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    let start = parse_unary(mut p, book, sheet_ix, depth)
+    loop (cur: FVal = start) {
+        let op = peek_op(p, ["*", "/"])
+        if op.is_empty() { break cur }
+        skip_ws(mut p)
+        p.pos += 1
+        let right = parse_unary(mut p, book, sheet_ix, depth)
+        if cur.kind == 3 { continue(cur) }
+        if right.kind == 3 { continue(right) }
+        let x = to_num(cur)
+        let y = to_num(right)
+        if op == "/" {
+            if y == 0.0 { continue(fv_err("#DIV/0!")) }
+            continue(fv_num(x / y))
+        }
+        continue(fv_num(x * y))
+    }
+}
+
+priv fn parse_unary(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    if match_op(mut p, "-") {
+        let v = parse_unary(mut p, book, sheet_ix, depth)
+        if v.kind == 3 { return v }
+        return fv_num(0.0 - to_num(v))
+    }
+    if match_op(mut p, "+") { return parse_unary(mut p, book, sheet_ix, depth) }
+    let v = parse_primary(mut p, book, sheet_ix, depth)
+    if match_op(mut p, "%") {
+        if v.kind == 3 { return v }
+        return fv_num(to_num(v) / 100.0)
+    }
+    v
+}
+
+priv fn parse_primary(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    skip_ws(mut p)
+    if p.pos >= p.src.len() { return fv_err("#ERROR!") }
+    let b = p.src.byte(p.pos)
+    if b == '(' {
+        p.pos += 1
+        let v = parse_compare(mut p, book, sheet_ix, depth)
+        if !match_op(mut p, ")") { return fv_err("#ERROR!") }
+        return v
+    }
+    if b == '"' {
+        p.pos += 1
+        let out = std.bytes.Bytes.new()
+        let closed = loop (cur: u64 = p.pos) {
+            if cur >= p.src.len() { break false }
+            let ch = p.src.byte(cur)
+            if ch == '"' {
+                if cur + 1 < p.src.len() && p.src.byte(cur + 1) == '"' {
+                    out.push_byte('"')
+                    continue(cur + 2)
+                }
+                p.pos = cur + 1
+                break true
+            }
+            out.push_byte(ch)
+            continue(cur + 1)
+        }
+        if !closed { return fv_err("#ERROR!") }
+        let s = out.to_str() ?? ""
+        return fv_str(s)
+    }
+    if b >= '0' && b <= '9' || b == '.' {
+        let end_pos = scan_number_end(p.src, p.pos)
+        let num_str = p.src[p.pos..end_pos]
+        p.pos = end_pos
+        return fv_num(std.num.parse_f64(num_str) ?? 0.0)
+    }
+    if b == '$' {
+        if scan_ref_token(p.src, p.pos) is .Some((e_ref, r_abs, c_abs)) {
+            p.pos = e_ref
+            return eval_cell_depth(book, sheet_ix, r_abs, c_abs, depth + 1)
+        }
+        return fv_err("#REF!")
+    }
+    if (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || b == '_' {
+        let ident_end = scan_ident_end(p.src, p.pos)
+        let ident = upper_ascii(p.src[p.pos..ident_end])
+        p.pos = ident_end
+        skip_ws(mut p)
+        if p.pos < p.src.len() && p.src.byte(p.pos) == '(' {
+            return parse_function_call(mut p, ident, book, sheet_ix, depth)
+        }
+        if ident == "TRUE" { return fv_bool(true) }
+        if ident == "FALSE" { return fv_bool(false) }
+        if parse_cell_ref(ident) is .Some((r, c)) {
+            return eval_cell_depth(book, sheet_ix, r, c, depth + 1)
+        }
+        return fv_err("#NAME?")
+    }
+    fv_err("#ERROR!")
+}
+
+priv fn scan_number_end(src: str, start: u64) -> u64 {
+    loop (cur: u64 = start, seen_dot: bool = false, seen_exp: bool = false) {
+        if cur >= src.len() { break cur }
+        let ch = src.byte(cur)
+        if ch >= '0' && ch <= '9' { continue(cur + 1, seen_dot, seen_exp) }
+        if ch == '.' && !seen_dot && !seen_exp { continue(cur + 1, true, false) }
+        if (ch == 'e' || ch == 'E') && !seen_exp {
+            let mut_nxt = cur + 1
+            if mut_nxt < src.len() && (src.byte(mut_nxt) == '+' || src.byte(mut_nxt) == '-') { mut_nxt += 1 }
+            if mut_nxt < src.len() && src.byte(mut_nxt) >= '0' && src.byte(mut_nxt) <= '9' {
+                continue(mut_nxt + 1, true, true)
+            }
+        }
+        break cur
+    }
+}
+
+priv fn scan_ident_end(src: str, start: u64) -> u64 {
+    loop (cur: u64 = start) {
+        if cur >= src.len() { break cur }
+        let ch = src.byte(cur)
+        if (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_' || ch == '.' {
+            continue(cur + 1)
+        }
+        break cur
+    }
+}
+
+/// Parse one function argument: cell range (A1:B5) -> vector of values, or scalar expression -> 1-element vector.
+priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> Vec<FVal> {
+    skip_ws(mut p)
+    let start_at = p.pos
+    let arg_start = if p.src.byte(start_at) == '$' { start_at } else { start_at }
+    if scan_ref_token(p.src, arg_start) is .Some((e1, r1, c1)) {
+        let after = skip_ws_pos(p.src, e1)
+        if after < p.src.len() && p.src.byte(after) == ':' {
+            if scan_ref_token(p.src, after + 1) is .Some((e2, r2, c2)) {
+                p.pos = e2
+                let r_min = if r1 < r2 { r1 } else { r2 }
+                let r_max = if r1 > r2 { r1 } else { r2 }
+                let c_min = if c1 < c2 { c1 } else { c2 }
+                let c_max = if c1 > c2 { c1 } else { c2 }
+                let vals: Vec<FVal> = []
+                let count: u64 = 0
+                for rr in r_min..=r_max {
+                    for cc in c_min..=c_max {
+                        count += 1
+                        if count > 8192 { vals.push(fv_err("#NUM!")) }
+                        else { vals.push(eval_cell_depth(book, sheet_ix, rr, cc, depth + 1)) }
+                    }
+                }
+                return vals
+            }
+        }
+    }
+    p.pos = start_at
+    let v = parse_compare(mut p, book, sheet_ix, depth)
+    let one: Vec<FVal> = []
+    one.push(v)
+    one
+}
+
+priv fn parse_function_call(mut p: FParser, name: str, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
+    // p.pos points at '('
+    p.pos += 1
+    skip_ws(mut p)
+    let args: Vec<Vec<FVal>> = []
+    if match_op(mut p, ")") { return call_named_function(name, args) }
+    let done = loop (guard: u64 = 0u64) {
+        if guard > 64 { break true }
+        args.push(parse_arg_values(mut p, book, sheet_ix, depth))
+        skip_ws(mut p)
+        if match_op(mut p, ")") { break true }
+        if !match_op(mut p, ",") { break true }
+        continue(guard + 1)
+    }
+    if !done { return fv_err("#ERROR!") }
+    call_named_function(name, args)
+}
+
+priv fn flat_vals(args: Vec<Vec<FVal>>) -> Vec<FVal> {
+    let out: Vec<FVal> = []
+    for group in args {
+        for v in group { out.push(v.clone()) }
+    }
+    out
+}
+
+priv fn nth_scalar(args: Vec<Vec<FVal>>, idx: u64) -> FVal {
+    for i in 0..args.len() {
+        if i == idx {
+            if args[i].is_empty() { return fv_num(0.0) }
+            return args[i][0].clone()
+        }
+    }
+    fv_err("#N/A")
+}
+
+priv fn has_error(vals: Vec<FVal>) -> bool {
+    for v in vals { if v.kind == 3 { return true } }
+    false
+}
+
+priv fn first_error_or_none(vals: Vec<FVal>) -> FVal {
+    for v in vals { if v.kind == 3 { return v.clone() } }
+    fv_num(0.0)
+}
+
+priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
+    match name {
+        "SUM" | "AVERAGE" | "AVG" | "MIN" | "MAX" | "COUNT" | "COUNTA" => aggregate_fn(name, args)
+        "IF" => {
+            if args.len() < 2 { return fv_err("#VALUE!") }
+            let cond = nth_scalar(args, 0)
+            let yes = nth_scalar(args, 1)
+            let no = if args.len() >= 3 { nth_scalar(args, 2) } else { fv_bool(false) }
+            if cond.kind == 3 { return cond }
+            if to_bool(cond) { yes } else { no }
+        }
+        "AND" => {
+            let vals = flat_vals(args)
+            let n = vals.len()
+            if n == 0 { return fv_err("#VALUE!") }
+            for v in vals {
+                if v.kind == 3 { return v.clone() }
+                if !to_bool(v) { return fv_bool(false) }
+            }
+            fv_bool(true)
+        }
+        "OR" => {
+            let vals = flat_vals(args)
+            let n = vals.len()
+            if n == 0 { return fv_err("#VALUE!") }
+            for v in vals {
+                if v.kind == 3 { return v.clone() }
+                if to_bool(v) { return fv_bool(true) }
+            }
+            fv_bool(false)
+        }
+        "NOT" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            fv_bool(!to_bool(v))
+        }
+        "ABS" => num1(args, { x => x.abs() })
+        "SQRT" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x < 0.0 { return fv_err("#NUM!") }
+            fv_num(x.sqrt())
+        }
+        "POWER" | "POW" => {
+            let a = nth_scalar(args, 0)
+            let b = nth_scalar(args, 1)
+            if a.kind == 3 { return a }
+            if b.kind == 3 { return b }
+            fv_num(to_num(a).pow(to_num(b)))
+        }
+        "MOD" => {
+            let a = nth_scalar(args, 0)
+            let b = nth_scalar(args, 1)
+            if a.kind == 3 { return a }
+            if b.kind == 3 { return b }
+            let d = to_num(b)
+            if d == 0.0 { return fv_err("#DIV/0!") }
+            let x = to_num(a)
+            fv_num(x - (x / d).floor() * d)
+        }
+        "ROUND" => {
+            let v = nth_scalar(args, 0)
+            let d = nth_scalar(args, 1)
+            if v.kind == 3 { return v }
+            let digits = if d.kind == 0 { to_num(d).to_i64() } else { 0 }
+            let dec = if digits < 0 { 0u64 } else if digits > 8 { 8u64 } else { digits.to_u64() }
+            let scale = compute_scale(dec).to_f64()
+            let x = to_num(v) * scale
+            let r = if x >= 0.0 { (x + 0.5).floor() } else { (x - 0.5).floor() }
+            fv_num(r / scale)
+        }
+        "INT" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            fv_num(to_num(v).floor())
+        }
+        "LEN" => fv_num(to_text(nth_scalar(args, 0)).len().to_f64())
+        "UPPER" => {
+            let s = to_text(nth_scalar(args, 0))
+            let b = std.bytes.Bytes.new()
+            for i in 0..s.len() {
+                let ch = s.byte(i)
+                b.push_byte(if ch >= 'a' && ch <= 'z' { ch - 32u8 } else { ch })
+            }
+            fv_str(b.to_str() ?? "")
+        }
+        "LOWER" => fv_str(std.text.ascii_lower_str(to_text(nth_scalar(args, 0))))
+        "TRIM" => fv_str(to_text(nth_scalar(args, 0)).trim())
+        "CONCAT" | "CONCATENATE" => {
+            let out = std.bytes.Bytes.new()
+            for v in flat_vals(args) { out.push_str(to_text(v)) }
+            fv_str(out.to_str() ?? "")
+        }
+        "LEFT" => {
+            let s = to_text(nth_scalar(args, 0))
+            let n = if args.len() > 1 { to_num(nth_scalar(args, 1)).to_u64() } else { 1u64 }
+            let len = if n > s.len() { s.len() } else { n }
+            let cut = utf8_prefix_len(s, len)
+            fv_str(s[0..cut].clone())
+        }
+        "RIGHT" => {
+            let s = to_text(nth_scalar(args, 0))
+            let n = if args.len() > 1 { to_num(nth_scalar(args, 1)).to_u64() } else { 1u64 }
+            let len = if n > s.len() { s.len() } else { n }
+            fv_str(s[s.len() - len..s.len()].clone())
+        }
+        "ISNUMBER" => fv_bool(nth_scalar(args, 0).kind == 0)
+        "ISTEXT" => fv_bool(nth_scalar(args, 0).kind == 1)
+        _ => fv_err("#NAME?")
+    }
+}
+
+priv fn num1(args: Vec<Vec<FVal>>, f: f64 -> f64) -> FVal {
+    let v = nth_scalar(args, 0)
+    if v.kind == 3 { return v }
+    fv_num(f(to_num(v)))
+}
+
+priv fn utf8_prefix_len(s: str, max_bytes: u64) -> u64 {
+    let mut_end = max_bytes
+    while mut_end > 0 && !s.is_char_boundary(mut_end) { mut_end -= 1 }
+    mut_end
+}
+
+priv fn aggregate_fn(name: str, args: Vec<Vec<FVal>>) -> FVal {
+    let vals = flat_vals(args)
+    if name == "COUNTA" {
+        let n: u64 = 0
+        for v in vals { if v.kind != 0 || v.n != 0.0 { n += 1 } }
+        return fv_num(n.to_f64())
+    }
+    if has_error(vals) { return first_error_or_none(vals) }
+    let stats = loop (i: u64 = 0u64, sum_a: f64 = 0.0, cnt: u64 = 0u64, mn: f64 = 0.0, mx: f64 = 0.0) {
+        if i >= vals.len() { break (sum_a, cnt, mn, mx) }
+        let v = vals[i]
+        if v.kind == 0 || v.kind == 2 || v.kind == 1 {
+            let is_num = v.kind == 0 || v.kind == 2 || is_numeric_str(v.s)
+            if is_num {
+                let x = to_num(v)
+                let mn2 = if cnt == 0 || x < mn { x } else { mn }
+                let mx2 = if cnt == 0 || x > mx { x } else { mx }
+                continue(i + 1, sum_a + x, cnt + 1, mn2, mx2)
+            }
+        }
+        continue(i + 1, sum_a, cnt, mn, mx)
+    }
+    let (sum_r, cnt_r, mn_r, mx_r) = stats
+    if name == "COUNT" { return fv_num(cnt_r.to_f64()) }
+    if cnt_r == 0 { return if name == "MIN" || name == "MAX" { fv_num(0.0) } else { fv_err("#DIV/0!") } }
+    match name {
+        "SUM" => fv_num(sum_r)
+        "MIN" => fv_num(mn_r)
+        "MAX" => fv_num(mx_r)
+        _ => fv_num(sum_r / cnt_r.to_f64())
+    }
+}
+

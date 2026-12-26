@@ -1,0 +1,256 @@
+namespace office
+
+/// Suite-wide error surfaced to file dialogs, status bar, and CLI.
+@derive(Eq, Show)
+pub enum OError {
+    Invalid { message: str }
+}
+
+priv fn hex_digit(c: u8) -> u64 {
+    if c >= '0' && c <= '9' { return (c - '0').to_u64() }
+    if c >= 'a' && c <= 'f' { return (c - 'a' + 10).to_u64() }
+    if c >= 'A' && c <= 'F' { return (c - 'A' + 10).to_u64() }
+    255
+}
+
+/// Parse a 6-digit hex color such as "C8283C" or "#C8283C" into packed RGB u32.
+pub fn parse_hex_color(raw: str) -> u32 {
+    let s = raw.trim()
+    let t = if s.starts_with("#") { s[1..s.len()] } else { s[0..s.len()] }
+    if t.len() != 6 { return 0x1E1E28u32 }
+    let d0 = hex_digit(t.byte(0))
+    let d1 = hex_digit(t.byte(1))
+    let d2 = hex_digit(t.byte(2))
+    let d3 = hex_digit(t.byte(3))
+    let d4 = hex_digit(t.byte(4))
+    let d5 = hex_digit(t.byte(5))
+    if d0 > 15 || d1 > 15 || d2 > 15 || d3 > 15 || d4 > 15 || d5 > 15 { return 0x1E1E28u32 }
+    ((d0 * 16 + d1) * 65536 + (d2 * 16 + d3) * 256 + (d4 * 16 + d5)).to_u32()
+}
+
+pub fn hex_color_str(rgb: u32) -> str {
+    let digits = "0123456789ABCDEF"
+    let out = std.bytes.Bytes.new()
+    for i in 0..6u64 {
+        let shift: u64 = (5 - i) * 4
+        let nib: u64 = (rgb.to_u64() >> shift) & 15u64
+        out.push_byte(digits.byte(nib))
+    }
+    out.to_str() ?? "1E1E28"
+}
+
+@derive(std.Json, Eq)
+pub struct WPara {
+    pub text: str = ""
+    pub style: str = "Normal"
+    pub align: str = "left"
+    pub bold: bool = false
+    pub italic: bool = false
+    pub underline: bool = false
+    pub size_pt: u64 = 11
+    pub color: str = "1E1E28"
+    pub list_kind: str = "none"
+}
+
+@derive(std.Json, Eq)
+pub struct WriterDoc {
+    pub title: str = "Untitled Document"
+    pub author: str = "Blood Office"
+    pub paragraphs: Vec<WPara> = []
+}
+
+pub fn style_default_size(style: str) -> u64 {
+    match style {
+        "Title" => 32
+        "Subtitle" => 16
+        "Heading 1" => 22
+        "Heading 2" => 17
+        "Heading 3" => 14
+        "Quote" => 12
+        "Code" => 10
+        _ => 11
+    }
+}
+
+pub fn style_default_bold(style: str) -> bool {
+    match style {
+        "Title" | "Heading 1" | "Heading 2" | "Heading 3" => true
+        _ => false
+    }
+}
+
+pub fn para_default(style: str) -> WPara {
+    WPara {
+        style: style.clone()
+        size_pt: style_default_size(style)
+        bold: style_default_bold(style)
+        color: if style == "Quote" { "555566" } else { "1E1E28" }
+    }
+}
+
+pub fn writer_blank(title: str) -> WriterDoc {
+    WriterDoc { title: title.clone(), paragraphs: [WPara {}] }
+}
+
+pub fn writer_sample() -> WriterDoc {
+    WriterDoc {
+        title: "The Blood Office Manifesto"
+        author: "Saboor Sarem"
+        paragraphs: [
+            WPara { text: "The Blood Office Manifesto", style: "Title", size_pt: 32, bold: true }
+            WPara { text: "Office documents written, rendered, and compiled entirely in Blood.", style: "Subtitle", size_pt: 16, color: "B01E2E" }
+            WPara { text: "Why a new suite?", style: "Heading 1", size_pt: 22, bold: true }
+            WPara { text: "Blood Office is a native desktop suite built from scratch in the Blood programming language. It runs on GPU-accelerated Blood UI with Direct3D 12 and DirectWrite, and writes real OpenXML files that open in Word, Excel, and PowerPoint.", size_pt: 11 }
+            WPara { text: "Three studios, one engine", style: "Heading 2", size_pt: 17, bold: true }
+            WPara { text: "Writer: rich paragraphs, styles, lists, colors, DOCX import/export, Markdown, and PDF export.", list_kind: "bullet" }
+            WPara { text: "Calc: formula engine with ranges and functions, styles, CSV, and multi-sheet XLSX.", list_kind: "bullet" }
+            WPara { text: "Slides: 16:9 decks with layouts, themes, speaker notes, and PPTX.", list_kind: "bullet" }
+            WPara { text: "Fast software should feel inevitable. Zero browser runtimes. Zero Electron. Just native code.", style: "Quote", italic: true, size_pt: 12, color: "555566" }
+            WPara { text: "Next steps", style: "Heading 1", size_pt: 22, bold: true }
+            WPara { text: "Open this document with Ctrl+S to save it as .docx.", list_kind: "number" }
+            WPara { text: "Switch to Calc to test =SUM(A1:A5) and formatting.", list_kind: "number" }
+            WPara { text: "Open Slides and press Present to run the deck.", list_kind: "number" }
+        ]
+    }
+}
+
+pub fn word_count(d: WriterDoc) -> u64 {
+    let total: u64 = 0
+    for p in d.paragraphs {
+        let t = p.text.trim()
+        if !t.is_empty() {
+            for piece in t.split(" ") {
+                if !piece.trim().is_empty() { total += 1 }
+            }
+        }
+    }
+    total
+}
+
+pub fn char_count(d: WriterDoc) -> u64 {
+    let total: u64 = 0
+    for p in d.paragraphs { total += p.text.len() }
+    total
+}
+
+pub fn writer_plain_text(d: WriterDoc) -> str {
+    let parts: Vec<str> = []
+    for p in d.paragraphs { parts.push(p.text.clone()) }
+    std.text.join(parts, "\n\n")
+}
+
+fn para_markdown_line(p: WPara) -> str {
+    match p.style {
+        "Title" => "# ${p.text}"
+        "Heading 1" => "## ${p.text}"
+        "Heading 2" => "### ${p.text}"
+        "Heading 3" => "#### ${p.text}"
+        "Quote" => "> ${p.text}"
+        "Code" => "```\n${p.text}\n```"
+        _ => {
+            let prefix = if p.list_kind == "bullet" { "- " } else if p.list_kind == "number" { "1. " } else { "" }
+            let body = if p.bold && p.italic { "***${p.text}***" } else if p.bold { "**${p.text}**" } else if p.italic { "*${p.text}*" } else { p.text.clone() }
+            "${prefix}${body}"
+        }
+    }
+}
+
+pub fn writer_to_markdown(d: WriterDoc) -> str {
+    let parts: Vec<str> = []
+    for p in d.paragraphs { parts.push(para_markdown_line(p)) }
+    std.text.join(parts, "\n\n")
+}
+
+fn strip_md_inline(text: str) -> str {
+    let a = text.replace("***", "")
+    let b = a.replace("**", "")
+    let c = b.replace("*", "")
+    let d = c.replace("`", "")
+    d.clone()
+}
+
+pub fn writer_from_markdown(text: str, title: str) -> WriterDoc {
+    let paras: Vec<WPara> = []
+    let in_code = false
+    let code_buf = ""
+    for raw_line in text.lines() {
+        let line = raw_line.trim()
+        if line.starts_with("```") {
+            if in_code {
+                paras.push(WPara { text: code_buf.clone(), style: "Code", size_pt: 10 })
+                code_buf = ""
+            }
+            in_code = !in_code
+            continue
+        }
+        if in_code {
+            if !code_buf.is_empty() { code_buf.push("\n") }
+            code_buf.push(line)
+            continue
+        }
+        if line.is_empty() { continue }
+        if line.starts_with("#### ") {
+            paras.push(WPara { text: strip_md_inline(line[5..line.len()].clone()), style: "Heading 3", size_pt: 14, bold: true })
+        } else if line.starts_with("### ") {
+            paras.push(WPara { text: strip_md_inline(line[4..line.len()].clone()), style: "Heading 2", size_pt: 17, bold: true })
+        } else if line.starts_with("## ") {
+            paras.push(WPara { text: strip_md_inline(line[3..line.len()].clone()), style: "Heading 1", size_pt: 22, bold: true })
+        } else if line.starts_with("# ") {
+            paras.push(WPara { text: strip_md_inline(line[2..line.len()].clone()), style: "Title", size_pt: 32, bold: true })
+        } else if line.starts_with("> ") {
+            paras.push(WPara { text: strip_md_inline(line[2..line.len()].clone()), style: "Quote", italic: true, size_pt: 12 })
+        } else if line.starts_with("- ") || line.starts_with("* ") {
+            paras.push(WPara { text: strip_md_inline(line[2..line.len()].clone()), list_kind: "bullet" })
+        } else if line.len() > 3 && line.byte(0) >= '0' && line.byte(0) <= '9' && line.contains(". ") {
+            let pos = line.find(". ") ?? 0
+            paras.push(WPara { text: strip_md_inline(line[pos + 2..line.len()].clone()), list_kind: "number" })
+        } else {
+            paras.push(WPara { text: strip_md_inline(line) })
+        }
+    }
+    if paras.is_empty() { paras.push(WPara {}) }
+    WriterDoc { title: title.clone(), author: "Blood Office", paragraphs: paras }
+}
+
+pub fn writer_find_paragraphs(d: WriterDoc, query: str) -> Vec<u64> {
+    let hits: Vec<u64> = []
+    if query.is_empty() { return hits }
+    let q = std.text.ascii_lower_str(query)
+    for i in 0..d.paragraphs.len() {
+        if std.text.ascii_lower_str(d.paragraphs[i].text).contains(q) { hits.push(i) }
+    }
+    hits
+}
+
+pub fn writer_replace_all(d: WriterDoc, needle: str, replacement: str) -> (WriterDoc, u64) {
+    let total: u64 = 0
+    let out = d.paragraphs.clone()
+    if !needle.is_empty() {
+        for i in 0..out.len() {
+            let parts = out[i].text.split(needle)
+            if parts.len() > 1 { total += parts.len() - 1 }
+            out[i].text = out[i].text.replace(needle, replacement)
+        }
+    }
+    (WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }, total)
+}
+
+pub fn writer_insert_para(d: WriterDoc, at: u64, para: WPara) -> WriterDoc {
+    let out: Vec<WPara> = []
+    let pos = if at > d.paragraphs.len() { d.paragraphs.len() } else { at }
+    for i in 0..d.paragraphs.len() {
+        if i == pos { out.push(para.clone()) }
+        out.push(d.paragraphs[i].clone())
+    }
+    if pos == d.paragraphs.len() { out.push(para.clone()) }
+    WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }
+}
+
+pub fn writer_delete_para(d: WriterDoc, at: u64) -> WriterDoc {
+    if d.paragraphs.len() <= 1 { return WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: [WPara {}] } }
+    let out: Vec<WPara> = []
+    for i in 0..d.paragraphs.len() {
+        if i != at { out.push(d.paragraphs[i].clone()) }
+    }
+    WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }
+}

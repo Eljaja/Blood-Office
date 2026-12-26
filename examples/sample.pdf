@@ -1,0 +1,64 @@
+%PDF-1.4
+‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Count 1 /Kids [7 0 R] >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 5 0 R /F4 6 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 2059 >>
+stream
+BT /F2 32 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 786 Tm (The Blood Office Manifesto) Tj ET
+BT /F1 16 Tf 0.69 0.118 0.18 rg 1 0 0 1 56 735 Tm (Office documents written, rendered, and compiled entirely in) Tj ET
+BT /F1 16 Tf 0.69 0.118 0.18 rg 1 0 0 1 56 714.6 Tm (Blood.) Tj ET
+BT /F2 22 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 689.1 Tm (Why a new suite?) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 650.9 Tm (Blood Office is a native desktop suite built from scratch in the Blood programming) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 636.8 Tm (language. It runs on GPU-accelerated Blood UI with Direct3D 12 and DirectWrite, and) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 622.8 Tm (writes real OpenXML files that open in Word, Excel, and PowerPoint.) Tj ET
+BT /F2 17 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 603.7 Tm (Three studios, one engine) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 571.9 Tm (- Writer: rich paragraphs, styles, lists, colors, DOCX import/export, Markdown, and) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 557.8 Tm (PDF export.) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 538.8 Tm (- Calc: formula engine with ranges and functions, styles, CSV, and multi-sheet XLSX.) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 519.7 Tm (- Slides: 16:9 decks with layouts, themes, speaker notes, and PPTX.) Tj ET
+BT /F3 12 Tf 0.333 0.333 0.4 rg 1 0 0 1 56 500.6 Tm (Fast software should feel inevitable. Zero browser runtimes. Zero Electron. Just) Tj ET
+BT /F3 12 Tf 0.333 0.333 0.4 rg 1 0 0 1 56 485.2 Tm (native code.) Tj ET
+BT /F2 22 Tf 0.118 0.118 0.157 rg 1 0 0 1 56 464.9 Tm (Next steps) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 426.7 Tm (1. Open this document with Ctrl+S to save it as .docx.) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 407.6 Tm (2. Switch to Calc to test =SUM\(A1:A5\) and formatting.) Tj ET
+BT /F1 11 Tf 0.118 0.118 0.157 rg 1 0 0 1 74 388.6 Tm (3. Open Slides and press Present to run the deck.) Tj ET
+BT /F1 9 Tf 0.45 0.45 0.5 rg 1 0 0 1 270 28 Tm (Page 1 of 1) Tj ET
+
+endstream
+endobj
+xref
+0 9
+0000000000 65535 f 
+0000000014 00000 n 
+0000000063 00000 n 
+0000000120 00000 n 
+0000000217 00000 n 
+0000000319 00000 n 
+0000000424 00000 n 
+0000000519 00000 n 
+0000000675 00000 n 
+trailer
+<< /Size 9 /Root 1 0 R >>
+startxref
+2786
+%%EOF

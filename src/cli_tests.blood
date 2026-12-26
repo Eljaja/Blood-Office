@@ -1,0 +1,15 @@
+namespace office
+
+test "gui tab from args selects calc and slides" {
+    assert gui_tab_from_args(["--tab", "calc"]) == 1
+    assert gui_tab_from_args(["--tab", "slides"]) == 2
+    assert gui_tab_from_args(["calc"]) == 1
+    assert gui_tab_from_args([]) == 0
+}
+
+test "path helpers extract extension and stem" {
+    assert file_ext_lower("C:/docs/Report.DOCX") == "docx"
+    assert file_ext_lower("sheet.csv") == "csv"
+    assert file_ext_lower("noext") == ""
+    assert path_stem("C:/docs/Report.docx") == "Report"
+}

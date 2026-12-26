@@ -1,0 +1,31 @@
+namespace office
+
+pub fn writer_to_json(doc: WriterDoc) -> str {
+    std.json.encode(doc)
+}
+
+pub fn writer_from_json(text: str) -> WriterDoc fails { OError } {
+    std.json.decode<WriterDoc>(text) catch { _ =>
+        fail OError.Invalid { message: "Invalid Blood Writer (.bdoc) JSON file" }
+    }
+}
+
+pub fn calc_to_json(book: CalcBook) -> str {
+    std.json.encode(book)
+}
+
+pub fn calc_from_json(text: str) -> CalcBook fails { OError } {
+    std.json.decode<CalcBook>(text) catch { _ =>
+        fail OError.Invalid { message: "Invalid Blood Calc (.bsheet) JSON file" }
+    }
+}
+
+pub fn deck_to_json(deck: Deck) -> str {
+    std.json.encode(deck)
+}
+
+pub fn deck_from_json(text: str) -> Deck fails { OError } {
+    std.json.decode<Deck>(text) catch { _ =>
+        fail OError.Invalid { message: "Invalid Blood Slides (.bslides) JSON file" }
+    }
+}

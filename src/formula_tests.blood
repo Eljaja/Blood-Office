@@ -1,0 +1,53 @@
+namespace office
+
+test "formula arithmetic precedence and unary and percent" {
+    let b = calc_blank("T")
+    let b1 = calc_set_cell(b, 0, 0, 0, "=1+2*3")
+    assert eval_cell(b1, 0, 0, 0).n == 7.0
+    let b2 = calc_set_cell(b1, 0, 0, 0, "=(1+2)*3")
+    assert eval_cell(b2, 0, 0, 0).n == 9.0
+    let b3 = calc_set_cell(b2, 0, 0, 0, "=-4+50%")
+    assert eval_cell(b3, 0, 0, 0).n == -3.5
+}
+
+test "formula functions ranges and if lazy branch selection" {
+    let b0 = calc_blank("T")
+    let b1 = calc_set_cell(b0, 0, 0, 0, "10")
+    let b2 = calc_set_cell(b1, 0, 1, 0, "20")
+    let b3 = calc_set_cell(b2, 0, 2, 0, "30")
+    let bs = calc_set_cell(b3, 0, 3, 0, "=SUM(A1:A3)")
+    assert eval_cell(bs, 0, 3, 0).n == 60.0
+    let ba = calc_set_cell(bs, 0, 3, 1, "=AVERAGE(A1:A3)")
+    assert eval_cell(ba, 0, 3, 1).n == 20.0
+    let bmx = calc_set_cell(ba, 0, 3, 2, "=MAX(A1:A3)+MIN(A1:A3)")
+    assert eval_cell(bmx, 0, 3, 2).n == 40.0
+    let bif = calc_set_cell(bmx, 0, 4, 0, "=IF(A1>5,\"Big\",\"Small\")")
+    assert cell_display(bif, 0, 4, 0) == "Big"
+    let blazy = calc_set_cell(bif, 0, 4, 1, "=IF(A1>5, 42, 1/0)")
+    assert eval_cell(blazy, 0, 4, 1).n == 42.0
+}
+
+test "formula text concat functions and div zero" {
+    let b = calc_blank("T")
+    let b1 = calc_set_cell(b, 0, 0, 0, "hello")
+    let b2 = calc_set_cell(b1, 0, 0, 1, "=UPPER(A1)&\" world\"")
+    assert cell_display(b2, 0, 0, 1) == "HELLO world"
+    let b3 = calc_set_cell(b2, 0, 0, 2, "=1/0")
+    assert cell_display(b3, 0, 0, 2) == "#DIV/0!"
+}
+
+test "formula cycle detection returns error" {
+    let b0 = calc_blank("T")
+    let b1 = calc_set_cell(b0, 0, 0, 0, "=B1+1")
+    let b2 = calc_set_cell(b1, 0, 0, 1, "=A1+1")
+    let v = eval_cell(b2, 0, 0, 0)
+    assert v.kind == 3
+}
+
+test "sample spreadsheet totals and currency formatting" {
+    let b = calc_sample()
+    assert cell_display(b, 0, 1, 3) == "$2,650.00"
+    assert cell_display(b, 0, 4, 3) == "$6,600.00"
+    assert cell_display(b, 0, 1, 4) == "20.83%"
+    assert format_decimal(1234.5, 2, false) == "1234.50"
+}

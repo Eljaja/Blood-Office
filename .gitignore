@@ -1,0 +1,13 @@
+.blood/
+.blood-win/
+target/
+build/
+dist/
+*.exe
+*.pdb
+*.lib
+*.obj
+*.ilk
+*.map
+__pycache__/
+*.pyc

@@ -1,0 +1,48 @@
+namespace office
+
+test "apply_ui_msg writer style bold and undo redo" {
+    let s0 = initial_state(0)
+    let s1 = apply_ui_msg_copy(s0, .WSelect(3))
+    assert s1.w_sel == 3
+    apply_ui_msg(mut s1, .WToggleBold)
+    assert s1.w_dirty && s1.w_undo.len() == 1
+    apply_undo(mut s1)
+    assert s1.w_undo.is_empty() && s1.w_redo.len() == 1
+    apply_redo(mut s1)
+    assert s1.w_redo.is_empty()
+    apply_ui_msg(mut s1, .WStyle("Heading 1"))
+    assert s1.writer.paragraphs[3].style == "Heading 1" && s1.writer.paragraphs[3].size_pt == 22
+}
+
+test "apply_ui_msg calc bar commit and formula result" {
+    let s = initial_state(1)
+    apply_ui_msg(mut s, .CalcSelect(7, 0))
+    assert s.c_row == 7 && s.c_col == 0
+    apply_ui_msg(mut s, .BarInput("42"))
+    apply_ui_msg(mut s, .CommitBar)
+    assert get_cell(s.calc.sheets[0], 7, 0).raw == "42"
+    apply_ui_msg(mut s, .CalcSelect(8, 0))
+    apply_ui_msg(mut s, .BarInput("=A8*2"))
+    apply_ui_msg(mut s, .CommitBar)
+    assert cell_display(s.calc, 0, 8, 0) == "84"
+}
+
+test "apply_ui_msg slides insert theme layout and present nav" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .SlideInsertLayout("two_col"))
+    assert s.slides.slides.len() == 5 && s.slides.active == 1
+    apply_ui_msg(mut s, .SlideThemePreset(3))
+    assert s.slides.slides[1].bg == "1E1E28"
+    apply_ui_msg(mut s, .SlideSetLayout("section"))
+    assert s.slides.slides[1].layout == "section"
+    apply_ui_msg(mut s, .PresentToggle)
+    assert s.presenting
+    apply_ui_msg(mut s, .PresentNext)
+    assert s.slides.active == 2
+}
+
+fn apply_ui_msg_copy(s: State, move msg: Msg) -> State {
+    let local_s = s.clone()
+    apply_ui_msg(mut local_s, move msg)
+    local_s
+}
