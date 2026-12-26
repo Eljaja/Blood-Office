@@ -77,4 +77,15 @@ typedef __UINTMAX_TYPE__ uintmax_t;
 #define INTMAX_MIN (-__INTMAX_MAX__ - 1)
 #define UINTMAX_MAX __UINTMAX_MAX__
 
+#define INT8_C(v) v
+#define UINT8_C(v) v##U
+#define INT16_C(v) v
+#define UINT16_C(v) v##U
+#define INT32_C(v) v##L
+#define UINT32_C(v) v##UL
+#define INT64_C(v) v##LL
+#define UINT64_C(v) v##ULL
+#define INTMAX_C(v) v##LL
+#define UINTMAX_C(v) v##ULL
+
 #endif
