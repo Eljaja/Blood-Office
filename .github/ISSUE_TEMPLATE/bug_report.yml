@@ -1,0 +1,76 @@
+name: Bug report
+description: Report a crash, rendering defect, data-loss issue, or incorrect behaviour.
+title: "bug: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve Blood Office. Please fill in as much detail as possible.
+        For security vulnerabilities, use the private reporting channel described in SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: Blood Office version
+      description: Output of `blood-office --version`.
+      placeholder: Blood Office 0.2.0 (built with Blood 0.0.22)
+    validations:
+      required: true
+  - type: dropdown
+    id: studio
+    attributes:
+      label: Studio
+      options:
+        - Writer
+        - Calc
+        - Slides
+        - Present mode
+        - CLI (--convert / --write-samples)
+        - Build or packaging
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows version and GPU
+      description: For example "Windows 11 24H2, NVIDIA RTX 3060" or "Windows 10 22H2, WARP software adapter".
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps, including the file format and how the document was created.
+      placeholder: |
+        1. Launch `blood-office --tab calc`
+        2. Open ...
+        3. Click ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: Include error text, exit codes, or screenshots where relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal sample or document structure
+      description: Describe or attach a minimal, non-confidential file that reproduces the problem. Do not attach private documents.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Pre-submission checks
+      options:
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+        - label: I reproduced the problem with the latest release or current `main`.
+          required: true

@@ -16,6 +16,11 @@ Native Office suite (Writer, Calc, Slides) written in Blood `0.0.22` (`namespace
 - Render offscreen screenshots without opening a window:
   `.blood-win/blood-office.exe --tab calc --headless-render out.png --frames 30`
   Note: Blood's offscreen `--headless-render` runs a scripted smoke sequence (`Tab`, `Space`, arrows, `'a'` text, `Ctrl+F`). The brand badge is intentionally the first focusable button with `.Noop` so this script does not switch tabs or type into fields.
+- Validate generated and converted files with independent parsers (CI does this on every push):
+  `python scripts/validate_samples.py target/ci-samples`
+- Release notes for a version come from `CHANGELOG.md`:
+  `python scripts/release_notes.py 0.2.0`
+  Pushing a `v*` tag runs `.github/workflows/release.yml`, which reuses `.github/workflows/windows.yml` (`workflow_call`) and publishes the zip plus `SHA256SUMS.txt`.
 
 ## Blood 0.0.22 syntax reminders
 

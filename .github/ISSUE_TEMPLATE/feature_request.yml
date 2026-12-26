@@ -1,0 +1,52 @@
+name: Feature request
+description: Propose a new capability or an improvement to an existing workflow.
+title: "feat: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please describe the problem first, then the proposed solution. Check `docs/COMPATIBILITY.md` for features that are intentionally out of scope.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Writer
+        - Calc (grid, formulas, workbooks)
+        - Slides (editor, layouts, Present mode)
+        - File formats (DOCX, XLSX, PPTX, PDF, CSV, Markdown, JSON)
+        - Shell, shortcuts, dialogs
+        - CLI and automation
+        - Documentation and project tooling
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What are you trying to do, and what makes it difficult today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the behaviour you would like to see, including UI details or file-format expectations.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other approaches or workarounds you have considered.
+  - type: dropdown
+    id: contribute
+    attributes:
+      label: Willing to contribute
+      options:
+        - "Yes, I can open a pull request"
+        - "Yes, with guidance"
+        - "No, reporting only"
+    validations:
+      required: true

@@ -1,0 +1,290 @@
+# User Guide
+
+This guide covers everyday use of Blood Office: the three studios, keyboard shortcuts, the command-line interface, and supported file formats. For format-by-format details and limitations, see [COMPATIBILITY.md](COMPATIBILITY.md).
+
+---
+
+## 1. Getting started
+
+### Launch
+
+| Action | Command |
+|---|---|
+| Start in Writer (default) | `blood-office` |
+| Start on a specific studio | `blood-office --tab calc` or `blood-office --tab slides` |
+| Start directly in slide show mode | `blood-office slides --present` |
+| Show version | `blood-office --version` |
+| Show help | `blood-office --help` |
+
+On Windows, download `blood-office-windows-x86_64.zip` from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest), extract it, and run `blood-office.exe`. Windows 10/11 x86-64 with Direct3D 12 is required; the built-in WARP software adapter is used automatically when no hardware GPU is available.
+
+### Window layout
+
+```text
++-----------------------------------------------------------------------+
+| [B] BLOOD OFFICE | Writer | Calc | Slides | file name | New Open Save  |
+|                                                    Save As Export About|
++-----------------------------------------------------------------------+
+| Ribbon: formatting and commands for the active studio                 |
++-----------------------------------------------------------------------+
+| Studio workspace (Writer page / Calc grid / Slides rail + canvas)     |
++-----------------------------------------------------------------------+
+| ● status message                    Blood 0.0.22 • Native GPU UI ...  |
++-----------------------------------------------------------------------+
+```
+
+- **Writer**, **Calc**, and **Slides** are always open at the same time. Switching tabs never discards unsaved work in the other studios.
+- **New** opens a dialog to start a blank document or load a rich starter template for the active studio.
+- **Open…** opens a native file dialog filtered to the formats the active studio can read: Writer `docx`, `md`, `txt`, `bdoc`; Calc `xlsx`, `csv`, `tsv`, `bsheet`; Slides `pptx`, `bslides`.
+- **Save** writes to the current path, or prompts with **Save As…** if the document has not been saved yet. **Save As…** accepts any writable format for the active studio.
+- **Export** opens a save dialog pre-filtered to secondary formats: Writer `pdf`, `md`, `docx`; Calc `csv`, `xlsx`; Slides `pptx`, `bslides`.
+- **About** shows version information and shortcut reminders.
+
+---
+
+## 2. Writer
+
+Writer is a focused word processor built around paragraph styles and a live A4 page canvas.
+
+### Editing
+
+- Click any paragraph on the page to select it; the **Paragraph text** field under the page edits it in place.
+- Use the **DOCUMENT OUTLINE** rail on the left to jump between headings and paragraphs.
+- The inspector on the right shows the selected paragraph's position and structure controls:
+  - **↑ Up / ↓ Down** reorder the selected paragraph.
+  - **+ Below** inserts a new paragraph after the selection.
+  - **Delete** removes the selected paragraph.
+
+### Formatting
+
+- **Styles:** Normal, Title, Subtitle, H1 (Heading 1), H2 (Heading 2), Quote, Code. Heading 3 paragraphs imported from `.docx` files are preserved on export even though the ribbon exposes the seven most common styles.
+- **Emphasis:** `B` bold, `I` italic, `U` underline.
+- **Size:** `A-` and `A+` step the paragraph font size down or up.
+- **Color:** five ribbon swatches plus six inspector swatches apply text colors.
+- **Lists:** `• List` and `1. List` toggle bulleted and numbered paragraphs. Numbering continues automatically across consecutive list paragraphs.
+- **Alignment:** Left, Center, Right, Justify.
+
+### Find and replace
+
+Enter a search term under **Find & Replace** in the inspector:
+
+- **Find Next** selects the next matching paragraph after the current selection, wrapping around to the first match, and reports the match position in the status bar.
+- **Replace All** replaces every occurrence in the document as a single undoable edit and reports how many occurrences were replaced.
+
+### Statistics
+
+The inspector reports live word count, character count, paragraph count, and an estimated page count (based on 28 paragraphs per page).
+
+### Saving and exporting
+
+| Format | Open | Save As | Export dialog | Notes |
+|---|---|---|---|---|
+| `.docx` | Yes | Yes | Yes | WordprocessingML with styles, numbering, alignment, run properties |
+| `.pdf` | — | — | Yes (default) | PDF 1.4, A4 pages, Helvetica/Courier fonts, page numbers |
+| `.md` | Yes | Yes | Yes | Markdown with headings, quotes, code fences, and list markers |
+| `.txt` | Yes | Yes | — | Plain text (read as Markdown-style plain text on import) |
+| `.bdoc` | Yes | Yes | — | Native JSON format, lossless |
+
+The CLI `--convert` command can additionally write `.pdf` and convert any of these formats into another.
+
+---
+
+## 3. Calc
+
+Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pure-Blood calculation engine.
+
+### Navigating and editing
+
+- Click a cell to select it. The name box shows its A1 reference and the formula bar shows its raw value or formula.
+- Arrow keys move the selection; `Enter` commits the formula bar.
+- Type in the formula bar and press **Apply** (or `Enter`) to commit, or **Revert** to restore the cell's current value.
+- **PageUp / PageDown** jump the selection by pages.
+- **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** scroll the grid viewport when the sheet extends beyond the visible cells.
+
+### Formatting
+
+- **B** toggles bold.
+- Number formats: **General**, **Currency $** (`$#,##0.00`), **Percent %** (`0.00%`), **0.00** (two decimals), **Integer** (`0`).
+- Alignment: **Left**, **Center**, **Right**.
+- Five fill colors: cream, rose, mint, sky, lavender.
+
+### Rows, sorting, and AutoSum
+
+- **+ Row** inserts a row above the current row; **- Row** deletes the current row.
+- **Sort A-Z** sorts the data rows (row 2 onward, keeping row 1 as a header) in ascending order by the selected column, comparing numbers numerically and text lexicographically.
+- **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column.
+
+### Sheets
+
+- Sheet tabs appear below the grid. Click a tab to switch sheets; **+** adds a sheet.
+- **Rename Sheet** opens a dialog for the active sheet.
+- **Del Sheet** removes the active sheet (a workbook always keeps at least one sheet).
+
+### Formula language
+
+Formulas start with `=`. Supported syntax:
+
+| Category | Syntax | Examples |
+|---|---|---|
+| Cell references | `A1`, `$B$2` (absolute markers accepted) | `=A1+B1` |
+| Ranges | `A1:B10` | `=SUM(B2:C2)` |
+| Arithmetic | `+ - * /`, unary minus, postfix `%` | `=B2*(1+10%)` |
+| Comparisons | `= <> < > <= >=` | `=IF(D5>5000,"High","Low")` |
+| Text concatenation | `&` | `=A1&" - "&B1` |
+| Strings | Double-quoted literals with `""` escapes | `="Total: "&D5` |
+
+Supported functions:
+
+| Group | Functions |
+|---|---|
+| Aggregation | `SUM`, `AVERAGE` / `AVG`, `MIN`, `MAX`, `COUNT`, `COUNTA` |
+| Logic | `IF`, `IFERROR`, `AND`, `OR`, `NOT` |
+| Math | `ABS`, `SQRT`, `POWER`, `MOD`, `ROUND`, `INT` |
+| Text | `LEN`, `UPPER`, `LOWER`, `TRIM`, `CONCAT` / `CONCATENATE`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE` |
+| Inspection | `ISNUMBER`, `ISTEXT` |
+
+Function notes:
+
+- `IFERROR(value, fallback)` returns `fallback` when `value` evaluates to an error value, otherwise `value`.
+- `MID(text, start, count)` returns `count` characters starting at the 1-based position `start`; out-of-range arguments return an empty string.
+- `FIND(needle, haystack [, start])` and `SEARCH(needle, haystack [, start])` return the 1-based position of the first occurrence at or after `start` (default 1), or `#VALUE!` when the needle is not found. Both are currently case-sensitive.
+- `SUBSTITUTE(text, old, new)` replaces every occurrence of `old` with `new`.
+- `VALUE(text)` parses trimmed numeric text into a number and returns `#VALUE!` when the text is not numeric.
+
+Error values:
+
+| Error | Meaning |
+|---|---|
+| `#DIV/0!` | Division by zero, or `AVERAGE` over no numeric values (`MIN`/`MAX` return `0`) |
+| `#NAME?` | Unknown function or unparseable name |
+| `#REF!` | Reference to a missing sheet or cell outside the model |
+| `#NUM!` | Invalid numeric result (for example `SQRT(-1)`) or range too large |
+| `#VALUE!` | Wrong argument type or count, unmatched `FIND`/`SEARCH`, or non-numeric `VALUE` input |
+| `#CYCLE!` | Circular reference (evaluation depth exceeds 48) |
+
+`IF` evaluates only the selected branch, so an error in the untaken branch does not propagate.
+
+### Saving and exporting
+
+| Format | Open | Save As | Export dialog | Notes |
+|---|---|---|---|---|
+| `.xlsx` | Yes | Yes | Yes | Multi-sheet workbook, shared strings, styles, formulas with cached values |
+| `.csv` | Yes | Yes | Yes (default) | Active sheet's evaluated values, RFC 4180 quoting |
+| `.tsv` | Yes | Yes | — | Tab-delimited equivalent |
+| `.bsheet` | Yes | Yes | — | Native JSON format, lossless |
+
+---
+
+## 4. Slides
+
+Slides is a widescreen presentation editor with a thumbnail rail, inline canvas editing, speaker notes, and a distraction-free Present mode.
+
+### Building a deck
+
+- The left rail lists all slides with their slide number and accent color. Click a thumbnail to select a slide.
+- **+ Insert:** adds a slide after the current one using one of five layouts: **Title+Body**, **Title Slide**, **Two Col**, **Section**, **Quote**. **Add at End** appends a Title + Content slide.
+- **Duplicate** copies the current slide; **Delete** removes it.
+- **◀ Move / Move ▶** reorder the current slide.
+- **▶ Present** starts slide show mode from the current slide.
+
+### Editing a slide
+
+- The 16:9 canvas shows the slide as it will present. Edit the title, subtitle, body bullets, right-column text, or quote directly on the canvas.
+- For bullet layouts, **+ Add Bullet** appends a bullet line to the body placeholder.
+- The inspector's **Speaker Notes** field stores presenter notes for the selected slide.
+- **Design & Theme** applies one of five presets to the current slide: Paper Crimson, Ocean Blue, Forest Green, Dark Slate, Solid Crimson.
+- **Current Slide Layout** switches the selected slide between the six layouts: Title + Content, Title Slide, Two Column, Section, Quote, Blank.
+
+### Present mode
+
+Present mode hides the editor chrome and shows the current slide with a minimal control bar (**◀ Previous**, slide position, **Next ▶**, **Exit (Esc)**).
+
+| Key | Action |
+|---|---|
+| `→`, `Enter`, `PageDown` | Next slide |
+| `←`, `PageUp` | Previous slide |
+| `Esc` | Exit Present mode |
+
+### Saving and exporting
+
+| Format | Open | Save As | Export dialog | Notes |
+|---|---|---|---|---|
+| `.pptx` | Yes | Yes | Yes (default) | Slide master, layout, theme, DrawingML text shapes, 16:9 size |
+| `.bslides` | Yes | Yes | Yes | Native JSON format, lossless |
+
+---
+
+## 5. Keyboard shortcuts
+
+| Shortcut | Scope | Action |
+|---|---|---|
+| `Ctrl+S` | All studios | Save the active document |
+| `Ctrl+Z` | All studios | Undo the last change in the active studio |
+| `Ctrl+Y` | All studios | Redo the last undone change in the active studio |
+| Arrow keys | Calc | Move the selected cell |
+| `Enter` | Calc | Commit the formula bar |
+| `PageUp` / `PageDown` | Calc | Move the selection by one page |
+| `→` / `←` / `PageDown` / `PageUp` | Present mode | Navigate slides |
+| `Enter` | Present mode | Next slide |
+| `Esc` | Present mode | Exit to the editor |
+
+Undo history is maintained separately for Writer, Calc, and Slides, so undoing an edit in one studio never affects the others.
+
+---
+
+## 6. Command-line interface
+
+```text
+blood-office                           Launch the GUI (Writer)
+blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
+blood-office slides --present          Launch directly into slide show mode
+blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --write-samples <dir>     Write sample files in every supported format
+blood-office --version                 Print version information
+blood-office --help                    Show help
+```
+
+### Conversion matrix
+
+The input extension selects the document engine; the output extension selects the encoder. Any supported input can be converted to any supported output for that engine.
+
+| Studio | Inputs | Outputs |
+|---|---|---|
+| Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
+| Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
+| Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
+
+Examples:
+
+```sh
+# Generate one sample file in every supported format
+blood-office --write-samples out
+
+# Writer: Markdown to DOCX and PDF
+blood-office --convert notes.md notes.docx
+blood-office --convert notes.md notes.pdf
+
+# Calc: Excel to CSV, then CSV to native JSON
+blood-office --convert budget.xlsx budget.csv
+blood-office --convert budget.csv budget.bsheet
+
+# Slides: PPTX to native format and back
+blood-office --convert pitch.pptx pitch.bslides
+blood-office --convert pitch.bslides pitch-roundtrip.pptx
+```
+
+Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid command-line usage. Errors are printed to standard output, for example `Conversion failed: missing.docx -> out.pdf`.
+
+---
+
+## 7. Troubleshooting
+
+| Symptom | Resolution |
+|---|---|
+| Window fails to open or shows a GPU error | Update the graphics driver, or let Windows fall back to the built-in WARP adapter. Remote desktop sessions can use WARP. |
+| **Open…** shows no files | The dialog filters by the active studio: Writer `docx`/`md`/`txt`/`bdoc`, Calc `xlsx`/`csv`/`tsv`/`bsheet`, Slides `pptx`/`bslides`. Switch to the matching studio. |
+| A `.docx` file opens with flattened formatting | Writer models formatting per paragraph; mixed inline runs from other editors are flattened on import (see [COMPATIBILITY.md](COMPATIBILITY.md)). |
+| A formula shows `#NAME?` | Check the function spelling and that the formula starts with `=`. |
+| A formula shows `#CYCLE!` | A cell refers to itself directly or through a chain of references. |
+| A conversion fails silently in a script | Check the exit code (`1` for conversion failure, `2` for usage errors) and confirm both paths are writable. |
+| Export dialog does not appear on Linux | Upstream `ui.desktop` does not implement native dialogs on Linux; use `--convert` and `--write-samples` there. |

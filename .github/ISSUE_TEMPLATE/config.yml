@@ -1,0 +1,14 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation and user guide
+    url: https://github.com/saboorsarem/Blood-Office/blob/main/docs/USER_GUIDE.md
+    about: Studio tours, shortcuts, CLI usage, and troubleshooting.
+  - name: Compatibility matrix
+    url: https://github.com/saboorsarem/Blood-Office/blob/main/docs/COMPATIBILITY.md
+    about: Check which document features are imported, exported, and preserved.
+  - name: Security vulnerability
+    url: https://github.com/saboorsarem/Blood-Office/security/advisories/new
+    about: Report security issues privately. Do not open a public issue.
+  - name: Contributing guide
+    url: https://github.com/saboorsarem/Blood-Office/blob/main/CONTRIBUTING.md
+    about: Development environment, quality gates, and release process.

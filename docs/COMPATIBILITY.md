@@ -1,0 +1,202 @@
+# Compatibility Matrix
+
+This document records exactly what Blood Office reads, writes, and preserves for each supported format. It reflects version 0.2.0 and is updated whenever a codec changes.
+
+Legend: **Yes** = fully supported · **Partial** = supported with documented limits · **No** = not supported (ignored on import, omitted on export).
+
+---
+
+## 1. Format overview
+
+| Format | Studio | Import | Export | Lossless roundtrip | Validated by |
+|---|---|---|---|---|---|
+| `.docx` (WordprocessingML) | Writer | Yes | Yes | Model-level | `python-docx`, Blood `zip` + `xml` tests |
+| `.pdf` (PDF 1.4) | Writer | No | Yes | n/a | `pypdf`, Blood `pdf` package |
+| `.md` | Writer | Yes | Yes | Partial (see below) | VM tests |
+| `.txt` | Writer | Yes | Yes | Partial | VM tests |
+| `.bdoc` | Writer | Yes | Yes | Yes | VM tests |
+| `.xlsx` (SpreadsheetML) | Calc | Yes | Yes | Model-level | `openpyxl`, VM tests |
+| `.csv` | Calc | Yes | Yes | Active sheet only | Python `csv`, VM tests |
+| `.tsv` | Calc | Yes | Yes | Active sheet only | VM tests |
+| `.bsheet` | Calc | Yes | Yes | Yes | VM tests |
+| `.pptx` (PresentationML) | Slides | Yes | Yes | Model-level | `python-pptx`, VM tests |
+| `.bslides` | Slides | Yes | Yes | Yes | VM tests |
+| `.doc`, `.xls`, `.ppt` (legacy binary) | — | No | No | — | — |
+| Encrypted / password-protected OOXML | — | No | No | — | — |
+
+"Model-level roundtrip" means every property the Blood Office document model stores survives export followed by import. Properties the model does not represent (see the per-studio tables) are not preserved.
+
+---
+
+## 2. Writer
+
+### 2.1 Features
+
+| Feature | Import `.docx` | Export `.docx` | Export `.pdf` | Notes |
+|---|---|---|---|---|
+| Paragraph text, line breaks | Yes | Yes | Yes | `<w:br/>` and multiline text are preserved |
+| Paragraph styles | Partial | Yes | Yes | Normal, Title, Subtitle, Heading 1–3, Quote, Code; unknown style names map to Normal |
+| Bold / italic / underline | Partial | Yes | Yes | Paragraph-level; mixed inline runs in external files are flattened on import |
+| Font size | Yes | Yes | Yes | Stored in points |
+| Text color | Yes | Yes | Yes | Hex RGB; PDF writes exact RGB values via the `rg` operator |
+| Alignment | Yes | Yes | Yes | Left, center, right, justify |
+| Bullet and numbered lists | Yes | Yes | Partial | PDF renders list markers as text; OOXML uses `numbering.xml` (`numId` 1 = bullet, 2 = decimal) |
+| Document title / author | Yes | Yes | No | Written to `docProps/core.xml`; PDF output carries no document-info dictionary |
+| Tables | Partial | No | No | Cell paragraphs are imported as separate paragraphs; table structure is not reconstructed |
+| Images, shapes, charts | No | No | No | — |
+| Headers, footers, footnotes, fields | No | No | No | — |
+| Comments, tracked changes | No | No | No | — |
+| Hyperlinks | Partial | No | No | Link text is preserved; the link target is dropped |
+| Embedded fonts | No | No | No | PDF uses the standard Type1 fonts Helvetica, Helvetica-Bold, Helvetica-Oblique, and Courier |
+| Page size and margins | n/a | A4 | A4 | Export uses A4 with built-in margins |
+
+### 2.2 Markdown mapping
+
+| Markdown construct | Import | Export |
+|---|---|---|
+| `#` Title, `##` Heading 1, `###` Heading 2, `####` Heading 3 | Yes | Yes (the same mapping in reverse) |
+| Deeper `#####` / `######` headings | Treated as body paragraphs | n/a |
+| `>` blockquote | Yes | Yes (Quote style) |
+| Fenced code blocks (```` ``` ````) | Yes | Yes (Code style) |
+| `- ` / `* ` bullets, `1. ` numbered items | Yes | Yes |
+| Inline emphasis (`**bold**`, `*italic*`) | Markers stripped; paragraph stays plain | Yes, on non-heading paragraphs with the Bold/Italic flags |
+| Inline code, links, images, tables | Markers stripped; link text is kept, targets and images are dropped | No |
+
+### 2.3 PDF output details
+
+- PDF version 1.4, single content stream per page, classic cross-reference table, `%%EOF` trailer.
+- Word-wrapped paragraphs using per-font character-width estimates; pagination on A4.
+- Page numbers rendered in the bottom margin.
+- Text is extractable and searchable (standard WinAnsi encoding, no outlines).
+
+---
+
+## 3. Calc
+
+### 3.1 Workbook and cell features
+
+| Feature | Import `.xlsx` | Export `.xlsx` | Notes |
+|---|---|---|---|
+| Multiple sheets | Yes | Yes | Sheet names, order, and active sheet index |
+| Shared strings | Yes | Yes | Exporter interns text cells into `xl/sharedStrings.xml` |
+| Formulas | Yes | Yes | Raw formula text is kept in the model; `<f>` plus cached `<v>` on export |
+| Cached formula values | Ignored on import (recomputed) | Yes | Lets non-recalculating viewers show results |
+| Bold | Yes | Yes | Font table deduplicated |
+| Cell fill color | No | Yes | Exported as solid RGB `patternFill`; fills are not read back on import |
+| Horizontal alignment | Yes | Yes | Left, center, right |
+| Number formats | Yes | Yes | General, `$#,##0.00`, `0.00%`, `0.00`, `0`, plus custom `numFmt` entries preserved on import |
+| Merged cells | No | No | — |
+| Column widths / row heights | No | No | Fixed on screen; default on export |
+| Cell borders | No | No | — |
+| Charts, images, pivot tables | No | No | — |
+| Defined names, macros, data validation | No | No | Macros are never executed |
+| Cross-sheet references (`Sheet2!A1`) | No | No | Evaluates as `#REF!`/`#NAME?`; see limitations |
+| Freeze panes, filters | No | No | — |
+
+### 3.2 Formula functions
+
+| Function | Status | Notes |
+|---|---|---|
+| `SUM`, `AVERAGE`, `AVG`, `MIN`, `MAX`, `COUNT`, `COUNTA` | Supported | Accept scalars and ranges; text cells are ignored in numeric aggregates |
+| `IF` | Supported | Lazy: only the selected branch is evaluated |
+| `IFERROR` | Supported | Returns the second argument when the first evaluates to any error value |
+| `AND`, `OR`, `NOT` | Supported | Truthiness follows spreadsheet conventions |
+| `ABS`, `SQRT`, `POWER`, `MOD`, `ROUND`, `INT` | Supported | `SQRT` of a negative number yields `#NUM!` |
+| `LEN`, `UPPER`, `LOWER`, `TRIM`, `LEFT`, `RIGHT` | Supported | String arguments are coerced to text |
+| `MID` | Supported | 1-based start position, character count; invalid ranges return an empty string |
+| `FIND`, `SEARCH` | Supported | 1-based position with optional start argument; unmatched searches yield `#VALUE!`. Both are case-sensitive in 0.2.0 |
+| `SUBSTITUTE` | Supported | Replaces every occurrence of the search text |
+| `VALUE` | Supported | Parses numeric text; non-numeric input yields `#VALUE!` |
+| `CONCAT`, `CONCATENATE` | Supported | Variadic |
+| `ISNUMBER`, `ISTEXT` | Supported | Inspect the evaluated scalar kind |
+| Anything else | `#NAME?` | Unknown function names are reported as errors |
+
+Operators: `+ - * /`, unary `-`, postfix `%`, comparisons `= <> < > <= >=`, text concatenation `&`. Cell references accept optional `$` markers (`$A$1`). Circular references are detected at evaluation depth 48 and produce `#CYCLE!`. Range arguments are capped at 8192 cells (`#NUM!` beyond that).
+
+### 3.3 Error values
+
+| Error | Meaning |
+|---|---|
+| `#DIV/0!` | Division by zero; `AVERAGE` over no numeric inputs |
+| `#NAME?` | Unknown function or name |
+| `#REF!` | Invalid sheet or cell reference |
+| `#NUM!` | Invalid numeric domain or oversized range |
+| `#VALUE!` | Wrong argument type or count |
+| `#CYCLE!` | Circular reference |
+
+### 3.4 CSV and TSV
+
+- RFC 4180 quoting: fields containing the delimiter, double quotes, `\r`, or `\n` are quoted; inner quotes are doubled.
+- Multiline fields and UTF-8 BOM are handled on import.
+- Import creates a workbook with a single sheet named after the file stem.
+- Export writes the **active sheet's evaluated values** (not formulas).
+- Delimiter is `,` for `.csv` and a tab for `.tsv`.
+
+---
+
+## 4. Slides
+
+### 4.1 Features
+
+| Feature | Import `.pptx` | Export `.pptx` | Notes |
+|---|---|---|---|
+| Slide order and count | Yes | Yes | Presentation part relationships define order |
+| Slide size | No | Yes | Exports 16:9 (`12192000 × 6858000` EMU); import ignores the source size because the editor is fixed at 16:9 |
+| Layouts | Partial | Yes | Six editor layouts map to DrawingML shape arrangements; exported files use one blank layout plus explicit shapes |
+| Slide master, layout part, theme | Yes (parsed) | Yes | `BloodOffice` theme with full color, font, and format schemes |
+| Title, subtitle, body bullets | Yes | Yes | Written as `p:sp` text shapes with placeholder types |
+| Two-column content | Partial | Yes | Right column exported as a separate text shape; re-imported into the right-column field |
+| Speaker notes | No | No | Notes stay in the editor and native `.bslides` files; notes slides are not written to `.pptx` |
+| Solid background colors | Partial | Yes | Exported as slide background; imported from solid fill |
+| Theme accent and text colors | Partial | Yes | Imported slides keep text; theme colors are approximated to RGB |
+| Images, charts, SmartArt, media | No | No | — |
+| Animations, transitions | No | No | — |
+| Tables | No | No | — |
+| Hyperlinks and actions | No | No | — |
+| Fonts | Partial | Partial | Export uses Calibri / Calibri Light theme fonts; imported text keeps content, font face is not modelled |
+
+### 4.2 Editor layouts
+
+| Layout | Purpose |
+|---|---|
+| `title` | Title Slide: large centered title with subtitle |
+| `title_content` | Title + Content: title and bullet body |
+| `two_col` | Two Column: title, bullet body, and right column |
+| `section` | Section divider: large centered title on an accent band |
+| `quote` | Quote slide: centered italic statement and attribution |
+| `blank` | Empty slide with background color only |
+
+### 4.3 Theme presets
+
+Paper Crimson, Ocean Blue, Forest Green, Dark Slate, and Solid Crimson are applied per slide in the editor. They set the slide background, accent, title, and body colors, and the chosen colors are written as explicit RGB values in `.pptx` exports.
+
+---
+
+## 5. Native JSON formats
+
+| Format | Studio | Top-level keys | Characteristics |
+|---|---|---|---|
+| `.bdoc` | Writer | `title`, `author`, `paragraphs` | Complete `WriterDoc` model |
+| `.bsheet` | Calc | `title`, `sheets`, `active` | Complete `CalcBook` model including raw formulas and cell properties |
+| `.bslides` | Slides | `title`, `author`, `slides`, `active` | Complete `Deck` model including layouts, notes, and colors |
+
+Native files are UTF-8 JSON, human-readable, and diff-friendly. They are the recommended format for lossless local storage and for fixtures in tests.
+
+---
+
+## 6. Verification
+
+Compatibility claims in this document are checked in two ways:
+
+1. **VM tests** (`src/codecs_tests.blood`, `src/model_tests.blood`, `src/formula_tests.blood`) exercise encode/decode roundtrips, Markdown mapping, CSV quoting, JSON codecs, and PDF parsing through Blood's independent `pdf` package.
+2. **Third-party validation** (`scripts/validate_samples.py`) opens generated and CLI-converted artifacts with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf` and asserts structure, styles, formulas, cached values, slide geometry, and extracted text. It runs in CI on every push and pull request.
+
+---
+
+## 7. Known limitations summary
+
+- **Writer:** paragraph-level formatting only; no tables, images, headers/footers, footnotes, comments, or tracked changes.
+- **Calc:** no cross-sheet formulas, merged cells, charts, pivot tables, defined names, or macros; fixed column widths.
+- **Slides:** text-centric slides with one exported master/layout; no free-form shapes, images, media, animations, or speaker notes in `.pptx`.
+- **Legacy and encrypted files:** binary `.doc`, `.xls`, `.ppt` and password-protected archives are refused cleanly.
+- **Platform:** native file dialogs are implemented on Windows and macOS; on Linux upstream `ui.desktop` returns `Unsupported`, so use the CLI.

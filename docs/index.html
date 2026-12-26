@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blood Office — Native Writer, Calc &amp; Slides in Blood</title>
+<meta name="description" content="Blood Office is a native desktop office suite — Writer, Calc, and Slides — written in the Blood programming language. Reads and writes DOCX, XLSX, PPTX, PDF, CSV, Markdown, and native JSON.">
+<meta name="theme-color" content="#101018">
+<meta property="og:title" content="Blood Office — Native Writer, Calc &amp; Slides in Blood">
+<meta property="og:description" content="A GPU-accelerated desktop office suite written in Blood. OOXML, PDF, CSV, Markdown, and native JSON — no Electron, no browser engine.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="screenshots/web/writer.jpg">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23D62839'/%3E%3Ctext x='16' y='23' font-family='Segoe UI,Arial,sans-serif' font-size='19' font-weight='700' fill='%23fff' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #101018;
+    --bg-elev: #171722;
+    --panel: #1e1e28;
+    --card: #23232f;
+    --border: #2f2f40;
+    --border-strong: #3d3d52;
+    --text: #f3f4f8;
+    --muted: #a3aac0;
+    --faint: #7d8499;
+    --accent: #d62839;
+    --accent-hover: #ea394b;
+    --accent-soft: rgba(214, 40, 57, 0.14);
+    --blue: #5b9bd5;
+    --green: #4fae7a;
+    --radius: 14px;
+    --max: 1120px;
+    --mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; scroll-padding-top: 84px; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 480px at 78% -8%, rgba(214, 40, 57, 0.20), transparent 62%),
+      radial-gradient(700px 420px at 8% 4%, rgba(43, 108, 176, 0.12), transparent 60%),
+      var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: #ff8f9b; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible { outline: 2px solid #ff8f9b; outline-offset: 3px; border-radius: 6px; }
+  img { max-width: 100%; display: block; }
+  .wrap { width: min(var(--max), calc(100% - 40px)); margin: 0 auto; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--accent); color: #fff; padding: 8px 14px; border-radius: 8px; z-index: 100; }
+  .skip:focus { left: 12px; }
+
+  /* Header */
+  header.site {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(16, 16, 24, 0.82);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(61, 61, 82, 0.55);
+  }
+  .nav { display: flex; align-items: center; gap: 22px; height: 64px; }
+  .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; letter-spacing: 0.08em; font-size: 14px; text-decoration: none; }
+  .brand:hover { text-decoration: none; }
+  .badge {
+    width: 28px; height: 28px; border-radius: 7px; background: var(--accent);
+    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 0;
+  }
+  .nav-links { display: flex; gap: 4px; margin-left: 8px; flex: 1; flex-wrap: wrap; }
+  .nav-links a { color: var(--muted); padding: 7px 11px; border-radius: 8px; font-size: 14.5px; }
+  .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); text-decoration: none; }
+  .nav-cta { display: flex; gap: 10px; align-items: center; }
+
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 11px 18px; border-radius: 10px; font-weight: 600; font-size: 15px;
+    border: 1px solid transparent; text-decoration: none; white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  }
+  .btn:hover { text-decoration: none; }
+  .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 8px 24px rgba(214, 40, 57, 0.28); }
+  .btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
+  .btn-ghost { background: rgba(255, 255, 255, 0.04); color: var(--text); border-color: var(--border-strong); }
+  .btn-ghost:hover { background: rgba(255, 255, 255, 0.09); }
+  .btn-sm { padding: 8px 14px; font-size: 14px; }
+
+  /* Hero */
+  .hero { padding: 76px 0 56px; }
+  .hero-grid { display: grid; grid-template-columns: 1.02fr 1fr; gap: 48px; align-items: center; }
+  .eyebrow { color: #ff8f9b; font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin: 0 0 16px; }
+  h1 { font-size: clamp(34px, 4.6vw, 56px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 20px; font-weight: 800; }
+  h1 .accent { color: #ff6b7a; }
+  .lead { font-size: 18.5px; color: var(--muted); margin: 0 0 28px; max-width: 56ch; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 0; list-style: none; }
+  .chips li {
+    font-size: 13px; color: var(--muted); background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--border); padding: 5px 11px; border-radius: 999px;
+  }
+  .shot-frame {
+    border-radius: 16px; padding: 8px; background: linear-gradient(160deg, #2c2c3c, #181822);
+    border: 1px solid var(--border-strong);
+    box-shadow: 0 30px 70px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.02) inset;
+  }
+  .shot-frame img { border-radius: 10px; width: 100%; height: auto; }
+  .shot-caption { display: flex; justify-content: space-between; gap: 12px; color: var(--faint); font-size: 13px; margin-top: 10px; padding: 0 4px; }
+
+  /* Sections */
+  section { padding: 64px 0; }
+  .section-head { max-width: 720px; margin-bottom: 34px; }
+  .section-head h2 { font-size: clamp(26px, 3vw, 36px); line-height: 1.16; letter-spacing: -0.015em; margin: 0 0 12px; }
+  .section-head p { color: var(--muted); margin: 0; font-size: 17px; }
+  .kicker { color: #ff8f9b; font-size: 12.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; margin: 0 0 10px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .stat { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 22px; }
+  .stat strong { display: block; font-size: 26px; letter-spacing: -0.02em; margin-bottom: 2px; }
+  .stat span { color: var(--muted); font-size: 14px; }
+
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .card {
+    background: linear-gradient(180deg, rgba(35, 35, 47, 0.96), rgba(26, 26, 36, 0.96));
+    border: 1px solid var(--border); border-radius: var(--radius); padding: 24px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .card:hover { border-color: var(--border-strong); }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .card h3 { margin: 0; font-size: 21px; letter-spacing: -0.01em; }
+  .tag { font-size: 11.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; }
+  .tag-writer { background: rgba(214, 40, 57, 0.16); color: #ff8f9b; }
+  .tag-calc { background: rgba(79, 174, 122, 0.15); color: #7fd6a4; }
+  .tag-slides { background: rgba(91, 155, 213, 0.16); color: #8fc1ec; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  .card ul { margin: 0; padding-left: 18px; color: var(--muted); font-size: 14.5px; display: grid; gap: 6px; }
+  .card .formats { margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); font-family: var(--mono); font-size: 12.5px; color: var(--faint); }
+
+  .gallery { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
+  .gallery figure { margin: 0; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .gallery img { width: 100%; height: auto; border-bottom: 1px solid var(--border); }
+  .gallery figcaption { padding: 13px 16px; color: var(--muted); font-size: 14px; display: flex; justify-content: space-between; gap: 10px; }
+  .gallery figcaption strong { color: var(--text); font-weight: 600; }
+
+  .split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 28px; align-items: start; }
+  .panel { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
+  .panel h3 { margin: 0 0 12px; font-size: 18px; }
+  pre {
+    margin: 0; background: #0b0b12; border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.65; color: #d9def0;
+  }
+  pre .c { color: #7d8499; }
+  pre .p { color: #ff8f9b; }
+  code { font-family: var(--mono); font-size: 0.9em; background: rgba(255, 255, 255, 0.06); padding: 1px 6px; border-radius: 5px; }
+
+  .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+  table { width: 100%; border-collapse: collapse; font-size: 14.5px; min-width: 640px; }
+  th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; background: rgba(255, 255, 255, 0.02); }
+  tr:last-child td { border-bottom: 0; }
+  td code { white-space: nowrap; }
+  .yes { color: #7fd6a4; font-weight: 600; }
+  .no { color: var(--faint); }
+  .note { color: var(--faint); font-size: 13.5px; margin-top: 12px; }
+
+  .checks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+  .check { display: flex; gap: 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px; }
+  .check .dot { flex: 0 0 22px; height: 22px; border-radius: 50%; background: rgba(79, 174, 122, 0.16); color: #7fd6a4; display: grid; place-items: center; font-size: 13px; font-weight: 700; margin-top: 2px; }
+  .check strong { display: block; font-size: 15px; margin-bottom: 2px; }
+  .check span { color: var(--muted); font-size: 14px; }
+
+  .doc-links { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .doc-link {
+    display: block; background: var(--bg-elev); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 20px; color: var(--text); text-decoration: none;
+  }
+  .doc-link:hover { border-color: var(--accent); text-decoration: none; }
+  .doc-link strong { display: block; margin-bottom: 4px; font-size: 15.5px; }
+  .doc-link span { color: var(--muted); font-size: 14px; }
+
+  .cta {
+    background: linear-gradient(135deg, rgba(214, 40, 57, 0.22), rgba(43, 108, 176, 0.12));
+    border: 1px solid rgba(214, 40, 57, 0.35); border-radius: 18px;
+    padding: 38px; display: flex; align-items: center; justify-content: space-between; gap: 26px; flex-wrap: wrap;
+  }
+  .cta h2 { margin: 0 0 6px; font-size: clamp(24px, 3vw, 32px); letter-spacing: -0.015em; }
+  .cta p { margin: 0; color: var(--muted); }
+
+  footer.site { border-top: 1px solid var(--border); padding: 30px 0 44px; color: var(--faint); font-size: 14px; }
+  .foot { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
+  .foot-links a { color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .hero-grid, .split { grid-template-columns: 1fr; }
+    .cards { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .doc-links { grid-template-columns: repeat(2, 1fr); }
+    .nav-links { display: none; }
+    .nav { justify-content: space-between; }
+  }
+  @media (max-width: 640px) {
+    .gallery, .checks, .doc-links { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    .hero { padding: 44px 0 36px; }
+    section { padding: 46px 0; }
+    .nav-cta .btn-ghost { display: none; }
+    .cta { padding: 26px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="site">
+  <nav class="wrap nav" aria-label="Primary">
+    <a class="brand" href="#top"><span class="badge" aria-hidden="true">B</span> BLOOD OFFICE</a>
+    <div class="nav-links">
+      <a href="#studios">Studios</a>
+      <a href="#gallery">Screenshots</a>
+      <a href="#formats">Formats</a>
+      <a href="#cli">CLI</a>
+      <a href="#docs">Docs</a>
+    </div>
+    <div class="nav-cta">
+      <a class="btn btn-ghost btn-sm" href="https://github.com/saboorsarem/Blood-Office">GitHub</a>
+      <a class="btn btn-primary btn-sm" href="https://github.com/saboorsarem/Blood-Office/releases/latest">Download</a>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+  <div id="top" class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <p class="eyebrow">Native desktop office suite · Written in Blood 0.0.22</p>
+        <h1>Documents, spreadsheets, and slides <span class="accent">without a browser engine.</span></h1>
+        <p class="lead">Blood Office puts Writer, Calc, and Slides inside one GPU-accelerated window built directly on Blood's native <code>ui</code> toolkit. Document models, the formula engine, OOXML codecs, and the PDF writer are all pure Blood source code.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="https://github.com/saboorsarem/Blood-Office/releases/latest">Download for Windows</a>
+          <a class="btn btn-ghost" href="https://github.com/saboorsarem/Blood-Office#building-from-source">Build from source</a>
+        </div>
+        <ul class="chips" aria-label="Highlights">
+          <li>Windows 10/11 x64</li>
+          <li>Direct3D 12 · WARP fallback</li>
+          <li>DOCX · XLSX · PPTX · PDF</li>
+          <li>MIT licensed</li>
+        </ul>
+      </div>
+      <div>
+        <div class="shot-frame">
+          <picture>
+            <source srcset="screenshots/web/writer.webp" type="image/webp">
+            <img src="screenshots/web/writer.jpg" width="1440" height="900" alt="Blood Office Writer showing a styled document with outline rail, A4 page canvas, and inspector">
+          </picture>
+        </div>
+        <div class="shot-caption"><span>Writer · A4 page canvas, outline rail, inspector</span><span>1440 × 900</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap" aria-label="Project facts">
+    <div class="stats">
+      <div class="stat"><strong>3 studios</strong><span>Writer, Calc, and Slides in one process</span></div>
+      <div class="stat"><strong>9 formats</strong><span>DOCX, XLSX, PPTX, PDF, CSV, TSV, MD, TXT, JSON</span></div>
+      <div class="stat"><strong>30+ functions</strong><span>Formula engine with cached XLSX results</span></div>
+      <div class="stat"><strong>Zero runtime</strong><span>No Electron, no browser, no managed VM</span></div>
+    </div>
+  </div>
+
+  <section id="studios">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Studios</p>
+        <h2>Three focused editors that share one document engine.</h2>
+        <p>Switch studios without losing work. Each keeps its own undo history, native file dialogs, and export formats.</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="card-top"><h3>Writer</h3><span class="tag tag-writer">Documents</span></div>
+          <p>A paragraph-styled word processor with a live A4 canvas, outline navigation, and find &amp; replace.</p>
+          <ul>
+            <li>Title, Subtitle, Heading 1–3, Quote, Code, and Normal styles</li>
+            <li>Bold, italic, underline, font sizing, colors, alignment</li>
+            <li>Bullet and numbered lists with OOXML numbering definitions</li>
+            <li>Word, character, paragraph, and page statistics</li>
+          </ul>
+          <div class="formats">.docx · .pdf · .md · .txt · .bdoc</div>
+        </article>
+        <article class="card">
+          <div class="card-top"><h3>Calc</h3><span class="tag tag-calc">Spreadsheets</span></div>
+          <p>A multi-sheet workbook with a formula bar, formatted cells, and a recursive-descent calculation engine.</p>
+          <ul>
+            <li>SUM, AVERAGE, IF, IFERROR, AND, OR, MIN, MAX, ROUND, MID, FIND, SUBSTITUTE, CONCAT, and more</li>
+            <li>Currency, percent, decimal, and integer number formats</li>
+            <li>AutoSum, row insert/delete, numeric-aware sorting, sheet tabs</li>
+            <li>Cycle detection and spreadsheet error values</li>
+          </ul>
+          <div class="formats">.xlsx · .csv · .tsv · .bsheet</div>
+        </article>
+        <article class="card">
+          <div class="card-top"><h3>Slides</h3><span class="tag tag-slides">Presentations</span></div>
+          <p>A 16:9 deck editor with layout templates, theme presets, speaker notes, and a full-screen Present mode.</p>
+          <ul>
+            <li>Six layouts and five theme presets</li>
+            <li>Inline canvas editing and bullet management</li>
+            <li>Slide rail with insert, duplicate, reorder, and delete</li>
+            <li>Keyboard-driven Present mode</li>
+          </ul>
+          <div class="formats">.pptx · .bslides</div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="gallery">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Screenshots</p>
+        <h2>Rendered by the real Direct3D 12 and DirectWrite pipeline.</h2>
+        <p>Every image below is an offscreen capture of the native application — no mockups, no browser wrappers.</p>
+      </div>
+      <div class="gallery">
+        <figure>
+          <picture>
+            <source srcset="screenshots/web/writer.webp" type="image/webp">
+            <img src="screenshots/web/writer.jpg" width="1440" height="900" loading="lazy" alt="Writer studio with document outline, page canvas, and inspector">
+          </picture>
+          <figcaption><strong>Writer</strong><span>Styles, outline, find &amp; replace</span></figcaption>
+        </figure>
+        <figure>
+          <picture>
+            <source srcset="screenshots/web/calc.webp" type="image/webp">
+            <img src="screenshots/web/calc.jpg" width="1440" height="900" loading="lazy" alt="Calc studio with formula bar, formatted spreadsheet grid, and sheet tabs">
+          </picture>
+          <figcaption><strong>Calc</strong><span>Formula bar, number formats, AutoSum</span></figcaption>
+        </figure>
+        <figure>
+          <picture>
+            <source srcset="screenshots/web/slides.webp" type="image/webp">
+            <img src="screenshots/web/slides.jpg" width="1440" height="900" loading="lazy" alt="Slides studio with thumbnail rail, 16:9 slide canvas, speaker notes, and design inspector">
+          </picture>
+          <figcaption><strong>Slides</strong><span>Layouts, themes, speaker notes</span></figcaption>
+        </figure>
+        <figure>
+          <picture>
+            <source srcset="screenshots/web/present.webp" type="image/webp">
+            <img src="screenshots/web/present.jpg" width="1440" height="900" loading="lazy" alt="Present mode showing a full-screen slide with previous, next, and exit controls">
+          </picture>
+          <figcaption><strong>Present mode</strong><span>Arrow keys, Enter, and Esc</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="formats">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Interoperability</p>
+        <h2>Real OpenXML, PDF, and text formats — verified by independent parsers.</h2>
+        <p>Generated files are opened in CI with python-docx, openpyxl, python-pptx, and pypdf to confirm styles, formulas, cached values, slide geometry, and extractable text.</p>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Format</th><th>Studio</th><th>Import</th><th>Export</th><th>What is preserved</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>.docx</code></td><td>Writer</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Named paragraph styles, numbering, alignment, run properties, core properties</td></tr>
+            <tr><td><code>.pdf</code></td><td>Writer</td><td class="no">—</td><td class="yes">Yes</td><td>PDF 1.4, A4 pages, Helvetica/Courier Type1 fonts, page numbers, searchable text</td></tr>
+            <tr><td><code>.xlsx</code></td><td>Calc</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Shared strings, formulas with cached values, number formats, bold, alignment, multi-sheet</td></tr>
+            <tr><td><code>.pptx</code></td><td>Slides</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Slide master, layout, theme, 16:9 size, DrawingML text shapes, backgrounds</td></tr>
+            <tr><td><code>.csv</code> / <code>.tsv</code></td><td>Calc</td><td class="yes">Yes</td><td class="yes">Yes</td><td>RFC 4180 quoting, multiline fields, UTF-8 BOM handling</td></tr>
+            <tr><td><code>.md</code> / <code>.txt</code></td><td>Writer</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Headings, blockquotes, code fences, lists, emphasis markers</td></tr>
+            <tr><td><code>.bdoc</code> <code>.bsheet</code> <code>.bslides</code></td><td>All</td><td class="yes">Yes</td><td class="yes">Yes</td><td>Lossless native JSON models for local saves and roundtrip tests</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="note">Legacy binary formats (.doc, .xls, .ppt) and encrypted archives are not supported. See the <a href="https://github.com/saboorsarem/Blood-Office/blob/main/docs/COMPATIBILITY.md">compatibility matrix</a> for feature-level detail.</p>
+    </div>
+  </section>
+
+  <section id="cli">
+    <div class="wrap split">
+      <div>
+        <div class="section-head" style="margin-bottom: 20px;">
+          <p class="kicker">Automation</p>
+          <h2>Convert documents from the command line.</h2>
+          <p>The same engines power batch conversion: pick formats by extension, generate samples, or drive Blood Office from scripts and build pipelines.</p>
+        </div>
+        <div class="panel">
+          <h3>Conversion rules</h3>
+          <div class="table-wrap" style="border: 0; background: transparent;">
+            <table style="min-width: 0;">
+              <thead><tr><th>Studio</th><th>Inputs</th><th>Outputs</th></tr></thead>
+              <tbody>
+                <tr><td>Writer</td><td><code>docx md txt bdoc</code></td><td><code>docx pdf md txt bdoc</code></td></tr>
+                <tr><td>Calc</td><td><code>xlsx csv tsv bsheet</code></td><td><code>xlsx csv tsv bsheet</code></td></tr>
+                <tr><td>Slides</td><td><code>pptx bslides</code></td><td><code>pptx bslides</code></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="note">Exit codes: <code>0</code> success · <code>1</code> conversion or I/O failure · <code>2</code> invalid usage.</p>
+        </div>
+      </div>
+      <div>
+        <pre aria-label="Command-line examples"><span class="c"># Launch the GUI on a specific studio</span>
+blood-office --tab calc
+blood-office slides --present
+
+<span class="c"># Generate one sample in every supported format</span>
+blood-office --write-samples examples
+
+<span class="c"># Writer: Markdown to DOCX and PDF</span>
+blood-office --convert notes.md notes.docx
+blood-office --convert notes.md notes.pdf
+
+<span class="c"># Calc: Excel to CSV, then to native JSON</span>
+blood-office --convert budget.xlsx budget.csv
+blood-office --convert budget.csv budget.bsheet
+
+<span class="c"># Slides: PPTX roundtrip through native format</span>
+blood-office --convert pitch.pptx pitch.bslides
+blood-office --convert pitch.bslides pitch.pptx
+
+<span class="c"># Version and help</span>
+blood-office <span class="p">--version</span>
+blood-office <span class="p">--help</span></pre>
+      </div>
+    </div>
+  </section>
+
+  <section id="quality">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Engineering</p>
+        <h2>Verified on every push.</h2>
+        <p>A single CI workflow type-checks, lints, tests, compiles the native Windows GUI, and validates the output with third-party parsers.</p>
+      </div>
+      <div class="checks">
+        <div class="check"><div class="dot">✓</div><div><strong>Static analysis</strong><span><code>blood check</code> and <code>blood lint src/</code> must pass with no warnings.</span></div></div>
+        <div class="check"><div class="dot">✓</div><div><strong>23 VM-engine tests</strong><span>Models, formulas, CSV, JSON, Markdown, OOXML roundtrips, undo/redo, and PDF parsing.</span></div></div>
+        <div class="check"><div class="dot">✓</div><div><strong>Native Windows build</strong><span>Compiled on windows-latest through Blood's real <code>ui</code> stack and smoke-tested via the CLI.</span></div></div>
+        <div class="check"><div class="dot">✓</div><div><strong>Third-party validation</strong><span>python-docx, openpyxl, python-pptx, and pypdf assert structure, styles, formulas, and text.</span></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="docs">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="kicker">Documentation</p>
+        <h2>Everything needed to use, build, and extend Blood Office.</h2>
+      </div>
+      <div class="doc-links">
+        <a class="doc-link" href="https://github.com/saboorsarem/Blood-Office/blob/main/docs/USER_GUIDE.md"><strong>User Guide</strong><span>Studio tours, formula reference, shortcuts, CLI workflows, troubleshooting.</span></a>
+        <a class="doc-link" href="https://github.com/saboorsarem/Blood-Office/blob/main/docs/ARCHITECTURE.md"><strong>Architecture</strong><span>Layers, module map, OOXML and PDF pipelines, Windows bootstrap, extension points.</span></a>
+        <a class="doc-link" href="https://github.com/saboorsarem/Blood-Office/blob/main/docs/COMPATIBILITY.md"><strong>Compatibility Matrix</strong><span>Feature-level import/export status for every format.</span></a>
+        <a class="doc-link" href="https://github.com/saboorsarem/Blood-Office/blob/main/CONTRIBUTING.md"><strong>Contributing</strong><span>Development environment, coding conventions, quality gates, release process.</span></a>
+        <a class="doc-link" href="https://github.com/saboorsarem/Blood-Office/blob/main/CHANGELOG.md"><strong>Changelog</strong><span>Release history in Keep a Changelog format.</span></a>
+        <a class="doc-link" href="https://github.com/saboorsarem/Blood-Office/blob/main/SECURITY.md"><strong>Security Policy</strong><span>Supported versions and private vulnerability reporting.</span></a>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap" style="padding-bottom: 24px;">
+    <div class="cta">
+      <div>
+        <h2>Try Blood Office on Windows.</h2>
+        <p>Portable x64 build with bundled samples, documentation, and a SHA-256 checksum.</p>
+      </div>
+      <div class="actions" style="margin: 0;">
+        <a class="btn btn-primary" href="https://github.com/saboorsarem/Blood-Office/releases/latest">Download latest release</a>
+        <a class="btn btn-ghost" href="https://github.com/saboorsarem/Blood-Office">View source on GitHub</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap foot">
+    <span>MIT License · © 2026 Blood Office contributors · Built with <a href="https://github.com/anomalyco/blood">Blood 0.0.22</a></span>
+    <div class="foot-links">
+      <a href="https://github.com/saboorsarem/Blood-Office">GitHub</a>
+      <a href="https://github.com/saboorsarem/Blood-Office/releases">Releases</a>
+      <a href="https://github.com/saboorsarem/Blood-Office/issues">Issues</a>
+      <a href="https://github.com/saboorsarem/Blood-Office/blob/main/CHANGELOG.md">Changelog</a>
+    </div>
+  </div>
+</footer>
+</body>
+</html>
