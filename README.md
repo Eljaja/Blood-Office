@@ -81,7 +81,7 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-Note: on Windows, plain `blood test` runs native test executables. If your machine has standalone LLVM and the Windows 10/11 SDK **without** Visual Studio's MSVC CRT import libraries/headers, use the helper below instead. If building `ui.desktop` with full MSVC headers fails Blood's external-package pre-scan with an `__asm__` intrinsic-header error (`winnt.h` includes `<intrin.h>` which pulls inline-asm SIMD headers), prepend a directory with the shims from `build-support/win/include` (CRT header declarations plus a minimal `intrin.h` shim) via `-I` using `scripts/cc_include_shim.c` (`BLOOD_CC` wrapper). CI in `.github/workflows/windows.yml` places that shim folder inside `clang -print-resource-dir`\`include` so it is both `-I`-first and inside Blood's admitted system header roots.
+Note: on Windows, plain `blood test` runs native test executables. If your machine has standalone LLVM and the Windows 10/11 SDK **without** Visual Studio's MSVC CRT import libraries/headers, use the helper below instead. If building `ui.desktop` with full MSVC headers fails Blood's external-package pre-scan with an `__asm__` intrinsic-header error (`winnt.h` includes `<intrin.h>` which pulls inline-asm SIMD headers), prepend a directory with the shims from `build-support/win/include` (CRT header declarations plus an `intrin.h` shim that forwards to clang's own `immintrin.h`) via `-I` using `scripts/cc_include_shim.c` (`BLOOD_CC` wrapper). CI in `.github/workflows/windows.yml` places that shim folder inside `clang -print-resource-dir`\`include` so it is both `-I`-first and inside Blood's admitted system header roots.
 
 ### Windows — Standalone LLVM + Windows SDK (no Visual Studio CRT installed)
 

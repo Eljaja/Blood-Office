@@ -10,7 +10,7 @@ import libraries or MSVC headers (for example CI runners or developer laptops wi
 only standalone LLVM), this script:
   1. Builds clean import libraries (msvcrt.lib, vcruntime.lib) from system DLL exports.
   2. Compiles a minimal CRT startup (mainCRTStartup + .CRT$XCU init), real stack-page
-     probing __chkstk, stdio shim, and IID_IDXGIFactory6 GUID into oldnames.lib.
+     probing __chkstk, stdio shim, wmemchr, and IID_IDXGIFactory6 GUID into oldnames.lib.
   3. Uses the small header compatibility shims in build-support/win/include.
   4. Runs `blood build` and patches the PE TLS directory's raw-data bounds to cover
      the exact linked `.tls` section (so SECREL TLS offsets match loader TLS blocks).
@@ -123,6 +123,7 @@ def build_crt_libraries(llvm: Path, sdk_root: Path, sdk_ver: str, env: dict[str,
         ("tls_begin.s", []),
         ("tls_end.s", []),
         ("stdio_shim.c", ["-D_CRT_SECURE_NO_WARNINGS"]),
+        ("wmemchr.c", []),
         ("guid.c", ["-DWIN32_LEAN_AND_MEAN"]),
     ]
     objs: list[str] = []
