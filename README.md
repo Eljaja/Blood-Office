@@ -81,7 +81,7 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-Note: on Windows, plain `blood test` runs native test executables. If your machine has standalone LLVM and the Windows 10/11 SDK **without** Visual Studio's MSVC CRT import libraries/headers, use the helper below instead. If building `ui.desktop` with full MSVC headers fails Blood's external-package pre-scan with an `__asm__` intrinsic-header error, prepend `build-support/win/include` to `INCLUDE` (`$env:INCLUDE = "$PWD\build-support\win\include;$env:INCLUDE"`), as CI in `.github/workflows/windows.yml` does.
+Note: on Windows, plain `blood test` runs native test executables. If your machine has standalone LLVM and the Windows 10/11 SDK **without** Visual Studio's MSVC CRT import libraries/headers, use the helper below instead. If building `ui.desktop` with full MSVC headers fails Blood's external-package pre-scan with an `__asm__` intrinsic-header error (MSVC `<intrin.h>` pulls in inline-asm SIMD headers that Clang searches ahead of `INCLUDE`), build `scripts/cc_include_shim.c` next to `clang.exe` (keeping its LLVM `bin` directory so Clang's resource dir resolves correctly) and set `BLOOD_CC` to it with `BLOOD_CC_SHIM_INCLUDE=<repo>\build-support\win\include`, exactly as `.github/workflows/windows.yml` does.
 
 ### Windows — Standalone LLVM + Windows SDK (no Visual Studio CRT installed)
 

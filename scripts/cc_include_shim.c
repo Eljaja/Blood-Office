@@ -1,0 +1,42 @@
+/*
+ * Tiny clang launcher used in CI (and on full-MSVC Windows hosts where MSVC's
+ * intrinsic headers emit __asm__ inside immintrin headers, which Blood's
+ * external-package C scanner refuses). Forwards every argument to the sibling
+ * clang.exe in the same directory (so Clang's resource-directory prefix is
+ * unchanged) and prepends a user -I directory from BLOOD_CC_SHIM_INCLUDE, which
+ * Clang searches ahead of all -isystem and driver-injected toolchain headers.
+ */
+#include <windows.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <process.h>
+
+int main(int argc, char **argv) {
+    char self[MAX_PATH];
+    if (GetModuleFileNameA(NULL, self, MAX_PATH) == 0) return 2;
+    char *slash = strrchr(self, '\\');
+    if (slash == NULL) slash = strrchr(self, '/');
+    if (slash != NULL) strcpy(slash + 1, "clang.exe");
+    else strcpy(self, "clang.exe");
+
+    const char *shim = getenv("BLOOD_CC_SHIM_INCLUDE");
+    char flag[2048];
+    flag[0] = '\0';
+    if (shim != NULL && *shim != '\0') {
+        _snprintf(flag, sizeof(flag) - 1, "-I%s", shim);
+        flag[sizeof(flag) - 1] = '\0';
+    }
+
+    char **args = (char **)calloc((size_t)argc + 4, sizeof(char *));
+    if (args == NULL) return 2;
+    int k = 0;
+    args[k++] = self;
+    if (flag[0] != '\0') args[k++] = flag;
+    for (int i = 1; i < argc; ++i) args[k++] = argv[i];
+    args[k] = NULL;
+
+    int rc = _spawnv(_P_WAIT, self, (const char *const *)args);
+    free(args);
+    return rc;
+}
