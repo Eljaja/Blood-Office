@@ -33,5 +33,5 @@ jobs:
       - name: Build native GUI
         env:
           BLOOD_CC: C:\Program Files\LLVM\bin\clang.exe
-          PATH: C:\Program Files\LLVM\bin;${{ env.PATH }}
+          INCLUDE: ${{ github.workspace }}\build-support\win\include;${{ env.INCLUDE }}
         run: blood build office.main -o blood-office.exe
