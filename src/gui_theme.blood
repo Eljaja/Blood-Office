@@ -12,11 +12,17 @@ pub fn theme_text() -> u32 { 0xF3F4F8u32 }
 pub fn theme_muted() -> u32 { 0xAAB1C9u32 }
 pub fn theme_accent() -> u32 { 0xD62839u32 }
 
+pub fn theme_chrome() -> u32 { 0x1A1A24u32 }
+pub fn theme_desk() -> u32 { 0x2B2C39u32 }
+pub fn theme_input() -> u32 { 0x282836u32 }
+pub fn theme_present() -> u32 { 0x0B0B12u32 }
+pub fn app_version() -> str { "0.2.0" }
+
 pub fn st_tool(active: bool) -> ui.Style {
     ui.Style {
         bg: .Some(ucol(if active { theme_accent() } else { theme_ribbon() }))
         hover_bg: .Some(ucol(if active { 0xE83849u32 } else { theme_hover() }))
-        color: .Some(ucol(if active { 0xFFFFFFFFu32 } else { theme_text() }))
+        color: .Some(ucol(if active { 0xFFFFFFu32 } else { theme_text() }))
         pad: ui.Insets.xy(12.0, 6.0)
         radius: 8.0
         font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)

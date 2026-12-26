@@ -235,6 +235,22 @@ pub fn writer_replace_all(d: WriterDoc, needle: str, replacement: str) -> (Write
     (WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }, total)
 }
 
+/// Replaces the first occurrence of `needle` at or after paragraph `start_ix`
+/// and returns the updated doc plus the paragraph index that changed (or
+/// `start_ix` when nothing matched).
+pub fn writer_replace_first_from(d: WriterDoc, needle: str, replacement: str, start_ix: u64) -> (WriterDoc, u64) {
+    let begin = if start_ix > d.paragraphs.len() { d.paragraphs.len() } else { start_ix }
+    if needle.is_empty() { return (d.clone(), begin) }
+    let out = d.paragraphs.clone()
+    for i in begin..out.len() {
+        if out[i].text.contains(needle) {
+            out[i].text = out[i].text.replace(needle, replacement)
+            return (WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }, i)
+        }
+    }
+    (d.clone(), begin)
+}
+
 pub fn writer_insert_para(d: WriterDoc, at: u64, para: WPara) -> WriterDoc {
     let out: Vec<WPara> = []
     let pos = if at > d.paragraphs.len() { d.paragraphs.len() } else { at }

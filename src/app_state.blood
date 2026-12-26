@@ -1,5 +1,18 @@
 namespace office
 
+pub const TAB_WRITER: u64 = 0
+pub const TAB_CALC: u64 = 1
+pub const TAB_SLIDES: u64 = 2
+pub const CALC_NAV_UP: u64 = 0
+pub const CALC_NAV_DOWN: u64 = 1
+pub const CALC_NAV_LEFT: u64 = 2
+pub const CALC_NAV_RIGHT: u64 = 3
+pub const CALC_AXIS_ROW: u64 = 0
+pub const CALC_AXIS_COL: u64 = 1
+
+@derive(Eq, Copy)
+pub enum FileAction { Open, SaveAs, Export }
+
 @derive(Eq)
 pub enum Msg {
     Noop
@@ -35,6 +48,7 @@ pub enum Msg {
     WReplInput(str)
     WFindNext
     WReplaceAll
+    WReplaceOne
 
     CalcSelect(u64, u64)
     CalcNav(u64)
@@ -46,6 +60,7 @@ pub enum Msg {
     CalcFmt(str)
     CalcAlign(str)
     CalcFill(str)
+    CalcClearFill
     CalcFg(str)
     CalcInsertRow
     CalcDeleteRow
@@ -67,6 +82,7 @@ pub enum Msg {
     SSubtitleInput(str)
     SBodyLineInput(u64, str)
     SAddBodyLine
+    SDeleteBodyLine(u64)
     SNotesInput(str)
     PresentToggle
     PresentNext
@@ -337,6 +353,22 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             s.writer = nd
             s.status = "Replaced ${n} occurrence(s)."
         }
+        .WReplaceOne => {
+            if s.w_find.is_empty() { s.status = "Type text to find first."; }
+            else {
+                w_snapshot(mut s)
+                let (nd, at) = writer_replace_first_from(s.writer, s.w_find, s.w_repl, s.w_sel)
+                let changed = nd.paragraphs[at].text != s.writer.paragraphs[at].text
+                s.writer = nd
+                if changed {
+                    s.w_sel = at
+                    let left = writer_find_paragraphs(s.writer, s.w_find).len()
+                    s.status = "Replaced one occurrence · ${left} paragraph(s) still match."
+                } else {
+                    s.status = "No further match from here."
+                }
+            }
+        }
 
         .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
         .CalcNav(dir) => {
@@ -381,6 +413,21 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CalcFmt(f) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, f, "", "", "") }
         .CalcAlign(a) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", a, "", "") }
         .CalcFill(bg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", bg, "") }
+        .CalcClearFill => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let sh = s.calc.sheets[s.calc.active]
+                let cells: Vec<Cell> = []
+                for cell in sh.cells {
+                    if cell.row == s.c_row && cell.col == s.c_col {
+                        cells.push(Cell { row: cell.row, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: "", fg: cell.fg.clone() })
+                    } else { cells.push(cell.clone()) }
+                }
+                let sheets = s.calc.sheets.clone()
+                sheets[s.calc.active].cells = cells
+                s.calc.sheets = sheets
+            }
+        }
         .CalcFg(fg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", "", fg) }
         .CalcInsertRow => {
             if s.calc.active < s.calc.sheets.len() {
@@ -495,6 +542,23 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if s.slides.active < s.slides.slides.len() {
                 s_snapshot(mut s)
                 s.slides.slides[s.slides.active].body.push("\nNew point")
+            }
+        }
+        .SDeleteBodyLine(ix) => {
+            if s.slides.active < s.slides.slides.len() {
+                let raw = s.slides.slides[s.slides.active].body.clone()
+                let lines: Vec<str> = []
+                for ln in raw.lines() { lines.push(ln.clone()) }
+                if ix < lines.len() {
+                    s_snapshot(mut s)
+                    let kept: Vec<str> = []
+                    for i in 0..lines.len() {
+                        if i != ix { kept.push(lines[i].clone()) }
+                    }
+                    let joined = if kept.len() == 0 { "".clone() } else { std.text.join(kept, "
+") }
+                    s.slides.slides[s.slides.active].body = joined
+                }
             }
         }
         .SNotesInput(t) => { if s.slides.active < s.slides.slides.len() { s.slides.slides[s.slides.active].notes = t; s.s_dirty = true } }

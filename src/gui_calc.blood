@@ -2,33 +2,52 @@ namespace office
 
 fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
     let rb = v.style(st_box(theme_ribbon(), 10.0, 6.0, 0.0))
+    let cell = if s.calc.active < s.calc.sheets.len() { get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col) } else { Cell {} }
     v.row("c-ribbon", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 6.0, align: .Center, style: rb }) { mut v =>
-        let bold_now = if s.calc.active < s.calc.sheets.len() { get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold } else { false }
-        tool_btn(mut v, "cb", "B", bold_now, .CalcToggleBold)
+        tool_btn(mut v, "cb", "B", cell.bold, .CalcToggleBold)
         vsep(mut v, "cvs0")
-        tool_btn(mut v, "fmt-g", "General", false, .CalcFmt("general"))
-        tool_btn(mut v, "fmt-c", "Currency $", false, .CalcFmt("currency"))
-        tool_btn(mut v, "fmt-p", "Percent %", false, .CalcFmt("percent"))
-        tool_btn(mut v, "fmt-d", "0.00", false, .CalcFmt("decimal"))
-        tool_btn(mut v, "fmt-i", "Integer", false, .CalcFmt("int"))
+        tool_btn(mut v, "fmt-g", "General", cell.fmt == "general", .CalcFmt("general"))
+        tool_btn(mut v, "fmt-c", "$", cell.fmt == "currency", .CalcFmt("currency"))
+        tool_btn(mut v, "fmt-p", "%", cell.fmt == "percent", .CalcFmt("percent"))
+        tool_btn(mut v, "fmt-d", "0.00", cell.fmt == "decimal", .CalcFmt("decimal"))
+        tool_btn(mut v, "fmt-i", "Int", cell.fmt == "int", .CalcFmt("int"))
         vsep(mut v, "cvs1")
-        tool_btn(mut v, "cal-l", "Left", false, .CalcAlign("left"))
-        tool_btn(mut v, "cal-c", "Center", false, .CalcAlign("center"))
-        tool_btn(mut v, "cal-r", "Right", false, .CalcAlign("right"))
+        tool_btn(mut v, "cal-l", "Left", cell.align == "left", .CalcAlign("left"))
+        tool_btn(mut v, "cal-c", "Center", cell.align == "center", .CalcAlign("center"))
+        tool_btn(mut v, "cal-r", "Right", cell.align == "right", .CalcAlign("right"))
         vsep(mut v, "cvs2")
         let fills: [str; 5] = ["FFF4CC", "F3E6E8", "E6F4EA", "E7F0FA", "EFE9FB"]
         for fi in 0..5u64 {
             let hex = fills[fi].clone()
-            let fst = v.style(ui.Style { bg: .Some(ucol(parse_hex_color(hex))), hover_bg: .Some(ucol(parse_hex_color(hex))), color: .Some(ucol(0x1E1E28)), radius: 6.0, pad: ui.Insets.xy(10.0, 5.0) })
+            let picked = cell.bg == hex
+            let fst = v.style(ui.Style {
+                bg: .Some(ucol(parse_hex_color(hex)))
+                hover_bg: .Some(ucol(0xE4E7F0u32))
+                border_w: if picked { 2.0 } else { 0.0 }
+                border: .Some(ucol(theme_text()))
+                color: .Some(ucol(0x1E1E28u32))
+                radius: 6.0
+                pad: ui.Insets.xy(8.0, 5.0)
+            })
             v.button_styled("cfl-${fi}", "■", fst, .CalcFill(hex))
         }
+        let nofill = v.style(ui.Style {
+            bg: .Some(ucol(theme_card()))
+            hover_bg: .Some(ucol(theme_hover()))
+            color: .Some(ucol(theme_muted()))
+            radius: 6.0
+            pad: ui.Insets.xy(9.0, 5.0)
+            font: ui.Font.sized(11.0, ui.FACE_REGULAR)
+        })
+        v.button_styled("c-nofill", "□", nofill, .CalcClearFill)
         vsep(mut v, "cvs3")
         prim_btn(mut v, "c-sum", "Σ AutoSum", .CalcAutoSum)
         sec_btn(mut v, "c-insr", "+ Row", .CalcInsertRow)
         sec_btn(mut v, "c-delr", "- Row", .CalcDeleteRow)
-        sec_btn(mut v, "c-srt", "Sort A-Z", .CalcSort(true))
-        sec_btn(mut v, "c-ren", "Rename Sheet", .OpenModal("rename_sheet"))
-        sec_btn(mut v, "c-delsh", "Del Sheet", .CalcRemoveSheet)
+        sec_btn(mut v, "c-srt", "A→Z", .CalcSort(true))
+        sec_btn(mut v, "c-srtd", "Z→A", .CalcSort(false))
+        sec_btn(mut v, "c-ren", "Rename", .OpenModal("rename_sheet"))
+        sec_btn(mut v, "c-delsh", "Del", .CalcRemoveSheet)
     }
 }
 
@@ -38,13 +57,13 @@ fn draw_calc_formula_bar(mut v: ui.View<Msg>, s: State) {
         let nb_st = v.style(ui.Style { bg: .Some(ucol(theme_card())), color: .Some(ucol(theme_text())), font: ui.Font.sized(13.0, ui.FACE_BOLD), pad: ui.Insets.xy(10.0, 6.0), radius: 5.0 })
         v.text_box("c-namebox", cell_ref(s.c_row, s.c_col), .Fixed(56.0), .Fixed(28.0), nb_st)
         lbl(mut v, "fx", theme_accent(), 14.0)
-        let fst = st_field(0x2A2A38u32, 0xF3F4F8u32)
+        let fst = st_field(theme_input(), theme_text())
         let fsid = v.style(fst)
         let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
         v.field("c-bar-input", "Formula or value", s.bar_text, fspec, { move t => .BarInput(t) })
         prim_btn(mut v, "c-bar-apply", "Apply", .CommitBar)
         sec_btn(mut v, "c-bar-cancel", "Revert", .CalcSelect(s.c_row, s.c_col))
-        lbl(mut v, "Arrows navigate  •  Click a cell to inspect  •  Formulas start with =", theme_muted(), 11.0)
+        lbl(mut v, "Arrows navigate  •  Click a cell or its row number  •  Formulas start with =", theme_muted(), 11.0)
     }
 }
 
@@ -81,7 +100,7 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                         font: ui.Font.sized(11.0, ui.FACE_BOLD)
                         text_align: .Some(ui.TextAlign.Center)
                     })
-                    v.text_box("c-rn-${r}", "${r + 1}", .Fixed(46.0), .Fixed(27.0), rn_st)
+                    v.button_box("c-rn-${r}", "${r + 1}", .Fixed(46.0), .Fixed(27.0), rn_st, .CalcSelect(r, s.c_col))
                     for ci in 0..12u64 {
                         let c = s.c_left + ci
                         let cell = get_cell(sheet, r, c)
@@ -100,7 +119,7 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                             pad: ui.Insets.xy(6.0, 2.0)
                         }
                         let csid = v.style(cstyle)
-                        let cut = disp.floor_char_boundary(20)
+                        let cut = disp.floor_char_boundary(28)
                         let shown = if disp.len() > cut { "${disp[0..cut]}…" } else { disp }
                         v.button_box("cell-${r}-${c}", shown, .Fixed(102.0), .Fixed(27.0), csid, .CalcSelect(r, c))
                     }
@@ -118,12 +137,12 @@ fn draw_calc_sheet_tabs(mut v: ui.View<Msg>, s: State) {
         }
         prim_btn(mut v, "c-add-sheet", "+", .CalcAddSheet)
         vsep(mut v, "cvs-nav")
-        sec_btn(mut v, "c-rup", "Rows ↑", .CalcGridShift(0, false))
-        sec_btn(mut v, "c-rdn", "Rows ↓", .CalcGridShift(0, true))
-        sec_btn(mut v, "c-clt", "Cols ◀", .CalcGridShift(1, false))
-        sec_btn(mut v, "c-crt", "Cols ▶", .CalcGridShift(1, true))
+        sec_btn(mut v, "c-rup", "Rows ↑", .CalcGridShift(CALC_AXIS_ROW, false))
+        sec_btn(mut v, "c-rdn", "Rows ↓", .CalcGridShift(CALC_AXIS_ROW, true))
+        sec_btn(mut v, "c-clt", "Cols ◀", .CalcGridShift(CALC_AXIS_COL, false))
+        sec_btn(mut v, "c-crt", "Cols ▶", .CalcGridShift(CALC_AXIS_COL, true))
         v.space()
-        lbl(mut v, "${s.calc.sheets[s.calc.active].name}  •  Selected ${cell_ref(s.c_row, s.c_col)}", theme_muted(), 11.0)
+        lbl(mut v, "${s.calc.sheets.len()} sheet(s)  •  ${s.calc.sheets[s.calc.active].name}  •  ${cell_ref(s.c_row, s.c_col)}", theme_muted(), 11.0)
     }
 }
 
@@ -141,6 +160,7 @@ pub fn draw_calc(s: State, mut v: ui.View<Msg>) {
         v.key(ui.KeyIn.Left, ui.Mods {}, .CalcNav(2))
         v.key(ui.KeyIn.Right, ui.Mods {}, .CalcNav(3))
         v.key(ui.KeyIn.Enter, ui.Mods {}, .CommitBar)
+        v.key(ui.KeyIn.Escape, ui.Mods {}, .CalcSelect(s.c_row, s.c_col))
         v.key(ui.KeyIn.PageUp, ui.Mods {}, .CalcPageNav(false))
         v.key(ui.KeyIn.PageDown, ui.Mods {}, .CalcPageNav(true))
     }

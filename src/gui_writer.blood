@@ -1,33 +1,42 @@
 namespace office
 
-fn draw_writer_ribbon(mut v: ui.View<Msg>) {
+fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
     let rb = v.style(st_box(theme_ribbon(), 10.0, 6.0, 0.0))
+    let cur = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].clone() } else { WPara {} }
     v.row("w-ribbon", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 6.0, align: .Center, style: rb }) { mut v =>
-        let styles: [str; 7] = ["Normal", "Title", "Subtitle", "Heading 1", "Heading 2", "Quote", "Code"]
-        let labels: [str; 7] = ["Normal", "Title", "Subtitle", "H1", "H2", "Quote", "Code"]
-        for i in 0..7u64 {
-            tool_btn(mut v, "st-${i}", labels[i].clone(), false, .WStyle(styles[i].clone()))
+        let styles: [str; 8] = ["Normal", "Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "Quote", "Code"]
+        let labels: [str; 8] = ["Normal", "Title", "Subtitle", "H1", "H2", "H3", "Quote", "Code"]
+        for i in 0..8u64 {
+            tool_btn(mut v, "st-${i}", labels[i].clone(), cur.style == styles[i], .WStyle(styles[i].clone()))
         }
         vsep(mut v, "vs1")
-        tool_btn(mut v, "wb", "B", false, .WToggleBold)
-        tool_btn(mut v, "wi", "I", false, .WToggleItalic)
-        tool_btn(mut v, "wu", "U", false, .WToggleUnderline)
+        tool_btn(mut v, "wb", "B", cur.bold, .WToggleBold)
+        tool_btn(mut v, "wi", "I", cur.italic, .WToggleItalic)
+        tool_btn(mut v, "wu", "U", cur.underline, .WToggleUnderline)
         tool_btn(mut v, "sz-", "A-", false, .WFontSizeStep(false))
         tool_btn(mut v, "sz+", "A+", false, .WFontSizeStep(true))
         vsep(mut v, "vs2")
         let colors: [str; 5] = ["1E1E28", "B01E2E", "2B6CB0", "2F855A", "6B46C1"]
         for c in 0..5u64 {
-            let cbtn = v.style(ui.Style { bg: .Some(ucol(parse_hex_color(colors[c].clone()))), hover_bg: .Some(ucol(parse_hex_color(colors[c].clone()))), color: .Some(ucol(0xFFFFFF)), radius: 6.0, pad: ui.Insets.xy(10.0, 5.0) })
+            let picked = cur.color == colors[c]
+            let cbtn = v.style(ui.Style {
+                bg: .Some(ucol(parse_hex_color(colors[c].clone())))
+                hover_bg: .Some(ucol(0xF2F3F7u32))
+                border_w: if picked { 2.0 } else { 0.0 }
+                border: .Some(ucol(0xFFFFFFu32))
+                radius: 6.0
+                pad: ui.Insets.xy(10.0, 5.0)
+            })
             v.button_styled("wc-${c}", "●", cbtn, .WColor(colors[c].clone()))
         }
         vsep(mut v, "vs3")
-        tool_btn(mut v, "wbul", "• List", false, .WListToggle("bullet"))
-        tool_btn(mut v, "wnum", "1. List", false, .WListToggle("number"))
+        tool_btn(mut v, "wbul", "• List", cur.list_kind == "bullet", .WListToggle("bullet"))
+        tool_btn(mut v, "wnum", "1. List", cur.list_kind == "number", .WListToggle("number"))
         vsep(mut v, "vs4")
-        tool_btn(mut v, "al-l", "Left", false, .WAlign("left"))
-        tool_btn(mut v, "al-c", "Center", false, .WAlign("center"))
-        tool_btn(mut v, "al-r", "Right", false, .WAlign("right"))
-        tool_btn(mut v, "al-j", "Justify", false, .WAlign("justify"))
+        tool_btn(mut v, "al-l", "Left", cur.align == "left", .WAlign("left"))
+        tool_btn(mut v, "al-c", "Center", cur.align == "center", .WAlign("center"))
+        tool_btn(mut v, "al-r", "Right", cur.align == "right", .WAlign("right"))
+        tool_btn(mut v, "al-j", "Justify", cur.align == "justify", .WAlign("justify"))
     }
 }
 
@@ -76,7 +85,6 @@ fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
             let spec = ui.FieldSpec { w: .Fill, h: .Fixed(font_sz + 14.0), font: .Some(fstyle.font), style: fst }
             v.field("w-edit", "Paragraph text", p.text, spec, { move text => .WTextInput(text) })
         } else {
-            let _ = num_n
             let tst = v.style(ui.Style {
                 font: ui.Font.sized(font_sz, face)
                 color: .Some(ucol(fg))
@@ -84,13 +92,22 @@ fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
                 pad: ui.Insets.xy(2.0, 4.0)
             })
             let shown = if p.text.is_empty() { "Click to write…" } else { p.text }
-            v.text_box("w-text", shown, .Fill, .Hug, tst)
+            if p.underline {
+                v.col("uw", ui.Box { w: .Fill, gap: 1.0 }) { mut v =>
+                    v.text_box("w-text", shown, .Fill, .Hug, tst)
+                    let ul = v.style(ui.Style { bg: .Some(ucol(fg)) })
+                    let run_w = if shown.len() * 6u64 > 640u64 { 640.0 } else { (shown.len() * 6).to_f32() * (font_sz / 13.0) }
+                    v.rect("uline", ui.Box { w: .Fixed(run_w), h: .Fixed(1.5), style: ul })
+                }
+            } else {
+                v.text_box("w-text", shown, .Fill, .Hug, tst)
+            }
         }
     }
 }
 
 pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
-    draw_writer_ribbon(mut v)
+    draw_writer_ribbon(mut v, s)
     let body_bg = v.style(st_box(theme_bg(), 0.0, 0.0, 0.0))
     v.row("w-body", ui.Box { w: .Fill, h: .Fill, style: body_bg }) { mut v =>
         // Left outline rail
@@ -111,8 +128,6 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
                             "Quote" => "❝ "
                             _ => "  "
                         }
-                        let clean_prev = p.text
-                        let _ = clean_prev
                         let label = "${prefix}${p.text}"
                         sec_btn(mut v, "out-${i}", label, .WSelect(i))
                     }
@@ -121,9 +136,9 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
         }
 
         // Center page desk
-        let desk_st = v.style(st_box(0x2B2C39u32, 20.0, 18.0, 0.0))
+        let desk_st = v.style(st_box(theme_desk(), 20.0, 18.0, 0.0))
         v.col("w-desk", ui.Box { w: .Fill, h: .Fill, style: desk_st }) { mut v =>
-            let scroll_st = v.style(st_box(0x2B2C39u32, 0.0, 0.0, 0.0))
+            let scroll_st = v.style(st_box(theme_desk(), 0.0, 0.0, 0.0))
             v.scroll("w-page-scroll", ui.Box { w: .Fill, h: .Fill, style: scroll_st }) { mut v =>
                 let page_st = v.style(ui.Style {
                     bg: .Some(ucol(0xFFFFFFu32))
@@ -162,21 +177,36 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
             }
             lbl_b(mut v, "Text Color", theme_text(), 12.0)
             let swatches: [str; 6] = ["1E1E28", "B01E2E", "D62839", "2B6CB0", "2F855A", "6B46C1"]
+            let cur_color = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].color.clone() } else { "".clone() }
             let sw_st = v.style(st_box(theme_panel(), 0.0, 0.0, 0.0))
             v.row("w-swatches", ui.Box { w: .Fill, gap: 5.0, style: sw_st }) { mut v =>
                 for si in 0..6u64 {
-                    sec_btn(mut v, "sw-${si}", "■", .WColor(swatches[si].clone()))
+                    let picked = cur_color == swatches[si]
+                    let sst = v.style(ui.Style {
+                        bg: .Some(ucol(parse_hex_color(swatches[si].clone())))
+                        hover_bg: .Some(ucol(0xF2F3F7u32))
+                        border_w: if picked { 2.0 } else { 1.0 }
+                        border: .Some(ucol(if picked { 0xFFFFFFu32 } else { theme_border() }))
+                        color: .Some(ucol(0xFFFFFFu32))
+                        radius: 6.0
+                        pad: ui.Insets.xy(9.0, 4.0)
+                    })
+                    v.button_styled("sw-${si}", "■", sst, .WColor(swatches[si].clone()))
                 }
             }
             lbl_b(mut v, "Find & Replace", theme_text(), 12.0)
-            let fst = st_field(0x282836u32, 0xF3F4F8u32)
+            let fst = st_field(theme_input(), theme_text())
             let fsid = v.style(fst)
             let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
             v.field("w-find-f", "Find text", s.w_find, fspec, { move t => .WFindInput(t) })
             v.field("w-repl-f", "Replace with", s.w_repl, fspec, { move t => .WReplInput(t) })
+            let matches = writer_find_paragraphs(s.writer, s.w_find).len()
+            let mtxt = if s.w_find.is_empty() { "".clone() } else { "${matches} paragraph(s) match" }
+            lbl(mut v, mtxt, theme_muted(), 10.5)
             v.row("w-find-btns", ui.Box { w: .Fill, gap: 6.0, style: sw_st }) { mut v =>
                 sec_btn(mut v, "w-fnext", "Find Next", .WFindNext)
-                prim_btn(mut v, "w-fall", "Replace All", .WReplaceAll)
+                sec_btn(mut v, "w-fone", "Replace", .WReplaceOne)
+                prim_btn(mut v, "w-fall", "All", .WReplaceAll)
             }
             v.space()
             lbl_b(mut v, "Statistics", theme_text(), 12.0)

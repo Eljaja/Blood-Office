@@ -1,7 +1,7 @@
 namespace office
 
 fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
-    let bar = v.style(st_box(0x1A1A24u32, 14.0, 8.0, 0.0))
+    let bar = v.style(st_box(theme_chrome(), 14.0, 8.0, 0.0))
     v.row("top-chrome", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 8.0, align: .Center, style: bar }) { mut v =>
         let logo_st = v.style(ui.Style {
             bg: .Some(ucol(theme_accent()))
@@ -11,33 +11,37 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
             pad: ui.Insets.xy(8.0, 2.0)
             radius: 6.0
         })
-        v.button_styled("brand-badge", "B", logo_st, .Noop)
+        v.button_styled("brand-badge", "B", logo_st, .OpenModal("about"))
         lbl_b(mut v, "BLOOD OFFICE", theme_text(), 13.5)
         vsep(mut v, "top-sep")
-        tool_btn(mut v, "tab-writer", "Writer", s.active == 0, .SwitchApp(0))
-        tool_btn(mut v, "tab-calc", "Calc", s.active == 1, .SwitchApp(1))
-        tool_btn(mut v, "tab-slides", "Slides", s.active == 2, .SwitchApp(2))
+        tool_btn(mut v, "tab-writer", "Writer", s.active == TAB_WRITER, .SwitchApp(TAB_WRITER))
+        tool_btn(mut v, "tab-calc", "Calc", s.active == TAB_CALC, .SwitchApp(TAB_CALC))
+        tool_btn(mut v, "tab-slides", "Slides", s.active == TAB_SLIDES, .SwitchApp(TAB_SLIDES))
         vsep(mut v, "top-sep2")
         lbl(mut v, active_file_label(s), theme_muted(), 12.0)
         v.space()
+        sec_btn(mut v, "tb-undo", "↶ Undo", .Undo)
+        sec_btn(mut v, "tb-redo", "↷ Redo", .Redo)
+        vsep(mut v, "tb-sep3")
         sec_btn(mut v, "tb-new", "New", .OpenModal("new"))
         sec_btn(mut v, "tb-open", "Open…", .OpenDialog)
         tool_btn(mut v, "tb-save", "Save", false, .Save)
         sec_btn(mut v, "tb-saveas", "Save As…", .SaveAs)
-        let exp_label = if s.active == 0 { "Export PDF" } else if s.active == 1 { "Export CSV" } else { "Export PPTX" }
+        let exp_label = if s.active == TAB_WRITER { "Export PDF" } else if s.active == TAB_CALC { "Export CSV" } else { "Export PPTX" }
         prim_btn(mut v, "tb-export", exp_label, .ExportPrimary)
         sec_btn(mut v, "tb-about", "About", .OpenModal("about"))
     }
 }
 
 fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
-    let st = v.style(st_box(0x1A1A24u32, 12.0, 4.0, 0.0))
+    let st = v.style(st_box(theme_chrome(), 12.0, 4.0, 0.0))
     v.row("status-bar", ui.Box { w: .Fill, h: .Fixed(26.0), gap: 10.0, align: .Center, style: st }) { mut v =>
         let dot_st = v.style(ui.Style { bg: .Some(ucol(theme_accent())) })
         v.rect("status-dot", ui.Box { w: .Fixed(6.0), h: .Fixed(6.0), style: dot_st })
         lbl(mut v, s.status, 0xD6DAE8u32, 11.0)
         v.space()
         lbl(mut v, "Blood 0.0.22  •  Native GPU UI  •  OOXML OpenXML", theme_muted(), 10.5)
+        lbl(mut v, "v${app_version()}", theme_muted(), 10.5)
     }
 }
 
@@ -99,13 +103,18 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     v.stack("app-stack", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.col("app-main", ui.Box { w: .Fill, h: .Fill, style: root_bg }) { mut v =>
             draw_top_chrome(mut v, s)
-            if s.active == 0 { draw_writer(s, mut v) }
-            else if s.active == 1 { draw_calc(s, mut v) }
+            if s.active == TAB_WRITER { draw_writer(s, mut v) }
+            else if s.active == TAB_CALC { draw_calc(s, mut v) }
             else { draw_slides(s, mut v) }
             draw_status_bar(mut v, s)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true }, .Save)
+            v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true, shift: true }, .SaveAs)
+            v.key(ui.KeyIn.Char { ch: 'o' }, ui.Mods { cmd: true }, .OpenDialog)
+            v.key(ui.KeyIn.Char { ch: 'n' }, ui.Mods { cmd: true }, .OpenModal("new"))
             v.key(ui.KeyIn.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
             v.key(ui.KeyIn.Char { ch: 'y' }, ui.Mods { cmd: true }, .Redo)
+            v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
+            if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
         }
         if !s.modal.is_empty() {
             draw_modal_box(mut v, s)
@@ -115,14 +124,14 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
 
 pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.Fs, ui.desktop.Host } {
     match move msg {
-        .OpenDialog => handle_file_action(mut s, 0)
+        .OpenDialog => handle_file_action(mut s, FileAction.Open)
         .Save => {
             let p = active_path(s)
-            if p.is_empty() { handle_file_action(mut s, 2) }
+            if p.is_empty() { handle_file_action(mut s, FileAction.SaveAs) }
             else { let _ = save_active_to(mut s, p) }
         }
-        .SaveAs => handle_file_action(mut s, 2)
-        .ExportPrimary => handle_file_action(mut s, 3)
+        .SaveAs => handle_file_action(mut s, FileAction.SaveAs)
+        .ExportPrimary => handle_file_action(mut s, FileAction.Export)
         other => apply_ui_msg(mut s, move other)
     }
 }

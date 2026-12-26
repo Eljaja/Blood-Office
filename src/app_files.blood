@@ -148,8 +148,8 @@ pub fn open_active_from(mut s: State, path: str) -> bool needs { std.sys.Fs } {
     }
 }
 
-pub fn handle_file_action(mut s: State, action: u64) needs { std.sys.Fs, ui.desktop.Host } {
-    if action == 0 {
+pub fn handle_file_action(mut s: State, action: FileAction) needs { std.sys.Fs, ui.desktop.Host } {
+    if action is FileAction.Open {
         let opts = ui.desktop.OpenFileOptions {
             title: .Some("Open in Blood Office")
             prompt: .Some("Open")
@@ -163,7 +163,7 @@ pub fn handle_file_action(mut s: State, action: u64) needs { std.sys.Fs, ui.desk
             s.status = "Open cancelled."
         }
     } else {
-        let export_mode = action == 3
+        let export_mode = action is FileAction.Export
         let default_name = default_save_name(s, export_mode)
         let opts = ui.desktop.SaveFileOptions {
             title: .Some(if export_mode { "Export document" } else { "Save document" })
