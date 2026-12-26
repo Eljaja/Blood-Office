@@ -138,11 +138,11 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
     if args.is_empty() { return .None }
     let a0 = args[0]
     if a0 == "--version" || a0 == "-v" {
-        cli_out("Blood Office 0.1.0 (built in Blood 0.0.22)\n")?
+        cli_out("Blood Office 0.2.0 (built with Blood 0.0.22)\n")?
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office - native Writer, Calc, and Slides suite in Blood\n\nUsage:/n  blood-office.exe                         Launch GUI\n  blood-office.exe --tab writer|calc|slides  Launch GUI on tab\n  blood-office.exe slides --present      Launch directly in slide show mode\n  blood-office.exe --convert <in> <out>     Convert between docx, xlsx, pptx, pdf, csv, md, bdoc, bsheet, bslides\n  blood-office.exe --write-samples <dir>    Write sample files in all formats\n  blood-office.exe --version               Print version\n")?
+        cli_out("Blood Office 0.2.0 - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc\n  Calc     .xlsx  .csv  .tsv  .bsheet\n  Slides   .pptx  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
