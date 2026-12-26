@@ -22,23 +22,24 @@ On Windows, download `blood-office-windows-x86_64.zip` from the [latest release]
 
 ```text
 +-----------------------------------------------------------------------+
-| [B] BLOOD OFFICE | Writer | Calc | Slides | file name | New Open Save  |
-|                                                    Save As Export About|
+| [logo] BLOOD OFFICE | Writer | Calc | Slides | file | ↶ ↷ New Open     |
+|                                        Save Save As Export About      |
 +-----------------------------------------------------------------------+
 | Ribbon: formatting and commands for the active studio                 |
 +-----------------------------------------------------------------------+
 | Studio workspace (Writer page / Calc grid / Slides rail + canvas)     |
 +-----------------------------------------------------------------------+
-| ● status message                    Blood 0.0.22 • Native GPU UI ...  |
+| ● status message            Blood 0.0.22 • Native GPU UI ...  v0.3.0  |
 +-----------------------------------------------------------------------+
 ```
 
 - **Writer**, **Calc**, and **Slides** are always open at the same time. Switching tabs never discards unsaved work in the other studios.
+- **↶ Undo / ↷ Redo** in the top chrome undo or redo the last change in the active studio.
 - **New** opens a dialog to start a blank document or load a rich starter template for the active studio.
 - **Open…** opens a native file dialog filtered to the formats the active studio can read: Writer `docx`, `md`, `txt`, `bdoc`; Calc `xlsx`, `csv`, `tsv`, `bsheet`; Slides `pptx`, `bslides`.
 - **Save** writes to the current path, or prompts with **Save As…** if the document has not been saved yet. **Save As…** accepts any writable format for the active studio.
 - **Export** opens a save dialog pre-filtered to secondary formats: Writer `pdf`, `md`, `docx`; Calc `csv`, `xlsx`; Slides `pptx`, `bslides`.
-- **About** shows version information and shortcut reminders.
+- The brand badge (or **About**) opens version information and shortcut reminders.
 
 ---
 
@@ -57,19 +58,20 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 
 ### Formatting
 
-- **Styles:** Normal, Title, Subtitle, H1 (Heading 1), H2 (Heading 2), Quote, Code. Heading 3 paragraphs imported from `.docx` files are preserved on export even though the ribbon exposes the seven most common styles.
+- **Styles:** Normal, Title, Subtitle, H1 (Heading 1), H2 (Heading 2), H3 (Heading 3), Quote, Code. Ribbon buttons highlight to reflect the selected paragraph's current style, emphasis, list type, and alignment.
 - **Emphasis:** `B` bold, `I` italic, `U` underline.
 - **Size:** `A-` and `A+` step the paragraph font size down or up.
-- **Color:** five ribbon swatches plus six inspector swatches apply text colors.
+- **Color:** five ribbon swatches plus six inspector swatches apply text colors; color chips show hover and picked borders, and the inspector swatches display their real colors.
 - **Lists:** `• List` and `1. List` toggle bulleted and numbered paragraphs. Numbering continues automatically across consecutive list paragraphs.
 - **Alignment:** Left, Center, Right, Justify.
 
 ### Find and replace
 
-Enter a search term under **Find & Replace** in the inspector:
+Enter a search term under **Find & Replace** in the inspector. A live counter shows how many paragraphs match the current query.
 
 - **Find Next** selects the next matching paragraph after the current selection, wrapping around to the first match, and reports the match position in the status bar.
-- **Replace All** replaces every occurrence in the document as a single undoable edit and reports how many occurrences were replaced.
+- **Replace** replaces the next match from the current selection and reports how many paragraphs still match.
+- **All** replaces every occurrence in the document as a single undoable edit and reports how many occurrences were replaced.
 
 ### Statistics
 
@@ -95,23 +97,23 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 
 ### Navigating and editing
 
-- Click a cell to select it. The name box shows its A1 reference and the formula bar shows its raw value or formula.
-- Arrow keys move the selection; `Enter` commits the formula bar.
+- Click a cell to select it. The name box shows its A1 reference and the formula bar shows its raw value or formula. Clicking a row header selects that row.
+- Arrow keys move the selection; `Enter` commits the formula bar; `Escape` reverts the formula bar to the cell's current value.
 - Type in the formula bar and press **Apply** (or `Enter`) to commit, or **Revert** to restore the cell's current value.
 - **PageUp / PageDown** jump the selection by pages.
-- **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** scroll the grid viewport when the sheet extends beyond the visible cells.
+- **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** scroll the grid viewport when the sheet extends beyond the visible cells. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
 
 ### Formatting
 
 - **B** toggles bold.
-- Number formats: **General**, **Currency $** (`$#,##0.00`), **Percent %** (`0.00%`), **0.00** (two decimals), **Integer** (`0`).
+- Number formats: **General**, **Currency $** (`$#,##0.00`), **Percent %** (`0.00%`), **0.00** (two decimals), **Integer** (`0`). Format and alignment buttons highlight to reflect the selected cell.
 - Alignment: **Left**, **Center**, **Right**.
-- Five fill colors: cream, rose, mint, sky, lavender.
+- Five fill colors: cream, rose, mint, sky, lavender; the **□** button clears the selected cell's fill.
 
 ### Rows, sorting, and AutoSum
 
 - **+ Row** inserts a row above the current row; **- Row** deletes the current row.
-- **Sort A-Z** sorts the data rows (row 2 onward, keeping row 1 as a header) in ascending order by the selected column, comparing numbers numerically and text lexicographically.
+- **A→Z** and **Z→A** sort the data rows (row 2 onward, keeping row 1 as a header) by the selected column, comparing numbers numerically and text lexicographically.
 - **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column.
 
 ### Sheets
@@ -181,16 +183,16 @@ Slides is a widescreen presentation editor with a thumbnail rail, inline canvas 
 
 ### Building a deck
 
-- The left rail lists all slides with their slide number and accent color. Click a thumbnail to select a slide.
-- **+ Insert:** adds a slide after the current one using one of five layouts: **Title+Body**, **Title Slide**, **Two Col**, **Section**, **Quote**. **Add at End** appends a Title + Content slide.
+- The left rail lists all slides with their slide number, accent color, accent bar preview, and bullet-line preview. Click a thumbnail to select a slide.
+- **+ Insert:** adds a slide after the current one using one of six layouts: **Title+Body**, **Title Slide**, **Two Col**, **Section**, **Quote**, **Blank**. **Add at End** appends a Title + Content slide.
 - **Duplicate** copies the current slide; **Delete** removes it.
 - **◀ Move / Move ▶** reorder the current slide.
 - **▶ Present** starts slide show mode from the current slide.
 
 ### Editing a slide
 
-- The 16:9 canvas shows the slide as it will present. Edit the title, subtitle, body bullets, right-column text, or quote directly on the canvas.
-- For bullet layouts, **+ Add Bullet** appends a bullet line to the body placeholder.
+- The 16:9 canvas shows the slide as it will present. Edit the title, subtitle, body bullets, right-column text, or quote directly on the canvas. Two-column slides are edited as two side-by-side columns.
+- For bullet layouts, **+ Add Bullet** appends a bullet line to the body placeholder, and each bullet row has a delete button.
 - The inspector's **Speaker Notes** field stores presenter notes for the selected slide.
 - **Design & Theme** applies one of five presets to the current slide: Paper Crimson, Ocean Blue, Forest Green, Dark Slate, Solid Crimson.
 - **Current Slide Layout** switches the selected slide between the six layouts: Title + Content, Title Slide, Two Column, Section, Quote, Blank.
@@ -219,10 +221,14 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 | Shortcut | Scope | Action |
 |---|---|---|
 | `Ctrl+S` | All studios | Save the active document |
-| `Ctrl+Z` | All studios | Undo the last change in the active studio |
-| `Ctrl+Y` | All studios | Redo the last undone change in the active studio |
+| `Ctrl+Shift+S` | All studios | Save As |
+| `Ctrl+O` | All studios | Open a document |
+| `Ctrl+N` | All studios | Open the New Document dialog |
+| `Ctrl+Z` | All studios | Undo the last change in the active studio (also the **↶ Undo** chrome button) |
+| `Ctrl+Y` | All studios | Redo the last undone change in the active studio (also the **↷ Redo** chrome button) |
+| `Esc` | All studios | Close an open modal; in Calc, revert the formula bar |
+| `Enter` | Calc / Rename Sheet dialog | Commit the formula bar; confirm the sheet rename |
 | Arrow keys | Calc | Move the selected cell |
-| `Enter` | Calc | Commit the formula bar |
 | `PageUp` / `PageDown` | Calc | Move the selection by one page |
 | `→` / `←` / `PageDown` / `PageUp` | Present mode | Navigate slides |
 | `Enter` | Present mode | Next slide |

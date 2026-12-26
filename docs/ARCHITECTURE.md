@@ -62,7 +62,8 @@ The CLI (`cli.blood`) bypasses the GUI layers and calls the document engines dir
 | `src/gui_writer.blood` | View | Writer ribbon, outline rail, A4 page canvas, inspector | none |
 | `src/gui_calc.blood` | View | Calc ribbon, formula bar, grid, sheet tabs | none |
 | `src/gui_slides.blood` | View | Slides ribbon, thumbnail rail, canvas, notes, inspector, Present mode | none |
-| `src/gui.blood` | Shell | Top chrome, status bar, modals, shortcuts, `ui.app.run`, effectful `on` | `std.sys.Fs`, `ui.desktop.Host` |
+| `src/gui.blood` | Shell | Top chrome, status bar, modals, shortcuts, `ui.app.run`, effectful `on` | `std.sys.Env`, `std.sys.Fs`, `ui.desktop.Host`, `WindowIcon` |
+| `src/win_icon.blood` | Shell | `WindowIcon` extern service; asks the native helper to apply the exe icon to the main window | `WindowIcon` |
 | `src/*_tests.blood` | Tests | VM-engine unit, roundtrip, state, and CLI helper tests | none |
 
 Files in the **none** rows are pure Blood: they run under `blood test --engine vm` without a native link step.
@@ -145,6 +146,10 @@ State ──▶ draw(s, mut v)  [gui.blood → studio draw functions]
 
 `--present` or the **▶ Present** button sets `State.presenting`. The shell then renders only `draw_present` (slide canvas plus navigation bar) and binds `Escape`, `Left`/`PageUp`, `Right`/`PageDown`, and `Enter` to presenter messages.
 
+### Headless rendering
+
+`blood-office --headless-render out.png --frames N` drives Blood's offscreen Win32/D3D12/DirectWrite shell. The shell feeds a scripted smoke sequence (move, `Tab`, `Space`, arrows, text `'a'`, `Ctrl+F`) and writes a PNG after the frame budget. Because `Tab` + `Space` activates the first focusable control (the brand badge, which normally opens the About modal), `start_state` records `State.headless` when `--headless-render` is present and `apply_ui_msg` skips the About modal in that mode. All screenshots in `docs/screenshots/` are produced by this path at 2× scale.
+
 ---
 
 ## 5. Windows native bootstrap
@@ -179,16 +184,25 @@ Blood's external C scanner rejects `__asm__` tokens in preprocessed external-pac
 
 CI on `windows-latest` runs the same `python scripts/windows_toolchain.py build -o blood-office.exe` path as local standalone-LLVM machines, so there is one Windows native build code path to maintain.
 
+### Application icon
+
+The Blood Office logo (`assets/icon/blood-office.png`, a 600×600 RGBA image with transparent corners) feeds two independent icon paths:
+
+1. **Executable resource.** `scripts/build_icon_res.py` downsamples the logo into `assets/icon/blood-office.ico` — nine sizes (16–256 px) with 32-bit BMP entries for 16–128 px and a PNG-compressed 256 px entry — then compiles `blood-office.rc` (`1 ICON "blood-office.ico"`) with `llvm-rc` into `assets/icon/blood-office.res.lib`. The odd `.lib` suffix exists because Blood appends `.lib` to every `libs` entry in `package.blood`; `lld-link` detects resource files by content and merges the icon directory into the PE image. Blood adds its own `VERSIONINFO` resource from the package metadata, so the `.rc` deliberately contains only the icon (two `VERSIONINFO` resources are rejected as duplicates). Windows Explorer, shortcuts, and the taskbar read this resource.
+2. **Runtime window icon.** `ui`'s Win32 shell creates its window class without an icon, so `build-support/icon/window_icon.c` (compiled as the root package's own C source via `ffi.common`) starts a short-lived Win32 thread that waits for the process's first visible top-level window and sends `WM_SETICON` with the `ICON_BIG` and `ICON_SMALL` handles loaded from resource id 1. Blood calls it once from `run_gui_app` through the `WindowIcon` extern service (`src/win_icon.blood`, declared in `package.blood`'s `ffi` block). On non-Windows targets the C file compiles to an empty stub.
+
+`python scripts/build_icon_res.py --web` additionally produces the site favicons, PWA icons, and the 1200×630 Open Graph card under `docs/assets/`.
+
 ---
 
 ## 6. Testing and verification strategy
 
 | Layer | Mechanism | Location |
 |---|---|---|
-| Pure logic | 23 VM-engine tests (`blood test --engine vm --all-reaching`) | `src/*_tests.blood` |
+| Pure logic | 24 VM-engine tests (`blood test --engine vm --all-reaching`) | `src/*_tests.blood` |
 | Static quality | `blood check`, `blood lint src/` | CI |
-| Native build | `python scripts/windows_toolchain.py build -o blood-office.exe` on `windows-latest` | CI |
-| CLI behaviour | `--version`, `--help`, `--write-samples`, conversions, error exit codes | CI smoke step |
+| Native build | `python scripts/windows_toolchain.py build -o blood-office.exe` on `windows-latest`, including an embedded-icon assertion | CI |
+| CLI behaviour | `--version`, `--help`, `--write-samples`, conversions, error exit codes, embedded icon group | CI smoke step |
 | External interoperability | `scripts/validate_samples.py` with `python-docx`, `openpyxl`, `python-pptx`, `pypdf` | CI + local |
 | Visual output | Offscreen `--headless-render` screenshots (D3D12 + DirectWrite) | `docs/screenshots/` |
 | Window lifecycle | Win32 window creation, `PrintWindow` capture, clean `WM_CLOSE` exit | Manual verification |

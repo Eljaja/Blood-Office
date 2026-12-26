@@ -7,6 +7,10 @@
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
 [![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
+<p align="center">
+  <img src="assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+</p>
+
 **A native desktop office suite — Writer, Calc, and Slides — written in the [Blood](https://github.com/anomalyco/blood) programming language.**
 
 Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
@@ -69,7 +73,8 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 ### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
 - All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Z`, `Ctrl+Y`), status bar, modal dialogs, starter templates, and batch CLI conversion.
+- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
+- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
 
 ---
 
@@ -144,6 +149,8 @@ python scripts/windows_toolchain.py run -- --write-samples examples
 
 The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
 
+The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+
 ### macOS and Linux
 
 Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
@@ -158,7 +165,7 @@ Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Li
 ## Testing and verification
 
 ```sh
-blood test --engine vm --all-reaching     # 23 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
@@ -166,8 +173,8 @@ python scripts/validate_samples.py <dir>  # independent parser validation of gen
 What is verified on every push and pull request ([`.github/workflows/windows.yml`](.github/workflows/windows.yml)):
 
 1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (23 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
+2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
+3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
 4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
 5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
 
@@ -197,8 +204,11 @@ src/
   gui_calc.blood       Calc ribbon, formula bar, grid, sheet tabs
   gui_slides.blood     Slides ribbon, thumbnails, 16:9 canvas, inspector, Present mode
   gui.blood            App shell, modals, status bar, shortcuts, update loop
+  win_icon.blood       WindowIcon service: applies the exe icon to the native window at startup
+assets/icon/           Logo source, multi-size .ico, .rc and compiled icon resource (.res.lib)
 build-support/win/     Optional CRT bootstrap and header shims for minimal Windows hosts
-scripts/               Toolchain, validation, and release helpers
+build-support/icon/    Portable runtime window-icon installer (Win32 WM_SETICON helper)
+scripts/               Toolchain, icon build, validation, and release helpers
 docs/                  Architecture, user guide, compatibility matrix, project site
 examples/              Sample files generated by Blood Office itself
 ```

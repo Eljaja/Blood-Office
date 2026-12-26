@@ -15,9 +15,12 @@ Native Office suite (Writer, Calc, Slides) written in Blood `0.0.22` (`namespace
   On a Visual Studio x64 Developer Prompt with full MSVC CRT: `blood build office.main -o blood-office.exe`.
 - Render offscreen screenshots without opening a window:
   `.blood-win/blood-office.exe --tab calc --headless-render out.png --frames 30`
-  Note: Blood's offscreen `--headless-render` runs a scripted smoke sequence (`Tab`, `Space`, arrows, `'a'` text, `Ctrl+F`). The brand badge is intentionally the first focusable button with `.Noop` so this script does not switch tabs or type into fields.
+  Note: Blood's offscreen `--headless-render` runs a scripted smoke sequence (`Tab`, `Space`, arrows, `'a'` text, `Ctrl+F`). The brand badge is the first focusable button (it opens the About modal on a real click); `State.headless` is set from `--headless-render` and `apply_ui_msg` suppresses the About modal in that mode so captures stay unobstructed. Do not put another focusable button before the brand badge, or `Space` would trigger it in captures.
 - Validate generated and converted files with independent parsers (CI does this on every push):
   `python scripts/validate_samples.py target/ci-samples`
+- Rebuild the Windows icon resource and web branding after changing `assets/icon/blood-office.png`:
+  `python scripts/build_icon_res.py --web`
+  `package.blood` links `assets/icon/blood-office.res.lib` via `libs` + `lib_dirs` (Blood appends `.lib`; lld-link detects the resource by content) and compiles `build-support/icon/window_icon.c` through the root package `ffi` block. Blood already embeds its own VERSIONINFO, so the `.rc` must contain only the icon.
 - Release notes for a version come from `CHANGELOG.md`:
   `python scripts/release_notes.py 0.2.0`
   Pushing a `v*` tag runs `.github/workflows/release.yml`, which reuses `.github/workflows/windows.yml` (`workflow_call`) and publishes the zip plus `SHA256SUMS.txt`.

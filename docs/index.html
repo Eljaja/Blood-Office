@@ -9,8 +9,17 @@
 <meta property="og:title" content="Blood Office — Native Writer, Calc &amp; Slides in Blood">
 <meta property="og:description" content="A GPU-accelerated desktop office suite written in Blood. OOXML, PDF, CSV, Markdown, and native JSON — no Electron, no browser engine.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="screenshots/web/writer.jpg">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23D62839'/%3E%3Ctext x='16' y='23' font-family='Segoe UI,Arial,sans-serif' font-size='19' font-weight='700' fill='%23fff' text-anchor='middle'%3EB%3C/text%3E%3C/svg%3E">
+<meta property="og:url" content="https://saboorsarem.github.io/Blood-Office/">
+<meta property="og:image" content="https://saboorsarem.github.io/Blood-Office/assets/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Blood Office — native Writer, Calc, and Slides in Blood">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://saboorsarem.github.io/Blood-Office/assets/og-card.png">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="64x64" href="assets/icon-64.png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="site.webmanifest">
 <style>
   :root {
     --bg: #101018;
@@ -64,10 +73,7 @@
   .nav { display: flex; align-items: center; gap: 22px; height: 64px; }
   .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 700; letter-spacing: 0.08em; font-size: 14px; text-decoration: none; }
   .brand:hover { text-decoration: none; }
-  .badge {
-    width: 28px; height: 28px; border-radius: 7px; background: var(--accent);
-    display: grid; place-items: center; color: #fff; font-weight: 800; font-size: 15px; letter-spacing: 0;
-  }
+  .brand img { width: 32px; height: 32px; border-radius: 8px; display: block; }
   .nav-links { display: flex; gap: 4px; margin-left: 8px; flex: 1; flex-wrap: wrap; }
   .nav-links a { color: var(--muted); padding: 7px 11px; border-radius: 8px; font-size: 14.5px; }
   .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); text-decoration: none; }
@@ -190,6 +196,8 @@
   .foot { display: flex; justify-content: space-between; gap: 18px; flex-wrap: wrap; align-items: center; }
   .foot-links { display: flex; flex-wrap: wrap; gap: 18px; }
   .foot-links a { color: var(--muted); }
+  .foot-brand { display: inline-flex; align-items: center; gap: 8px; }
+  .foot-brand img { width: 22px; height: 22px; border-radius: 6px; }
 
   @media (max-width: 960px) {
     .hero-grid, .split { grid-template-columns: 1fr; }
@@ -218,7 +226,7 @@
 
 <header class="site">
   <nav class="wrap nav" aria-label="Primary">
-    <a class="brand" href="#top"><span class="badge" aria-hidden="true">B</span> BLOOD OFFICE</a>
+    <a class="brand" href="#top"><img src="assets/icon-64.png" width="32" height="32" alt=""> BLOOD OFFICE</a>
     <div class="nav-links">
       <a href="#studios">Studios</a>
       <a href="#gallery">Screenshots</a>
@@ -297,7 +305,7 @@
           <ul>
             <li>SUM, AVERAGE, IF, IFERROR, AND, OR, MIN, MAX, ROUND, MID, FIND, SUBSTITUTE, CONCAT, and more</li>
             <li>Currency, percent, decimal, and integer number formats</li>
-            <li>AutoSum, row insert/delete, numeric-aware sorting, sheet tabs</li>
+            <li>AutoSum, row insert/delete, A-Z / Z-A sorting, Clear Fill, sheet tabs</li>
             <li>Cycle detection and spreadsheet error values</li>
           </ul>
           <div class="formats">.xlsx · .csv · .tsv · .bsheet</div>
@@ -443,7 +451,7 @@ blood-office <span class="p">--help</span></pre>
       </div>
       <div class="checks">
         <div class="check"><div class="dot">✓</div><div><strong>Static analysis</strong><span><code>blood check</code> and <code>blood lint src/</code> must pass with no warnings.</span></div></div>
-        <div class="check"><div class="dot">✓</div><div><strong>23 VM-engine tests</strong><span>Models, formulas, CSV, JSON, Markdown, OOXML roundtrips, undo/redo, and PDF parsing.</span></div></div>
+        <div class="check"><div class="dot">✓</div><div><strong>24 VM-engine tests</strong><span>Models, formulas, CSV, JSON, Markdown, OOXML roundtrips, undo/redo, and PDF parsing.</span></div></div>
         <div class="check"><div class="dot">✓</div><div><strong>Native Windows build</strong><span>Compiled on windows-latest through Blood's real <code>ui</code> stack and smoke-tested via the CLI.</span></div></div>
         <div class="check"><div class="dot">✓</div><div><strong>Third-party validation</strong><span>python-docx, openpyxl, python-pptx, and pypdf assert structure, styles, formulas, and text.</span></div></div>
       </div>
@@ -483,7 +491,7 @@ blood-office <span class="p">--help</span></pre>
 
 <footer class="site">
   <div class="wrap foot">
-    <span>MIT License · © 2026 Blood Office contributors · Built with <a href="https://github.com/anomalyco/blood">Blood 0.0.22</a></span>
+    <span class="foot-brand"><img src="assets/icon-64.png" width="22" height="22" alt=""> MIT License · © 2026 Blood Office contributors · Built with <a href="https://github.com/anomalyco/blood">Blood 0.0.22</a></span>
     <div class="foot-links">
       <a href="https://github.com/saboorsarem/Blood-Office">GitHub</a>
       <a href="https://github.com/saboorsarem/Blood-Office/releases">Releases</a>

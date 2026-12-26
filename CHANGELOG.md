@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-27
+
+### Added
+
+- **Application icon:** new transparent rounded-square Blood Office logo, embedded in `blood-office.exe` as a nine-size Windows icon resource (16–256 px, BMP entries plus a PNG 256 px entry) and applied to the window, taskbar, and Alt+Tab switcher at runtime through `WM_SETICON` (`build-support/icon/window_icon.c`, `src/win_icon.blood`).
+- **Icon pipeline:** `assets/icon/` (source logo, multi-size `.ico`, `.rc`, compiled `.res.lib`) and `scripts/build_icon_res.py` to rebuild the ICO, resource file, favicons, PWA icons, and Open Graph card.
+- **Branding:** README logo header, site favicon/apple-touch-icon/manifest, social preview card, and icon-based navigation and footer on the project site.
+- **Editor upgrades (Writer):** ribbon buttons now reflect the selected paragraph's style, bold/italic/underline, list, and alignment; Heading 3 joins the ribbon; color chips gain hover and picked borders; inspector swatches show real colors; Find reports a match count and offers a single Replace action; underline renders on the page.
+- **Editor upgrades (Calc):** number-format and alignment buttons reflect the selected cell; Sort Z-A and Clear Fill join the ribbon; row headers select their row; cell text truncates at 28 characters; `Escape` reverts the formula bar.
+- **Editor upgrades (Slides):** two-column slides edit as two columns; bullets gain delete buttons; thumbnails preview the accent bar and bullet lines; Blank joins the insert ribbon; title-style slides get deeper padding.
+- **Shell:** Undo and Redo buttons in the top chrome; `Ctrl+O`, `Ctrl+N`, `Ctrl+Shift+S`, and `Escape`/`Enter` shortcuts; one `app_version()` constant for the About box, status bar, and CLI.
+
+### Changed
+
+- **Version:** bumped to `0.3.0` across `package.blood`, `app_version()`, the About modal, status bar, and CLI output.
+- **Screenshots:** refreshed for the updated UI at 2× resolution with matching WebP/JPEG site variants.
+- **Windows toolchain:** LLVM auto-discovery now searches generic hidden/local tool directories instead of a vendor-specific workspace path.
+- **CI:** smoke tests assert that the built executable contains at least one embedded icon group.
+- **Tests:** the VM suite now contains 24 tests, including headless-capture modal suppression.
+
+### Fixed
+
+- Offscreen `--headless-render` captures no longer show the About modal opened by the scripted `Tab` + `Space` smoke input.
+
 ## [0.2.0] - 2026-12-27
 
 ### Added
@@ -41,6 +65,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Windows bootstrap:** CRT-free startup, header compatibility shims, and post-link PE TLS fixup for hosts with standalone LLVM + Windows SDK.
 - **Tests:** 22 VM-engine unit and roundtrip tests covering models, formulas, codecs, CSV, JSON, state transitions, and PDF output.
 
-[Unreleased]: https://github.com/saboorsarem/Blood-Office/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/saboorsarem/Blood-Office/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/saboorsarem/Blood-Office/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/saboorsarem/Blood-Office/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/saboorsarem/Blood-Office/releases/tag/v0.1.0
