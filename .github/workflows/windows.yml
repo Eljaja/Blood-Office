@@ -34,30 +34,9 @@ jobs:
           blood check
       - name: Test (VM engine)
         run: blood test --engine vm --all-reaching
-      - name: Set up MSVC x64 environment
-        uses: ilammy/msvc-dev-cmd@v1
-        with:
-          arch: x64
-      - name: Prepare clang include shim directory
-        shell: pwsh
-        run: |
-          $clang = "C:\Program Files\LLVM\bin\clang.exe"
-          $res = (& $clang -print-resource-dir).Trim()
-          $shimDir = Join-Path $res "include\blood_shims"
-          New-Item -ItemType Directory -Force -Path $shimDir | Out-Null
-          Copy-Item "build-support\win\include\*.h" $shimDir -Force
-          "BLOOD_CC_SHIM_INCLUDE=$shimDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-          "BLOOD_CC_REAL=$clang" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - name: Compile clang include launcher
-        shell: pwsh
-        run: |
-          & "C:\Program Files\LLVM\bin\clang.exe" -O2 scripts\cc_include_shim.c -o "$env:RUNNER_TEMP\ccshim.exe"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build native GUI
-        shell: pwsh
-        run: |
-          $env:BLOOD_CC = "$env:RUNNER_TEMP\ccshim.exe"
-          blood build office.main -o blood-office.exe
+        shell: bash
+        run: python scripts/windows_toolchain.py build -o blood-office.exe
       - name: Smoke test native binary
         shell: bash
         run: |
