@@ -44,6 +44,18 @@ jobs:
           ./blood-office.exe --write-samples target/ci-samples
           ./blood-office.exe --convert target/ci-samples/sample.docx target/ci-samples/sample.pdf
           test -s target/ci-samples/sample.pdf
+      - name: Validate generated OOXML
+        shell: bash
+        run: |
+          ./blood-office.exe --write-samples target/ci-samples
+          python -m pip install --quiet python-docx openpyxl python-pptx
+          python - <<'PY'
+          import docx, openpyxl, pptx
+          d = docx.Document("target/ci-samples/sample.docx")
+          wb = openpyxl.load_workbook("target/ci-samples/sample.xlsx")
+          prs = pptx.Presentation("target/ci-samples/sample.pptx")
+          print(f"OOXML OK: docx {len(d.paragraphs)} paragraphs, xlsx sheets {wb.sheetnames}, pptx {len(prs.slides)} slides")
+          PY
       - name: Upload Windows build artifact
         uses: actions/upload-artifact@v4
         with:
