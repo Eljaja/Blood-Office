@@ -43,6 +43,7 @@ Blood Office, Blood के अपने `ui` / `ui.app` / `ui.desktop` पैक
 - [दस्तावेज़ीकरण](#दस्तावेज़ीकरण)
 - [कार्यक्षेत्र और सीमाएँ](#कार्यक्षेत्र-और-सीमाएँ)
 - [योगदान](#योगदान)
+- [Star History](#star-history)
 - [लाइसेंस और श्रेय](#लाइसेंस-और-श्रेय)
 
 ---
@@ -280,6 +281,14 @@ Blood Office एक ठोस नेटिव एप्लिकेशन है
 ## योगदान
 
 इश्यू और पुल रिक्वेस्ट का स्वागत है। [CONTRIBUTING.md](../../CONTRIBUTING.md) से शुरू करें, बग रिपोर्ट और फ़ीचर रिक्वेस्ट के लिए इश्यू फ़ॉर्म का उपयोग करें, और पुल रिक्वेस्ट खोलने से पहले वहाँ सूचीबद्ध क्वालिटी गेट चलाएँ। सुरक्षा संबंधी समस्याएँ [SECURITY.md](../../SECURITY.md) का पालन करें।
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

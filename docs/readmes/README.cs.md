@@ -43,6 +43,7 @@ Blood Office provozuje tři plná studia dokumentů v jednom okně s akcelerací
 - [Dokumentace](#dokumentace)
 - [Rozsah a omezení](#rozsah-a-omezení)
 - [Jak přispět](#jak-přispět)
+- [Star History](#star-history)
 - [Licence a zásluhy](#licence-a-zásluhy)
 
 ---
@@ -280,6 +281,14 @@ Blood Office je značná nativní aplikace, nikoli funkčně kompletní klon Mic
 ## Jak přispět
 
 Issues a pull requesty jsou vítány. Začněte u [CONTRIBUTING.md](../../CONTRIBUTING.md), používejte issue formuláře pro hlášení chyb a žádosti o funkce a pusťte kód skrze tam uvedené brány kvality, než otevřete pull request. Bezpečnostní problémy řešte dle [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

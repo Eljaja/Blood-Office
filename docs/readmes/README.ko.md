@@ -43,6 +43,7 @@ Blood Office는 Blood 고유의 `ui` / `ui.app` / `ui.desktop` 패키지 위에�
 - [문서](#문서)
 - [범위 및 제한 사항](#범위-및-제한-사항)
 - [기여하기](#기여하기)
+- [Star History](#star-history)
 - [라이선스 및 크레딧](#라이선스-및-크레딧)
 
 ---
@@ -280,6 +281,14 @@ Blood Office는 상당한 규모의 네이티브 애플리케이션이지 기능
 ## 기여하기
 
 이슈와 풀 리퀘스트를 환영합니다. [CONTRIBUTING.md](../../CONTRIBUTING.md)부터 시작하고, 버그 보고와 기능 요청에는 이슈 폼을 사용하며, 풀 리퀘스트를 열기 전에 거기에 나열된 품질 게이트를 실행하세요. 보안 문제는 [SECURITY.md](../../SECURITY.md)를 따라야 합니다.
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

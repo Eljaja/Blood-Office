@@ -43,6 +43,7 @@ Blood Office, Blood'un kendi `ui` / `ui.app` / `ui.desktop` paketleri üzerinde 
 - [Belgelendirme](#belgelendirme)
 - [Kapsam ve sınırlamalar](#kapsam-ve-sınırlamalar)
 - [Katkıda bulunma](#katkıda-bulunma)
+- [Star History](#star-history)
 - [Lisans ve teşekkürler](#lisans-ve-teşekkürler)
 
 ---
@@ -280,6 +281,14 @@ Blood Office, özellik bakımından eksiksiz bir Microsoft Office klonu değil, 
 ## Katkıda bulunma
 
 Issue'lar ve pull request'ler memnuniyetle karşılanır. [CONTRIBUTING.md](../../CONTRIBUTING.md) ile başlayın; hata raporları ve özellik istekleri için issue formlarını kullanın ve bir pull request açmadan önce orada listelenen kalite kapılarını çalıştırın. Güvenlik konuları [SECURITY.md](../../SECURITY.md) belgesini izlemelidir.
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

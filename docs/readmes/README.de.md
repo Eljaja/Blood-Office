@@ -43,6 +43,7 @@ Blood Office betreibt drei vollwertige Dokumenten-Studios in einem einzigen GPU-
 - [Dokumentation](#dokumentation)
 - [Umfang und Einschränkungen](#umfang-und-einschränkungen)
 - [Mitwirken](#mitwirken)
+- [Star History](#star-history)
 - [Lizenz und Danksagungen](#lizenz-und-danksagungen)
 
 ---
@@ -280,6 +281,14 @@ Blood Office ist eine umfangreiche native Anwendung, kein funktionsvollständige
 ## Mitwirken
 
 Issues und Pull Requests sind willkommen. Beginnen Sie mit [CONTRIBUTING.md](../../CONTRIBUTING.md), verwenden Sie die Issue-Formulare für Fehlerberichte und Funktionswünsche und führen Sie die dort aufgeführten Qualitäts-Gates aus, bevor Sie einen Pull Request öffnen. Sicherheitsprobleme sollten [SECURITY.md](../../SECURITY.md) folgen.
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

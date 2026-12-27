@@ -43,6 +43,7 @@ Blood Office سه استودیوی کامل اسناد را در یک پنجره
 - [مستندات](#مستندات)
 - [ساحه و محدودیت‌ها](#ساحه-و-محدودیتها)
 - [مشارکت](#مشارکت)
+- [Star History](#star-history)
 - [لایسنس و قدردانی‌ها](#لایسنس-و-قدردانیها)
 
 ---
@@ -280,6 +281,14 @@ Blood Office یک برنامه‌ی اصلی و قابل‌اعتنا است، �
 ## مشارکت
 
 ثبت ایسوها و درخواست‌های ادغام خوش‌آمد است. با [CONTRIBUTING.md](../../CONTRIBUTING.md) آغاز کنید، برای گزارش باگ‌ها و درخواست ویژگی‌ها از فورم‌های ایسو استفاده کنید و پیش از باز کردن درخواست ادغام، دروازه‌های کیفیت ذکرشده در آن را اجرا کنید. مسائل امنیتی باید طبق [SECURITY.md](../../SECURITY.md) پیگیری شوند.
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

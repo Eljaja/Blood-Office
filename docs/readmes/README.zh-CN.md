@@ -43,6 +43,7 @@ Blood Office 在一个 GPU 加速的窗口中运行三个完整的文档工作�
 - [文档](#文档)
 - [范围与限制](#范围与限制)
 - [参与贡献](#参与贡献)
+- [Star History](#star-history)
 - [许可证与致谢](#许可证与致谢)
 
 ---
@@ -280,6 +281,14 @@ Blood Office 是一个规模可观的本地应用，而不是功能完备的 Mic
 ## 参与贡献
 
 欢迎提交 Issue 和拉取请求。请先阅读 [CONTRIBUTING.md](../../CONTRIBUTING.md)，提交缺陷报告和功能请求时请使用 issue 表单，并在创建拉取请求之前运行其中列出的质量门禁。安全问题请遵循 [SECURITY.md](../../SECURITY.md)。
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

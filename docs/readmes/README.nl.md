@@ -43,6 +43,7 @@ Blood Office draait drie volledige documentstudio's binnen één GPU-versneld ve
 - [Documentatie](#documentatie)
 - [Reikwijdte en beperkingen](#reikwijdte-en-beperkingen)
 - [Bijdragen](#bijdragen)
+- [Star History](#star-history)
 - [Licentie en credits](#licentie-en-credits)
 
 ---
@@ -280,6 +281,14 @@ Blood Office is een omvangrijke native applicatie, geen kloon van Microsoft Offi
 ## Bijdragen
 
 Issues en pull requests zijn welkom. Begin bij [CONTRIBUTING.md](../../CONTRIBUTING.md), gebruik de issueformulieren voor bugrapporten en functieverzoeken, en draai de kwaliteitspoorten die daar staan voordat je een pull request opent. Beveiligingsissues volgen [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

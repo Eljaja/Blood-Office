@@ -43,6 +43,7 @@ Blood Office รันสตูดิโอเอกสารครบวงจ�
 - [เอกสารประกอบ](#เอกสารประกอบ)
 - [ขอบเขตและข้อจำกัด](#ขอบเขตและข้อจำกัด)
 - [การมีส่วนร่วม](#การมีส่วนร่วม)
+- [Star History](#star-history)
 - [สัญญาอนุญาตและเครดิต](#สัญญาอนุญาตและเครดิต)
 
 ---
@@ -280,6 +281,14 @@ Blood Office เป็นแอปแบบเนทีฟที่มีขน�
 ## การมีส่วนร่วม
 
 ยินดีรับ issue และ pull request เริ่มต้นที่ [CONTRIBUTING.md](../../CONTRIBUTING.md), ใช้ฟอร์ม issue สำหรับรายงานบั๊กและคำขอฟีเจอร์ และรันด่านคุณภาพที่ระบุไว้ที่นั่นก่อนเปิด pull request ประเด็นด้านความปลอดภัยควรปฏิบัติตาม [SECURITY.md](../../SECURITY.md)
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

@@ -43,6 +43,7 @@ A Blood Office három teljes dokumentumstúdiót futtat egy GPU-gyorsított abla
 - [Dokumentáció](#dokumentáció)
 - [Hatókör és korlátok](#hatókör-és-korlátok)
 - [Közreműködés](#közreműködés)
+- [Star History](#star-history)
 - [Licenc és köszönet](#licenc-és-köszönet)
 
 ---
@@ -280,6 +281,14 @@ A Blood Office egy jelentős natív alkalmazás, nem teljes funkciójú Microsof
 ## Közreműködés
 
 Issue-k és pull requestek szívesen látottak. Kezdje a [CONTRIBUTING.md](../../CONTRIBUTING.md) fájllal, hibajelentésekhez és funkciókérésekhez használja az issue űrlapokat, és pull request megnyitása előtt futtassa le az ott felsorolt minőségi kapukat. A biztonsági problémákat a [SECURITY.md](../../SECURITY.md) szerint kell kezelni.
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

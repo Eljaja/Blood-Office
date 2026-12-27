@@ -43,6 +43,7 @@
 - [الوثائق](#الوثائق)
 - [النطاق والقيود](#النطاق-والقيود)
 - [المساهمة](#المساهمة)
+- [Star History](#star-history)
 - [الرخصة والإسنادات](#الرخصة-والإسنادات)
 
 ---
@@ -280,6 +281,14 @@ Blood Office تطبيق أصلي ضخم الحجم، وليس نسخة مكتم�
 ## المساهمة
 
 البلاغات وطلبات الدمج مرحَّب بها. ابدأ من [CONTRIBUTING.md](../../CONTRIBUTING.md)، واستخدم نماذج البلاغات لتقارير الأخطاء وطلبات الميزات، ونفِّذ بوابات الجودة المذكورة هناك قبل فتح طلب دمج. أما قضايا الأمان فاتبع فيها [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

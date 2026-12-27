@@ -43,6 +43,7 @@ Blood Office は、Blood 独自の `ui` / `ui.app` / `ui.desktop` パッケー�
 - [ドキュメント](#ドキュメント)
 - [範囲と制限事項](#範囲と制限事項)
 - [コントリビューション](#コントリビューション)
+- [Star History](#star-history)
 - [ライセンスとクレジット](#ライセンスとクレジット)
 
 ---
@@ -280,6 +281,14 @@ Blood Office は本格的なネイティブアプリケーションであり、�
 ## コントリビューション
 
 Issue やプルリクエストを歓迎します。まず [CONTRIBUTING.md](../../CONTRIBUTING.md) に目を通し、バグ報告や機能リクエストには issue フォームを使用し、プルリクエストを作成する前にそこに記載された品質ゲートを実行してください。セキュリティ上の問題は [SECURITY.md](../../SECURITY.md) に従ってください。
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

@@ -43,6 +43,7 @@ Blood Office מריץ שלושה סטודיואים מלאים למסמכים ב
 - [תיעוד](#תיעוד)
 - [היקף ומגבלות](#היקף-ומגבלות)
 - [תרומה לקוד](#תרומה-לקוד)
+- [Star History](#star-history)
 - [רישיון ותודות](#רישיון-ותודות)
 
 ---
@@ -280,6 +281,14 @@ Blood Office הוא יישום נייטיבי משמעותי, לא שיבוט ש
 ## תרומה לקוד
 
 Issues ו-pull requests מתקבלים בברכה. התחילו מ-[CONTRIBUTING.md](../../CONTRIBUTING.md), השתמשו בטפסי ה-Issue לדיווחי באגים ולבקשות תכונות, והריצו את שערי האיכות המפורטים שם לפני פתיחת pull request. סוגיות אבטחה יטופלו לפי [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

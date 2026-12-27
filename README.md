@@ -40,6 +40,7 @@ Blood Office runs three full document studios inside one GPU-accelerated window 
 - [Documentation](#documentation)
 - [Scope and limitations](#scope-and-limitations)
 - [Contributing](#contributing)
+- [Star history](#star-history)
 - [License and credits](#license-and-credits)
 
 ---
@@ -298,6 +299,16 @@ Blood Office is a substantial native application, not a feature-complete Microso
 ## Contributing
 
 Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](SECURITY.md).
+
+---
+
+## Star history
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub stars over time on [Star History](https://www.star-history.com/), or compare Blood Office with other repositories on [star-history.com](https://star-history.com/#saboorsarem/Blood-Office&Date).
 
 ---
 

@@ -43,6 +43,7 @@ Blood Office esegue tre studi completi per la creazione di documenti all'interno
 - [Documentazione](#documentazione)
 - [Ambito e limitazioni](#ambito-e-limitazioni)
 - [Contribuire](#contribuire)
+- [Star History](#star-history)
 - [Licenza e crediti](#licenza-e-crediti)
 
 ---
@@ -280,6 +281,14 @@ Blood Office è un'applicazione nativa consistente, non un clone di Microsoft Of
 ## Contribuire
 
 Issue e pull request sono benvenute. Inizia da [CONTRIBUTING.md](../../CONTRIBUTING.md), usa i moduli delle issue per le segnalazioni di bug e le richieste di funzionalità ed esegui i gate di qualità elencati prima di aprire una pull request. I problemi di sicurezza devono seguire [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

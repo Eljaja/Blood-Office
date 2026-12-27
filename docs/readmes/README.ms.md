@@ -43,6 +43,7 @@ Blood Office menjalankan tiga studio dokumen lengkap di dalam satu tetingkap yan
 - [Dokumentasi](#dokumentasi)
 - [Skop dan batasan](#skop-dan-batasan)
 - [Menyumbang](#menyumbang)
+- [Star History](#star-history)
 - [Lesen dan penghargaan](#lesen-dan-penghargaan)
 
 ---
@@ -280,6 +281,14 @@ Blood Office ialah aplikasi asli yang agak besar, bukan klon Microsoft Office ya
 ## Menyumbang
 
 Isu dan pull request dialu-alukan. Mulakan dengan [CONTRIBUTING.md](../../CONTRIBUTING.md), gunakan borang isu untuk laporan pepijat dan permintaan ciri, dan jalankan gerbang kualiti yang tersenarai di sana sebelum membuka pull request. Isu keselamatan patut mengikuti [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

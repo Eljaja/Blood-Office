@@ -43,6 +43,7 @@ Blood Office chạy ba studio tài liệu đầy đủ trong cùng một cửa s
 - [Tài liệu](#tài-liệu)
 - [Phạm vi và giới hạn](#phạm-vi-và-giới-hạn)
 - [Đóng góp](#đóng-góp)
+- [Star History](#star-history)
 - [Giấy phép và ghi nhận](#giấy-phép-và-ghi-nhận)
 
 ---
@@ -280,6 +281,14 @@ Blood Office là một ứng dụng native đồ sộ, không phải bản sao M
 ## Đóng góp
 
 Issue và pull request đều được hoan nghênh. Hãy bắt đầu với [CONTRIBUTING.md](../../CONTRIBUTING.md), dùng các biểu mẫu issue cho báo cáo lỗi và yêu cầu tính năng, và chạy các cổng chất lượng được liệt kê ở đó trước khi mở pull request. Vấn đề bảo mật cần tuân theo [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

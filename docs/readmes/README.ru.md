@@ -43,6 +43,7 @@ Blood Office — три полноценные студии документов
 - [Документация](#документация)
 - [Область применения и ограничения](#область-применения-и-ограничения)
 - [Участие в разработке](#участие-в-разработке)
+- [Star History](#star-history)
 - [Лицензия и авторы](#лицензия-и-авторы)
 
 ---
@@ -280,6 +281,14 @@ Blood Office — это объёмное нативное приложение, 
 ## Участие в разработке
 
 Issues и pull request'ы приветствуются. Начните с [CONTRIBUTING.md](../../CONTRIBUTING.md), используйте формы issue для отчётов об ошибках и запросов функций и прогоните перечисленные там ворота качества перед открытием pull request. Вопросы безопасности следует решать в соответствии с [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 

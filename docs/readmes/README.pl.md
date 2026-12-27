@@ -43,6 +43,7 @@ Blood Office uruchamia trzy pełne studia dokumentów w jednym oknie z akcelerac
 - [Dokumentacja](#dokumentacja)
 - [Zakres i ograniczenia](#zakres-i-ograniczenia)
 - [Współpraca](#współpraca)
+- [Star History](#star-history)
 - [Licencja i podziękowania](#licencja-i-podziękowania)
 
 ---
@@ -280,6 +281,14 @@ Blood Office to rozbudowana aplikacja natywna, a nie klon Microsoft Office z pe�
 ## Współpraca
 
 Issues i pull requesty są mile widziane. Zacznij od [CONTRIBUTING.md](../../CONTRIBUTING.md), używaj formularzy issue do zgłaszania błędów i propozycji funkcji, a przed otwarciem pull requesta przepuść kod przez wymienione tam bramki jakości. Kwestie bezpieczeństwa należy zgłaszać zgodnie z [SECURITY.md](../../SECURITY.md).
+
+## Star History
+
+<p align="center">
+  <a href="https://star-history.com/#saboorsarem/Blood-Office&Date"><img src="https://api.star-history.com/svg?repos=saboorsarem/Blood-Office&type=Date" alt="Star History Chart for saboorsarem/Blood-Office"></a>
+</p>
+
+Track GitHub star growth on [Star History](https://www.star-history.com/).
 
 ---
 
