@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-28
+
+### Fixed
+
+- `--version` and the bundled agent skill text still reported the Blood 0.0.22 toolchain after the 0.0.25 upgrade; both now say 0.0.25.
+
+### Changed
+
+- **Version:** bumped to `0.9.2`.
+
 ## [0.9.1] - 2026-12-27
 
 ### Fixed
