@@ -32,6 +32,27 @@ fn to_bool(v: FVal) -> bool {
     to_num(v) != 0.0
 }
 
+/// Resolves a sheet name (case-insensitive, trimmed) to its index.
+pub fn sheet_index_by_name(book: CalcBook, name: str) -> Option<u64> {
+    let want = upper_ascii(name.trim())
+    for i in 0..book.sheets.len() {
+        if upper_ascii(book.sheets[i].name.trim()) == want { return .Some(i) }
+    }
+    .None
+}
+
+priv struct FDims {
+    rows: u64 = 0
+    cols: u64 = 0
+}
+
+/// Parses a finite f64; 9.0e300 is the codebase's "not a number" marker.
+priv fn try_parse_num(s: str) -> Option<f64> {
+    let v = std.num.parse_f64(s) ?? 9.0e300
+    if v == 9.0e300 { return .None }
+    .Some(v)
+}
+
 priv fn compute_scale(decimals: u64) -> u64 {
     let scale: u64 = 1
     let cap = if decimals > 12 { 12u64 } else { decimals }
@@ -366,6 +387,28 @@ priv fn parse_primary(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64)
         let s = out.to_str() ?? ""
         return fv_str(s)
     }
+    if b == '\'' {
+        let close = loop (cur: u64 = p.pos + 1) {
+            if cur >= p.src.len() { break cur }
+            if p.src.byte(cur) == '\'' { break cur }
+            continue(cur + 1)
+        }
+        if close >= p.src.len() { return fv_err("#REF!") }
+        let sheet_name = p.src[p.pos + 1..close]
+        p.pos = close + 1
+        skip_ws(mut p)
+        if p.pos >= p.src.len() || p.src.byte(p.pos) != '!' { return fv_err("#REF!") }
+        p.pos += 1
+        skip_ws(mut p)
+        if sheet_index_by_name(book, sheet_name) is .Some(tix) {
+            if scan_ref_token(p.src, p.pos) is .Some((e_ref, rr, cc)) {
+                p.pos = e_ref
+                return eval_cell_depth(book, tix, rr, cc, depth + 1)
+            }
+        }
+        p.pos = p.src.len()
+        return fv_err("#REF!")
+    }
     if b >= '0' && b <= '9' || b == '.' {
         let end_pos = scan_number_end(p.src, p.pos)
         let num_str = p.src[p.pos..end_pos]
@@ -386,6 +429,18 @@ priv fn parse_primary(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64)
         skip_ws(mut p)
         if p.pos < p.src.len() && p.src.byte(p.pos) == '(' {
             return parse_function_call(mut p, ident, book, sheet_ix, depth)
+        }
+        if p.pos < p.src.len() && p.src.byte(p.pos) == '!' {
+            if sheet_index_by_name(book, ident) is .Some(tix) {
+                p.pos += 1
+                skip_ws(mut p)
+                if scan_ref_token(p.src, p.pos) is .Some((e_ref, rr, cc)) {
+                    p.pos = e_ref
+                    return eval_cell_depth(book, tix, rr, cc, depth + 1)
+                }
+            }
+            p.pos = p.src.len()
+            return fv_err("#REF!")
         }
         if ident == "TRUE" { return fv_bool(true) }
         if ident == "FALSE" { return fv_bool(false) }
@@ -426,11 +481,44 @@ priv fn scan_ident_end(src: str, start: u64) -> u64 {
 }
 
 /// Parse one function argument: cell range (A1:B5) -> vector of values, or scalar expression -> 1-element vector.
-priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> Vec<FVal> {
+/// Accepts an optional sheet prefix (Sheet2!A1:B5 or 'My Sheet'!A1:B5).
+priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> (Vec<FVal>, FDims) {
     skip_ws(mut p)
     let start_at = p.pos
-    let arg_start = if p.src.byte(start_at) == '$' { start_at } else { start_at }
-    if scan_ref_token(p.src, arg_start) is .Some((e1, r1, c1)) {
+    let mut_at = start_at
+    let mut_range_sheet = sheet_ix
+    if mut_at < p.src.len() && p.src.byte(mut_at) == '\'' {
+        let close = loop (cur: u64 = mut_at + 1) {
+            if cur >= p.src.len() { break cur }
+            if p.src.byte(cur) == '\'' { break cur }
+            continue(cur + 1)
+        }
+        if close < p.src.len() && close + 1 < p.src.len() && p.src.byte(close + 1) == '!' {
+            let nm = p.src[mut_at + 1..close]
+            if sheet_index_by_name(book, nm) is .Some(ix) {
+                mut_range_sheet = ix
+                mut_at = close + 2
+            } else {
+                p.pos = close + 2
+                let one: Vec<FVal> = [fv_err("#REF!")]
+                return (one, FDims { rows: 1, cols: 1 })
+            }
+        }
+    } else {
+        let ie = scan_ident_end(p.src, mut_at)
+        if ie > mut_at && ie < p.src.len() && p.src.byte(ie) == '!' {
+            let nm = upper_ascii(p.src[mut_at..ie])
+            if sheet_index_by_name(book, nm) is .Some(ix) {
+                mut_range_sheet = ix
+                mut_at = ie + 1
+            } else {
+                p.pos = ie + 1
+                let one: Vec<FVal> = [fv_err("#REF!")]
+                return (one, FDims { rows: 1, cols: 1 })
+            }
+        }
+    }
+    if scan_ref_token(p.src, mut_at) is .Some((e1, r1, c1)) {
         let after = skip_ws_pos(p.src, e1)
         if after < p.src.len() && p.src.byte(after) == ':' {
             if scan_ref_token(p.src, after + 1) is .Some((e2, r2, c2)) {
@@ -445,18 +533,19 @@ priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u
                     for cc in c_min..=c_max {
                         count += 1
                         if count > 8192 { vals.push(fv_err("#NUM!")) }
-                        else { vals.push(eval_cell_depth(book, sheet_ix, rr, cc, depth + 1)) }
+                        else { vals.push(eval_cell_depth(book, mut_range_sheet, rr, cc, depth + 1)) }
                     }
                 }
-                return vals
+                let r_count = r_max - r_min + 1
+                let c_count = c_max - c_min + 1
+                return (vals, FDims { rows: r_count, cols: c_count })
             }
         }
     }
     p.pos = start_at
     let v = parse_compare(mut p, book, sheet_ix, depth)
-    let one: Vec<FVal> = []
-    one.push(v)
-    one
+    let one: Vec<FVal> = [v]
+    (one, FDims { rows: 1, cols: 1 })
 }
 
 priv fn parse_function_call(mut p: FParser, name: str, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
@@ -464,17 +553,20 @@ priv fn parse_function_call(mut p: FParser, name: str, book: CalcBook, sheet_ix:
     p.pos += 1
     skip_ws(mut p)
     let args: Vec<Vec<FVal>> = []
-    if match_op(mut p, ")") { return call_named_function(name, args) }
+    let dims: Vec<FDims> = []
+    if match_op(mut p, ")") { return call_named_function(name, args, dims) }
     let done = loop (guard: u64 = 0u64) {
         if guard > 64 { break true }
-        args.push(parse_arg_values(mut p, book, sheet_ix, depth))
+        let (vals, dm) = parse_arg_values(mut p, book, sheet_ix, depth)
+        args.push(vals)
+        dims.push(dm)
         skip_ws(mut p)
         if match_op(mut p, ")") { break true }
         if !match_op(mut p, ",") { break true }
         continue(guard + 1)
     }
     if !done { return fv_err("#ERROR!") }
-    call_named_function(name, args)
+    call_named_function(name, args, dims)
 }
 
 priv fn flat_vals(args: Vec<Vec<FVal>>) -> Vec<FVal> {
@@ -505,9 +597,11 @@ priv fn first_error_or_none(vals: Vec<FVal>) -> FVal {
     fv_num(0.0)
 }
 
-priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
+priv fn call_named_function(name: str, args: Vec<Vec<FVal>>, dims: Vec<FDims>) -> FVal {
     match name {
         "SUM" | "AVERAGE" | "AVG" | "MIN" | "MAX" | "COUNT" | "COUNTA" => aggregate_fn(name, args)
+        "SUMIF" | "COUNTIF" | "AVERAGEIF" => conditional_aggregate_fn(name, args)
+        "VLOOKUP" => vlookup_fn(args, dims)
         "IF" => {
             if args.len() < 2 { return fv_err("#VALUE!") }
             let cond = nth_scalar(args, 0)
@@ -650,6 +744,130 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
         "ISTEXT" => fv_bool(nth_scalar(args, 0).kind == 1)
         _ => fv_err("#NAME?")
     }
+}
+
+priv fn num_cmp(a: f64, b: f64, op: str) -> bool {
+    if op == ">=" { return a >= b }
+    if op == "<=" { return a <= b }
+    if op == "<>" { return a != b }
+    if op == ">" { return a > b }
+    if op == "<" { return a < b }
+    a == b
+}
+
+priv fn crit_compare(v: FVal, op: str, rest: str) -> bool {
+    let num = try_parse_num(rest)
+    if num is .Some(n) {
+        if v.kind == 1 {
+            let vn = try_parse_num(v.s.trim())
+            if vn is .Some(x) { return num_cmp(x, n, op) }
+            return op == "<>"
+        }
+        return num_cmp(to_num(v), n, op)
+    }
+    let cmp = compare_vals(v, fv_str(rest), op)
+    if cmp.kind != 2 { return op == "<>" }
+    cmp.n == 1.0
+}
+
+priv fn crit_matches(v: FVal, crit: FVal) -> bool {
+    if crit.kind == 3 { return false }
+    if crit.kind == 1 {
+        let s = crit.s.trim()
+        if s.len() >= 2 {
+            let two = s[0..2]
+            if two == ">=" || two == "<=" || two == "<>" {
+                return crit_compare(v, two, s[2..s.len()].trim())
+            }
+        }
+        if s.len() >= 1 {
+            let one = s[0..1]
+            if one == ">" || one == "<" || one == "=" {
+                return crit_compare(v, one, s[1..s.len()].trim())
+            }
+        }
+        let num = try_parse_num(s)
+        if num is .Some(n) {
+            if v.kind == 1 {
+                let vn = try_parse_num(v.s.trim())
+                if vn is .Some(x) { return x == n }
+                return false
+            }
+            return to_num(v) == n
+        }
+        return upper_ascii(to_text(v)) == upper_ascii(s)
+    }
+    if crit.kind == 0 {
+        if v.kind == 1 {
+            let vn = try_parse_num(v.s.trim())
+            if vn is .Some(x) { return x == crit.n }
+            return false
+        }
+        return to_num(v) == crit.n
+    }
+    to_bool(v) == to_bool(crit)
+}
+
+priv fn conditional_aggregate_fn(name: str, args: Vec<Vec<FVal>>) -> FVal {
+    if args.len() < 2 { return fv_err("#VALUE!") }
+    let rng = flat_vals([args[0].clone()])
+    let crit = nth_scalar(args, 1)
+    if crit.kind == 3 { return crit.clone() }
+    let paired = if args.len() >= 3 { flat_vals([args[2].clone()]) } else { rng.clone() }
+    let n = if rng.len() < paired.len() { rng.len() } else { paired.len() }
+    let mut_sum = 0.0
+    let mut_count: u64 = 0
+    for i in 0..n {
+        let v = rng[i].clone()
+        if v.kind != 3 && crit_matches(v, crit.clone()) {
+            mut_count += 1
+            let w = paired[i].clone()
+            if w.kind != 3 { mut_sum += to_num(w) }
+        }
+    }
+    if name == "COUNTIF" { return fv_num(mut_count.to_f64()) }
+    if name == "AVERAGEIF" {
+        if mut_count == 0 { return fv_err("#DIV/0!") }
+        return fv_num(mut_sum / mut_count.to_f64())
+    }
+    fv_num(mut_sum)
+}
+
+priv fn vlookup_fn(args: Vec<Vec<FVal>>, dims: Vec<FDims>) -> FVal {
+    if args.len() < 3 { return fv_err("#VALUE!") }
+    let lookup = nth_scalar(args, 0)
+    if lookup.kind == 3 { return lookup }
+    let tbl = args[1].clone()
+    let d = if dims.len() > 1 { dims[1] } else { FDims { rows: 0, cols: 0 } }
+    if d.cols == 0 || tbl.is_empty() { return fv_err("#REF!") }
+    let col_v = to_num(nth_scalar(args, 2))
+    if col_v < 1.0 || col_v > d.cols.to_f64() { return fv_err("#REF!") }
+    let col_ix = col_v.to_u64() - 1
+    let exact_only = if args.len() >= 4 { !to_bool(nth_scalar(args, 3)) } else { false }
+    let mut_best: i64 = -1
+    for r in 0..d.rows {
+        let base = r * d.cols
+        if base >= tbl.len() { break }
+        let head = tbl[base].clone()
+        if head.kind != 3 {
+            let eq = compare_vals(head, lookup, "=")
+            if eq.kind == 2 && eq.n == 1.0 {
+                let at = base + col_ix
+                if at < tbl.len() { return tbl[at].clone() }
+                return fv_err("#REF!")
+            }
+            if !exact_only {
+                let le = compare_vals(head, lookup, "<=")
+                if le.kind == 2 && le.n == 1.0 { mut_best = r.to_i64() }
+            }
+        }
+    }
+    if mut_best >= 0 {
+        let base = mut_best.to_u64() * d.cols
+        let at = base + col_ix
+        if at < tbl.len() { return tbl[at].clone() }
+    }
+    fv_err("#N/A")
 }
 
 priv fn num1(args: Vec<Vec<FVal>>, f: f64 -> f64) -> FVal {

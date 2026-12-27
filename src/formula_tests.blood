@@ -69,3 +69,41 @@ test "formula lookup text helpers and iferror" {
     let b7 = calc_set_cell(b6, 0, 0, 6, "=FIND(\"zzz\", \"abc\")")
     assert eval_cell(b7, 0, 0, 6).kind == 3
 }
+
+test "cross-sheet references and ranges resolve" {
+    let b0 = CalcBook { title: "X", sheets: [Sheet { name: "Main" }, Sheet { name: "Data" }], active: 0 }
+    let b1 = calc_set_cell(b0, 1, 0, 0, "42")
+    let b2 = calc_set_cell(b1, 1, 0, 1, "10")
+    let b3 = calc_set_cell(b2, 1, 0, 2, "20")
+    let b4 = calc_set_cell(b3, 1, 0, 3, "30")
+    let bs = calc_set_cell(b4, 0, 0, 0, "=Data!A1*2")
+    assert eval_cell(bs, 0, 0, 0).n == 84.0
+    let br = calc_set_cell(bs, 0, 0, 1, "=SUM(Data!B1:D1)")
+    assert eval_cell(br, 0, 0, 1).n == 60.0
+    let bq = calc_set_cell(br, 0, 0, 2, "='Data'!A1+1")
+    assert eval_cell(bq, 0, 0, 2).n == 43.0
+    let bmiss = calc_set_cell(bq, 0, 0, 3, "=Nope!A1")
+    assert cell_display(bmiss, 0, 0, 3) == "#REF!"
+}
+
+test "sumif countif averageif and vlookup across sheets" {
+    let b0 = CalcBook { title: "D", sheets: [Sheet { name: "S1" }, Sheet { name: "S2" }], active: 0 }
+    let b1 = calc_set_cell(b0, 1, 0, 0, "North")
+    let b2 = calc_set_cell(b1, 1, 1, 0, "South")
+    let b3 = calc_set_cell(b2, 1, 2, 0, "North")
+    let b4 = calc_set_cell(b3, 1, 0, 1, "100")
+    let b5 = calc_set_cell(b4, 1, 1, 1, "200")
+    let b6 = calc_set_cell(b5, 1, 2, 1, "300")
+    let bs = calc_set_cell(b6, 0, 0, 0, "=SUMIF(S2!A1:A3,\"North\",S2!B1:B3)")
+    let bc = calc_set_cell(bs, 0, 0, 1, "=COUNTIF(S2!B1:B3,\">150\")")
+    let ba = calc_set_cell(bc, 0, 0, 2, "=AVERAGEIF(S2!A1:A3,\"South\",S2!B1:B3)")
+    let bv = calc_set_cell(ba, 0, 0, 3, "=VLOOKUP(\"South\",S2!A1:B3,2,false)")
+    let bx = calc_set_cell(bv, 0, 0, 4, "=VLOOKUP(\"West\",S2!A1:B3,2,false)")
+    let bn = calc_set_cell(bx, 0, 0, 5, "=SUMIF(A1:A1,\">999999\")")
+    assert eval_cell(bs, 0, 0, 0).n == 400.0
+    assert eval_cell(bc, 0, 0, 1).n == 2.0
+    assert eval_cell(ba, 0, 0, 2).n == 200.0
+    assert eval_cell(bv, 0, 0, 3).n == 200.0
+    assert cell_display(bx, 0, 0, 4) == "#N/A"
+    assert eval_cell(bn, 0, 0, 5).n == 0.0
+}
