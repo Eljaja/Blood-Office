@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-27
+
+### Added
+
+- **Working zoom:** `State.zoom` (25–400, default 100) with Ctrl+= / Ctrl+- / Ctrl+0 and status-bar controls (minus, percent, plus, Fit uses the viewport width). Zoom proportionally scales the Writer page and text, the Calc grid metrics, and the Slides canvas text.
+- **Calc chart insert group + per-app ribbon tabs:** Calc ribbon now has Home / Insert / Formulas / Layout / Data / Review tabs, with Insert offering bar, line, and pie chart creation plus the conditional-format entry; Slides ribbon gains Home / Insert / Design / Slide Show / Review tabs.
+
+### Changed
+
+- **Compact dark palette:** background `#1A1A1A`, panels `#222222`, ribbon `#262626`, canvas backdrop `#141414`, borders `#333333`, and a blue accent (`#2F80ED`) replacing the red accent.
+- **Window size:** default window 1240×720 so it fits a 1366×768 work area without vertical overflow.
+- **Version:** bumped to `0.6.1`.
+
+### Tests
+
+- VM suite is now 61 tests (was 59), adding zoom clamp/reset/fit and Calc/Slides ribbon tab + chart insert coverage.
+
 ## [0.6.0] - 2026-12-27
 
 ### Added
