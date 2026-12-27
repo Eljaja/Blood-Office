@@ -39,9 +39,20 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/assets/star-history-dark.png docs/assets/star-history-light.png
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: refresh star history image [skip ci]"
-            git push
-          else
+          if git diff --cached --quiet; then
             echo "Star history image is already up to date."
+            exit 0
           fi
+          git commit -m "chore: refresh star history image [skip ci]"
+          # Rebase over any commits pushed while this job was running, then retry the push.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            echo "Push attempt ${attempt} failed; rebasing onto origin/main and retrying..."
+            git fetch origin main
+            git rebase --autostash origin/main || { git rebase --abort || true; exit 1; }
+            sleep $((attempt * 5))
+          done
+          echo "Unable to push refreshed star history image after 3 attempts." >&2
+          exit 1
