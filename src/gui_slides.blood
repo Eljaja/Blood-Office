@@ -487,6 +487,7 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
             if s.shape_sel.len() > 0 {
                 let pick = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), s.shape_sel[0])
                 lbl(mut v, "Selected ${pick.kind} #${pick.id} at ${format_decimal(pick.x, 0, true)},${format_decimal(pick.y, 0, true)} (${s.shape_sel.len()} selected)", theme_muted(s.dark_mode), 10.5)
+                if pick.group > 0u64 { lbl(mut v, "Group path: ${group_path_label(s.slides.slides[s.slides.active].clone(), pick.group)}", theme_muted(s.dark_mode), 10.5) }
                 if pick.kind == "table" && pick.rows > 0u64 && pick.cols > 0u64 {
                     let pid = pick.id
                     lbl_b(mut v, "TABLE CELLS", theme_text(s.dark_mode), 11.0)

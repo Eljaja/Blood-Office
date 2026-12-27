@@ -179,25 +179,49 @@ fn slide_shapes_xml(s: Slide, size: str) -> str {
     let dark_bg = is_dark_hex(s.bg)
     let out = std.bytes.Bytes.new()
     out.push_str("<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>")
-    let done_groups: Vec<u64> = []
+    let groups = s.groups.clone()
+    let top_groups: Vec<u64> = []
     for k in 0..shapes.len() {
-        let sh = shapes[k]
-        if sh.group > 0 {
-            if shape_id_selected(done_groups, sh.group) { continue }
-            done_groups.push(sh.group)
-            let gid = 1000 + sh.group
-            out.push_str("<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"${gid}\" name=\"Group ${sh.group}\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12192000\" cy=\"6858000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"12192000\" cy=\"6858000\"/></a:xfrm></p:grpSpPr>")
-            for j in 0..shapes.len() {
-                if shapes[j].group == sh.group {
-                    out.push_str(shape_one_xml(s, shapes[j], pics, dark_bg, fg_c, muted_c, accent_c))
-                }
-            }
-            out.push_str("</p:grpSp>")
-        } else {
-            out.push_str(shape_one_xml(s, sh, pics, dark_bg, fg_c, muted_c, accent_c))
+        let g = shapes[k].group
+        if g > 0u64 && group_parent(groups.view_of(), g) == 0u64 && !shape_id_selected(top_groups.clone(), g) { top_groups.push(g) }
+    }
+    for gi in 0..top_groups.len() {
+        out.push_str(pptx_group_open(top_groups[gi]))
+        out.push_str(pptx_group_children(s, shapes, groups, top_groups[gi], pics, dark_bg, fg_c, muted_c, accent_c, 1u64))
+        out.push_str("</p:grpSp>")
+    }
+    for k in 0..shapes.len() {
+        if shapes[k].group == 0u64 {
+            out.push_str(shape_one_xml(s, shapes[k].clone(), pics, dark_bg, fg_c, muted_c, accent_c))
         }
     }
     out.push_str("</p:spTree>")
+    out.to_str() ?? ""
+}
+
+fn pptx_group_open(gid: u64) -> str {
+    let id = 1000u64 + gid
+    "<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"${id}\" name=\"Group ${gid}\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"12192000\" cy=\"6858000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"12192000\" cy=\"6858000\"/></a:xfrm></p:grpSpPr>"
+}
+
+/// Emits the children of group `gid`: nested groups first (recursively), then the
+/// shapes that belong to the group directly.
+fn pptx_group_children(s: Slide, shapes: Vec<Shape>, groups: Vec<GroupNode>, gid: u64, pics: Vec<Shape>, dark_bg: bool, fg_c: str, muted_c: str, accent_c: str, depth: u64) -> str {
+    let out = std.bytes.Bytes.new()
+    if depth > 8u64 { return "" }
+    for gi in 0..groups.len() {
+        if groups[gi].parent == gid {
+            let cid = groups[gi].id
+            out.push_str(pptx_group_open(cid))
+            out.push_str(pptx_group_children(s, shapes, groups, cid, pics, dark_bg, fg_c, muted_c, accent_c, depth + 1u64))
+            out.push_str("</p:grpSp>")
+        }
+    }
+    for j in 0..shapes.len() {
+        if shapes[j].group == gid {
+            out.push_str(shape_one_xml(s, shapes[j].clone(), pics, dark_bg, fg_c, muted_c, accent_c))
+        }
+    }
     out.to_str() ?? ""
 }
 
@@ -478,6 +502,8 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     let shape_anims: Vec<(u64, str)> = []
     let in_grp = false
     let cur_group: u64 = 0
+    let grp_stack: Vec<u64> = []
+    let grp_nodes: Vec<GroupNode> = []
 
     loop {
         let step = s.next()?
@@ -542,15 +568,26 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                     if v.len() == 6 { slide.bg = v }
                 } else if st && token.named(buf, "grpSp") {
                     in_grp = true
-                    cur_group = 0
+                    grp_stack.push(0u64)
+                    cur_group = 0u64
                 } else if en && token.named(buf, "grpSp") {
-                    in_grp = false
-                    cur_group = 0
+                    if !grp_stack.is_empty() { let _ = grp_stack.pop() ?? 0u64 }
+                    in_grp = !grp_stack.is_empty()
+                    cur_group = if grp_stack.is_empty() { 0u64 } else { grp_stack[grp_stack.len() - 1u64] }
                 } else if in_grp && !in_sp && (st || emp) && token.named(buf, "cNvPr") {
                     let gidv = xml_attr(buf, token, "id")
-                    if gidv != "" && cur_group == 0 {
+                    if gidv != "" {
                         let raw_gid = std.num.parse_u64(gidv) ?? 0
-                        cur_group = if raw_gid > 1000 { raw_gid - 1000 } else { raw_gid }
+                        let gid = if raw_gid > 1000 { raw_gid - 1000 } else { raw_gid }
+                        let depth = grp_stack.len()
+                        if depth > 0u64 && grp_stack[depth - 1u64] == 0u64 {
+                            grp_stack[depth - 1u64] = gid
+                            if depth > 1u64 {
+                                let parent = grp_stack[depth - 2u64]
+                                if parent > 0u64 { grp_nodes.push(GroupNode { id: gid, parent: parent }) }
+                            }
+                        }
+                        cur_group = grp_stack[depth - 1u64]
                     }
                 } else if st && token.named(buf, "sp") {
                     in_sp = true
@@ -625,10 +662,11 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
         }
     }
     slide.shapes = shapes
+    slide.groups = grp_nodes
     slide
 }
 
-fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str) -> Vec<Shape> fails { xml.Error } {
+fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str, mut out_groups: Vec<GroupNode>) -> Vec<Shape> fails { xml.Error } {
     let out: Vec<Shape> = []
     let media_rids: Vec<(str, Vec<u8>)> = []
     let rels_text = zip_read_text(arch, slide_rels_path(slide_path))
@@ -644,6 +682,7 @@ fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str) -> Vec<
     let in_pic = false
     let in_grp = false
     let cur_group: u64 = 0
+    let grp_stack: Vec<u64> = []
     let cur_id: u64 = 0
     let cur_embed: str = ""
     let in_gf = false
@@ -668,15 +707,26 @@ fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str) -> Vec<
                 let en = token.kind is .EndTag
                 if st && token.named(buf, "grpSp") {
                     in_grp = true
-                    cur_group = 0
+                    grp_stack.push(0u64)
+                    cur_group = 0u64
                 } else if en && token.named(buf, "grpSp") {
-                    in_grp = false
-                    cur_group = 0
+                    if !grp_stack.is_empty() { let _ = grp_stack.pop() ?? 0u64 }
+                    in_grp = !grp_stack.is_empty()
+                    cur_group = if grp_stack.is_empty() { 0u64 } else { grp_stack[grp_stack.len() - 1u64] }
                 } else if in_grp && !in_pic && !in_gf && (st || emp) && token.named(buf, "cNvPr") {
                     let gidv = xml_attr(buf, token, "id")
-                    if gidv != "" && cur_group == 0 {
+                    if gidv != "" {
                         let raw_gid = std.num.parse_u64(gidv) ?? 0
-                        cur_group = if raw_gid > 1000 { raw_gid - 1000 } else { raw_gid }
+                        let gid = if raw_gid > 1000 { raw_gid - 1000 } else { raw_gid }
+                        let depth = grp_stack.len()
+                        if depth > 0u64 && grp_stack[depth - 1u64] == 0u64 {
+                            grp_stack[depth - 1u64] = gid
+                            if depth > 1u64 {
+                                let parent = grp_stack[depth - 2u64]
+                                if parent > 0u64 { out_groups.push(GroupNode { id: gid, parent: parent }) }
+                            }
+                        }
+                        cur_group = grp_stack[depth - 1u64]
                     }
                 } else if st && token.named(buf, "pic") {
                     in_pic = true
@@ -853,7 +903,13 @@ priv fn import_pptx_inner(raw: [u8]) -> Deck fails { OError, xml.Error } {
             let txt = std.text.from_utf8_lossy(data.view_of())
             let slide = parse_slide_pptx(txt)?
             slide.notes = parse_slide_notes(arch, path)?
-            for extra in parse_slide_extras(txt, arch, path)? { slide.shapes.push(extra.clone()) }
+            let extra_groups: Vec<GroupNode> = []
+            for extra in parse_slide_extras(txt, arch, path, mut extra_groups)? { slide.shapes.push(extra.clone()) }
+            for gnode in extra_groups {
+                let dup = false
+                for k in 0..slide.groups.len() { if slide.groups[k].id == gnode.id { dup = true } }
+                if !dup { slide.groups.push(gnode) }
+            }
             slides.push(slide)
         }
     }

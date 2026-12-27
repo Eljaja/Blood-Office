@@ -129,3 +129,64 @@ test "pptx export crops fill-mode pictures and leaves fit-mode alone" {
     let txt = std.text.from_utf8_lossy(raw.view_of())
     assert std.text.contains(txt, "<a:srcRect l=\"")
 }
+
+test "nested groups build a parent tree and scale recursively" {
+    let sl = slide_blank("Nested", "blank")
+    let s1 = shape_add_text(sl, "16:9", "A")
+    let s2 = shape_add_text(s1, "16:9", "B")
+    let s3 = shape_add_text(s2, "16:9", "C")
+    let shapes = slide_shapes(s3.clone(), "16:9")
+    let a = shapes[0].id
+    let b = shapes[1].id
+    let c = shapes[2].id
+    let inner = shape_group(s3, "16:9", [a, b])
+    let g1 = shape_by_id(inner.clone(), "16:9", a).group
+    let outer = shape_group(inner, "16:9", [a, b, c])
+    let out_g = shape_by_id(outer.clone(), "16:9", c).group
+    assert out_g > 0u64
+    assert out_g != g1
+    assert shape_by_id(outer.clone(), "16:9", a).group == g1
+    assert group_parent(outer.groups.view_of(), g1) == out_g
+    assert shape_group_members(outer.clone(), out_g).len() == 3
+    assert shape_group_members(outer.clone(), g1).len() == 2
+    let scaled = shape_group_scale(outer.clone(), "16:9", out_g, 2.0)
+    assert shape_by_id(scaled.clone(), "16:9", c).w > shape_by_id(outer.clone(), "16:9", c).w
+    assert shape_by_id(scaled, "16:9", a).w > shape_by_id(outer.clone(), "16:9", a).w
+    let un = shape_ungroup(outer.clone(), "16:9", [c])
+    assert shape_by_id(un.clone(), "16:9", c).group == 0u64
+    assert shape_by_id(un.clone(), "16:9", a).group == g1
+    assert group_parent(un.groups.view_of(), g1) == 0u64
+}
+
+test "pptx roundtrip keeps nested groups" {
+    let sl = slide_blank("Nested", "blank")
+    let s1 = shape_add_text(sl, "16:9", "A")
+    let s2 = shape_add_text(s1, "16:9", "B")
+    let s3 = shape_add_text(s2, "16:9", "C")
+    let shapes = slide_shapes(s3.clone(), "16:9")
+    let a = shapes[0].id
+    let b = shapes[1].id
+    let c = shapes[2].id
+    let inner = shape_group(s3, "16:9", [a, b])
+    let outer = shape_group(inner, "16:9", [a, b, c])
+    let g1 = shape_by_id(outer.clone(), "16:9", a).group
+    let out_g = shape_by_id(outer.clone(), "16:9", c).group
+    let deck = Deck { title: "Nested", slides: [outer] }
+    let bytes = export_pptx(deck)?
+    let arch = zip.Archive.from_bytes(bytes.clone())?
+    let raw = zip_read_bytes(arch, "ppt/slides/slide1.xml") ?? []
+    let txt = std.text.from_utf8_lossy(raw.view_of())
+    assert std.text.contains(txt, "Group ${out_g}")
+    assert std.text.contains(txt, "Group ${g1}")
+    let back = import_pptx(bytes)?
+    let sh = back.slides[0]
+    assert sh.shapes.len() == 3u64
+    let seen_a = false
+    let seen_c = false
+    for s in sh.shapes {
+        if s.text == "A" { seen_a = true; assert s.group == g1 }
+        if s.text == "C" { seen_c = true; assert s.group == out_g }
+    }
+    assert seen_a && seen_c
+    assert group_parent(sh.groups.view_of(), g1) == out_g
+}

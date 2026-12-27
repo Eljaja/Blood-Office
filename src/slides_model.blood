@@ -19,6 +19,14 @@ pub struct Slide {
     pub anim_delay: f64 = 0.0
     pub hidden: bool = false
     pub shapes: Vec<Shape> = []
+    /// Group tree: each node links a group id to its parent group (0 = top level).
+    pub groups: Vec<GroupNode> = []
+}
+
+@derive(std.Json, Eq, Copy)
+pub struct GroupNode {
+    pub id: u64 = 0
+    pub parent: u64 = 0
 }
 
 @derive(std.Json, Eq)
@@ -556,46 +564,152 @@ pub fn shape_by_id(sl: Slide, size: str, id: u64) -> Shape {
 }
 
 
-/// Expands a selection so that any grouped shape pulls in the rest of its group.
+priv fn id_in_set(ids: [u64], id: u64) -> bool {
+    for i in 0..ids.len() {
+        if ids[i] == id { return true }
+    }
+    false
+}
+
+/// Parent group of `id`, or 0 when `id` is a top-level group (or has no node).
+pub fn group_parent(groups: [GroupNode], id: u64) -> u64 {
+    for i in 0..groups.len() {
+        if groups[i].id == id { return groups[i].parent }
+    }
+    0u64
+}
+
+/// Every group id in the subtree rooted at `gid`, including `gid` itself.
+pub fn group_subtree(groups: [GroupNode], gid: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    out.push(gid)
+    let i = 0u64
+    while i < out.len() {
+        let cur = out[i]
+        for k in 0..groups.len() {
+            if groups[k].parent == cur && !shape_id_selected(out.clone(), groups[k].id) { out.push(groups[k].id) }
+        }
+        i = i + 1u64
+    }
+    out
+}
+
+/// Shape ids of a group and every nested group inside it.
+pub fn shape_group_members(sl: Slide, gid: u64) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    if gid == 0u64 { return ids }
+    let subs = group_subtree(sl.groups.view_of(), gid)
+    for i in 0..sl.shapes.len() {
+        let g = sl.shapes[i].group
+        if g > 0u64 && id_in_set(subs.view_of(), g) { ids.push(sl.shapes[i].id) }
+    }
+    ids
+}
+
+/// Next free group id for this slide.
+pub fn shape_next_group_id(sl: Slide) -> u64 {
+    let top = 1u64
+    for i in 0..sl.shapes.len() {
+        if sl.shapes[i].group >= top { top = sl.shapes[i].group + 1u64 }
+    }
+    for i in 0..sl.groups.len() {
+        if sl.groups[i].id >= top { top = sl.groups[i].id + 1u64 }
+    }
+    top
+}
+
+/// Outermost group that contains `gid`.
+pub fn group_root(groups: [GroupNode], gid: u64) -> u64 {
+    let cur = gid
+    let guard = 0u64
+    while guard < 16u64 {
+        let p = group_parent(groups.clone(), cur)
+        if p == 0u64 { return cur }
+        cur = p
+    }
+    cur
+}
+
+/// Expands a selection so that any grouped shape pulls in the rest of its top-level group.
 pub fn shape_expand_groups(sl: Slide, ids: Vec<u64>) -> Vec<u64> {
     let out: Vec<u64> = []
-    let gids: Vec<u64> = []
+    let roots: Vec<u64> = []
     for i in 0..sl.shapes.len() {
         let sh = sl.shapes[i]
-        if shape_id_selected(ids, sh.id) && sh.group > 0 && !shape_id_selected(gids, sh.group) { gids.push(sh.group) }
+        if shape_id_selected(ids, sh.id) && sh.group > 0u64 {
+            let root = group_root(sl.groups.view_of(), sh.group)
+            if !shape_id_selected(roots, root) { roots.push(root) }
+        }
     }
     for i in 0..sl.shapes.len() {
         let sh = sl.shapes[i]
         if shape_id_selected(ids, sh.id) { out.push(sh.id) }
-        else if sh.group > 0 && shape_id_selected(gids, sh.group) { out.push(sh.id) }
+        else if sh.group > 0u64 && !roots.is_empty() {
+            let root = group_root(sl.groups.view_of(), sh.group)
+            if shape_id_selected(roots, root) { out.push(sh.id) }
+        }
     }
     out
 }
 
+/// Groups the selection. Existing groups whose members are all selected become nested
+/// child groups of the new group; partially selected groups are flattened into it.
 pub fn shape_group(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
     let out = slide_ensure_shapes(sl, size)
-    if ids.len() < 2 { return out }
-    let mut_top = 0u64
+    if ids.len() < 2u64 { return out }
+    let new_gid = shape_next_group_id(out.clone())
+    out.groups.push(GroupNode { id: new_gid, parent: 0u64 })
+    let inner: Vec<u64> = []
     for i in 0..out.shapes.len() {
-        if out.shapes[i].group > mut_top { mut_top = out.shapes[i].group }
+        let g = out.shapes[i].group
+        if g > 0u64 && shape_id_selected(ids, out.shapes[i].id) && !shape_id_selected(inner.clone(), g) {
+            let covered = true
+            for j in 0..out.shapes.len() {
+                if out.shapes[j].group == g && !shape_id_selected(ids, out.shapes[j].id) { covered = false }
+            }
+            if covered { inner.push(g) }
+        }
     }
-    let new_gid = mut_top + 1
     for i in 0..out.shapes.len() {
-        if shape_id_selected(ids, out.shapes[i].id) { out.shapes[i].group = new_gid }
+        if !shape_id_selected(ids, out.shapes[i].id) { continue }
+        let g = out.shapes[i].group
+        if g > 0u64 && shape_id_selected(inner.clone(), g) {
+            for k in 0..out.groups.len() {
+                if out.groups[k].id == g && out.groups[k].parent == 0u64 { out.groups[k].parent = new_gid }
+            }
+        } else {
+            out.shapes[i].group = new_gid
+        }
     }
     out
 }
 
+/// Dissolves the innermost group of the selection: its shapes move up to the parent
+/// group (or to the slide when there is none) and its node leaves the tree.
 pub fn shape_ungroup(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
     let out = slide_ensure_shapes(sl, size)
-    let gids: Vec<u64> = []
+    let targets: Vec<u64> = []
     for i in 0..out.shapes.len() {
         let sh = out.shapes[i]
-        if shape_id_selected(ids, sh.id) && sh.group > 0 && !shape_id_selected(gids, sh.group) { gids.push(sh.group) }
+        if shape_id_selected(ids, sh.id) && sh.group > 0u64 && !shape_id_selected(targets.clone(), sh.group) { targets.push(sh.group) }
     }
+    if targets.is_empty() { return out }
     for i in 0..out.shapes.len() {
-        if out.shapes[i].group > 0 && shape_id_selected(gids, out.shapes[i].group) { out.shapes[i].group = 0 }
+        let g = out.shapes[i].group
+        if g > 0u64 && shape_id_selected(targets.clone(), g) {
+            out.shapes[i].group = group_parent(out.groups.view_of(), g)
+        }
     }
+    let kept: Vec<GroupNode> = []
+    for k in 0..out.groups.len() {
+        let node = out.groups[k]
+        if !shape_id_selected(targets.clone(), node.id) {
+            let p = node.parent
+            let np = if p > 0u64 && shape_id_selected(targets.clone(), p) { group_parent(out.groups.view_of(), p) } else { p }
+            kept.push(GroupNode { id: node.id, parent: np })
+        }
+    }
+    out.groups = kept
     out
 }
 
@@ -621,9 +735,27 @@ pub fn shape_add_table(sl: Slide, size: str, rows: u64, cols: u64) -> Slide {
     out
 }
 
-/// Bounding box (x, y, w, h) of every shape in a group, or `.None` when the group is empty.
+/// Human-readable group path for the inspector, e.g. `G4 › G2` from the innermost
+/// group outward. Empty when the shape is not grouped.
+pub fn group_path_label(sl: Slide, gid: u64) -> str {
+    if gid == 0u64 { return "" }
+    let out = ""
+    let cur = gid
+    let guard = 0u64
+    while cur > 0u64 && guard < 16u64 {
+        if out.is_empty() { out = "G${cur}" } else { out = "${out} › G${cur}" }
+        cur = group_parent(sl.groups.view_of(), cur)
+        guard = guard + 1u64
+    }
+    out
+}
+
+/// Bounding box (x, y, w, h) of every shape in a group (including nested groups),
+/// or `.None` when the group is empty.
 pub fn shape_group_bounds(sl: Slide, size: str, group_id: u64) -> Option<(f64, f64, f64, f64)> {
     if group_id == 0u64 { return .None }
+    let members = shape_group_members(sl.clone(), group_id)
+    if members.is_empty() { return .None }
     let shapes = slide_shapes(sl, size)
     let found = false
     let minx = 0.0
@@ -631,7 +763,7 @@ pub fn shape_group_bounds(sl: Slide, size: str, group_id: u64) -> Option<(f64, f
     let maxx = 0.0
     let maxy = 0.0
     for i in 0..shapes.len() {
-        if shapes[i].group == group_id {
+        if id_in_set(members.view_of(), shapes[i].id) {
             let x = shapes[i].x
             let y = shapes[i].y
             let w = shapes[i].w
@@ -654,17 +786,16 @@ pub fn shape_group_bounds(sl: Slide, size: str, group_id: u64) -> Option<(f64, f
     .Some((minx, miny, maxx - minx, maxy - miny))
 }
 
-/// Scales every shape of a group about the group's centre, so children keep their
-/// relative layout while the whole group grows or shrinks.
+/// Scales every shape of a group (and its nested groups) about the group's centre.
 pub fn shape_group_scale(sl: Slide, size: str, group_id: u64, factor: f64) -> Slide {
     let out = slide_ensure_shapes(sl, size)
     if group_id == 0u64 || factor <= 0.0 { return out }
-    let bounds = shape_group_bounds(out.clone(), size, group_id)
-    if bounds is .Some(b) {
+    if shape_group_bounds(out.clone(), size, group_id) is .Some(b) {
         let cx = b.0 + b.2 / 2.0
         let cy = b.1 + b.3 / 2.0
+        let members = shape_group_members(out.clone(), group_id)
         for i in 0..out.shapes.len() {
-            if out.shapes[i].group == group_id {
+            if id_in_set(members.view_of(), out.shapes[i].id) {
                 let x = out.shapes[i].x
                 let y = out.shapes[i].y
                 let w = out.shapes[i].w
@@ -679,12 +810,13 @@ pub fn shape_group_scale(sl: Slide, size: str, group_id: u64, factor: f64) -> Sl
     out
 }
 
-/// Moves every shape of a group by the same offset.
+/// Moves every shape of a group (and its nested groups) by the same offset.
 pub fn shape_group_move(sl: Slide, size: str, group_id: u64, dx: f64, dy: f64) -> Slide {
     let out = slide_ensure_shapes(sl, size)
     if group_id == 0u64 { return out }
+    let members = shape_group_members(out.clone(), group_id)
     for i in 0..out.shapes.len() {
-        if out.shapes[i].group == group_id {
+        if id_in_set(members.view_of(), out.shapes[i].id) {
             out.shapes[i].x = out.shapes[i].x + dx
             out.shapes[i].y = out.shapes[i].y + dy
         }

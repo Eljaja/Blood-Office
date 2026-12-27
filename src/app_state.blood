@@ -1229,7 +1229,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 let sl = s.slides.slides[s.slides.active].clone()
                 let first = shape_by_id(sl.clone(), s.slides.size.clone(), s.shape_sel[0])
                 if first.group > 0u64 {
-                    s.slides.slides[s.slides.active] = shape_group_move(sl, s.slides.size.clone(), first.group, dx.to_f64() * 6.0, dy.to_f64() * 6.0)
+                    let root_g = group_root(sl.groups.view_of(), first.group)
+                    s.slides.slides[s.slides.active] = shape_group_move(sl, s.slides.size.clone(), root_g, dx.to_f64() * 6.0, dy.to_f64() * 6.0)
                 } else {
                     s.slides.slides[s.slides.active] = shape_move(sl, s.slides.size.clone(), s.shape_sel.clone(), dx.to_f64() * 6.0, dy.to_f64() * 6.0)
                 }
@@ -1281,7 +1282,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 if first.group > 0u64 {
                     s_snapshot(mut s)
                     let factor = if grow { 1.1 } else { 0.9 }
-                    s.slides.slides[s.slides.active] = shape_group_scale(sl, s.slides.size.clone(), first.group, factor)
+                    let root_g = group_root(sl.groups.view_of(), first.group)
+                    s.slides.slides[s.slides.active] = shape_group_scale(sl, s.slides.size.clone(), root_g, factor)
                     s.s_dirty = true
                     s.status = if grow { "Group scaled up 10%." } else { "Group scaled down 10%." }
                 } else {
