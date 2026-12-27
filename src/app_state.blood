@@ -203,6 +203,7 @@ pub enum Msg {
     ShapeUngroup
     ShapeAddTable
     ShapeAddPicture
+    ShapeCellInput(u64, u64, u64, str)
     STitleInput(str)
     SSubtitleInput(str)
     SBodyLineInput(u64, str)
@@ -1184,6 +1185,14 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             }
         }
         .ShapeAddPicture => {}
+        .ShapeCellInput(id, row, col, text) => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_set_cell(sl, s.slides.size.clone(), id, row, col, text)
+                s.s_dirty = true
+            }
+        }
         .ShapeAddText => {
             if s.slides.active < s.slides.slides.len() {
                 s_snapshot(mut s)

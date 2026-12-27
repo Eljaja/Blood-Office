@@ -1,0 +1,93 @@
+namespace office
+
+fn solid_png(w: u32, h: u32, r: u8, g: u8, b: u8) -> Vec<u8> fails { image.Error } {
+    let px: Vec<u8> = []
+    for _ in 0..(w.to_u64() * h.to_u64()) {
+        px.push(r)
+        px.push(g)
+        px.push(b)
+        px.push(255u8)
+    }
+    image.png_encode(image.Image { w: w, h: h, pixels: px })?
+}
+
+test "slide picture decode turns png bytes into an rgba raster" {
+    let png = solid_png(3u32, 2u32, 220u8, 30u8, 40u8)?
+    let pic = picture_decode(png) ?? Picture {}
+    assert pic.w == 3u64
+    assert pic.h == 2u64
+    assert pic.rgba.len() == 24u64
+    assert pic.rgba[0] == 220u8
+    assert pic.rgba[2] == 40u8
+    assert pic.rgba[3] == 255u8
+}
+
+test "slide picture decode rejects non-image bytes" {
+    let junk: Vec<u8> = [1u8, 2u8, 3u8, 4u8, 5u8, 6u8]
+    assert picture_decode(junk) is .None
+    let empty: Vec<u8> = []
+    assert picture_decode(empty) is .None
+}
+
+test "slide picture mosaic fills every cell with the source colour" {
+    let png = solid_png(2u32, 2u32, 240u8, 16u8, 32u8)?
+    let pic = picture_decode(png) ?? Picture {}
+    let cells = picture_mosaic(pic.clone(), 4u64, 4u64, "fill", 0xFFFFFFu32)
+    assert cells.len() == 16u64
+    assert cells[0] == 0xF01020u32
+    assert cells[15] == 0xF01020u32
+    let grid = picture_mosaic_grid(pic, 400.0, 100.0)
+    assert grid.0 == 16u64
+    assert grid.1 == 4u64
+}
+
+test "slide picture mosaic letterboxes in fit mode and crops in fill mode" {
+    let png = solid_png(4u32, 1u32, 10u8, 200u8, 30u8)?
+    let pic = picture_decode(png) ?? Picture {}
+    let fit = picture_mosaic(pic.clone(), 4u64, 4u64, "fit", 0x0000FFu32)
+    assert fit.len() == 16u64
+    assert fit[0] == 0x0000FFu32
+    assert fit[5] == 0x0000FFu32
+    assert fit[8] == 0x0AC81Eu32
+    assert fit[15] == 0x0000FFu32
+    let fill = picture_mosaic(pic.clone(), 4u64, 4u64, "fill", 0x0000FFu32)
+    assert fill[0] == 0x0AC81Eu32
+    assert fill[15] == 0x0AC81Eu32
+}
+
+test "slide picture shape decode reads shape bytes only for picture kinds" {
+    let png = solid_png(2u32, 2u32, 30u8, 60u8, 90u8)?
+    let pic_shape = Shape { id: 4u64, kind: "picture", w: 320.0, h: 180.0, data: png.clone(), crop: "fit" }
+    let decoded = shape_picture(pic_shape) ?? Picture {}
+    assert decoded.w == 2u64 && decoded.h == 2u64
+    let text_shape = Shape { id: 5u64, kind: "text", w: 320.0, h: 180.0, data: png }
+    assert shape_picture(text_shape) is .None
+}
+
+test "slide table shape cells pad the grid in row-major order" {
+    let sl = slide_blank("Table slide", "blank")
+    let sl2 = shape_add_table(sl, "16:9", 3u64, 2u64)
+    let added = slide_shapes(sl2.clone(), "16:9")
+    let tid = added[added.len() - 1u64].id
+    let sl3 = shape_set_cell(sl2, "16:9", tid, 1u64, 0u64, "Q1")
+    let sl4 = shape_set_cell(sl3, "16:9", tid, 1u64, 1u64, "Q2")
+    let shapes = slide_shapes(sl4, "16:9")
+    let sh = shapes[shapes.len() - 1u64]
+    let cells = shape_table_cells(sh.clone())
+    assert cells.len() == 6u64
+    assert cells[0].row == 0u64 && cells[0].col == 0u64
+    assert cells[0].header
+    assert cells[2].text == "Q1"
+    assert cells[3].text == "Q2"
+    assert cells[5].row == 2u64 && cells[5].col == 1u64
+    assert !cells[5].header
+    let m = shape_table_metrics(sh)
+    assert m.0 > 0.0 && m.1 > 0.0
+}
+
+test "slide table shape cells ignore non-table shapes" {
+    let plain = Shape { id: 1u64, kind: "text", text: "hi", rows: 2u64, cols: 2u64, cells: ["a", "b", "c", "d"] }
+    assert shape_table_cells(plain).len() == 0u64
+    let empty = Shape { id: 2u64, kind: "table" }
+    assert shape_table_cells(empty).len() == 0u64
+}

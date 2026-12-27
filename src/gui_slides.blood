@@ -31,7 +31,7 @@ priv fn slide_input_field(mut v: ui.View<Msg>, key: str, label: str, val: str, s
     v.field(key, label, val, spec, send)
 }
 
-fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, scale: f32) {
+fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, size: str, scale: f32) {
     let fg = slide_fg_u32(sl, false)
     let muted = slide_muted_u32(sl, false)
     let pad = if sl.layout == "title" || sl.layout == "section" || sl.layout == "quote" { 56.0 } else { 44.0 }
@@ -84,6 +84,7 @@ fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, scale: f32) {
                 }
             }
         }
+        paint_slide_shapes(mut v, sl.clone(), size.clone(), scale, [], false)
     }
 }
 
@@ -99,7 +100,7 @@ pub fn draw_present(s: State, mut v: ui.View<Msg>) {
             shadow_dy: 8.0
         })
         v.col("present-slide", ui.Box { w: .Fixed(1152.0), h: .Fixed(648.0), style: slide_st }) { mut v =>
-            draw_slide_static_content(mut v, sl, 1.25)
+            draw_slide_static_content(mut v, sl, s.slides.size.clone(), 1.25)
         }
         let bar_st = v.style(st_box(theme_chrome(s.dark_mode), 14.0, 8.0, 8.0))
         v.row("present-bar", ui.Box { w: .Fixed(1152.0), gap: 14.0, align: .Center, style: bar_st }) { mut v =>
@@ -223,6 +224,7 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
                 }
             }
         }
+        paint_slide_shapes(mut v, sl.clone(), s.slides.size.clone(), 0.88 * zoom_scale(s.zoom), s.shape_sel.clone(), s.dark_mode)
     }
 }
 
@@ -481,6 +483,17 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
             if s.shape_sel.len() > 0 {
                 let pick = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), s.shape_sel[0])
                 lbl(mut v, "Selected ${pick.kind} #${pick.id} at ${format_decimal(pick.x, 0, true)},${format_decimal(pick.y, 0, true)} (${s.shape_sel.len()} selected)", theme_muted(s.dark_mode), 10.5)
+                if pick.kind == "table" && pick.rows > 0u64 && pick.cols > 0u64 {
+                    let pid = pick.id
+                    lbl_b(mut v, "TABLE CELLS", theme_text(s.dark_mode), 11.0)
+                    for tr in 0..pick.rows {
+                        for tc in 0..pick.cols {
+                            let cix = tr * pick.cols + tc
+                            let cval = if cix < pick.cells.len() { pick.cells[cix].clone() } else { "" }
+                            slide_input_field(mut v, "tcell-${pid}-${tr}-${tc}", "R${tr + 1}C${tc + 1}", cval, 11.0, theme_text(s.dark_mode), false, theme_input(s.dark_mode), false, { move t => .ShapeCellInput(pid, tr, tc, t) })
+                        }
+                    }
+                }
             } else {
                 lbl(mut v, "Select a shape to target animations and arrange it.", theme_muted(s.dark_mode), 10.5)
             }
