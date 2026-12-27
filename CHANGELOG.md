@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-27
+
+### Added
+
+- **Writer tables:** insert N x M tables from the ribbon with click-to-edit cells, a header-row toggle, add/remove rows and columns, and per-cell bold and alignment; tables export as real Word tables with a shaded header, render as a bordered grid in the PDF writer, and round-trip through Markdown pipe tables.
+- **HTML import:** `.html`/`.htm` files open into Writer - headings, paragraphs, lists, blockquotes, code blocks, entity escapes, and tables become document content; also wired into `--convert`.
+- **Calc conditional formatting:** per-column rules (above / below / equal to a number) with a color picker in a rule modal; matching cells highlight at render time from their evaluated display value, and rules persist in the native `.bsheet` format. The sample book ships with a rule.
+- **Status strip:** a live strip under the chrome shows the dirty-state dot, status message, open file label, and version.
+- **Document summary CLI:** `blood-office --info <file>` prints the type, title, counts, headings, sheets with rule counts, or slide titles for every supported format.
+- **Mail-merge CLI:** `blood-office --merge <template> <recipients.csv> <dir>` fills `{Field}` placeholders across paragraphs, titles, and table cells and writes one `.docx` per CSV record.
+- **Localized READMEs:** all 23 language READMEs under `docs/readmes/` are now genuine full translations (Spanish, Portuguese, German, French, Simplified and Traditional Chinese, Japanese, Korean, Arabic, Russian, Italian, Polish, Czech, Hungarian, Dutch, Indonesian, Malay, Vietnamese, Turkish, Thai, Hindi, Hebrew, and Dari), with working language-switcher links in every README.
+
+### Changed
+
+- **Theming:** theme tokens per mode with a Light/Dark toggle, plus help-dropdown and window-icon wiring fixes.
+- **Version:** bumped to `0.4.0` across `package.blood`, `app_version()`, the About modal, status strip, and CLI output.
+- **Screenshots:** refreshed studio captures at 2x resolution showing the new tables and conditional-format rules, with matching WebP/JPEG site variants.
+- **Tests:** the VM suite now contains 30 tests covering tables, conditional-format rules, HTML import, and mail merge.
+
 ## [0.3.0] - 2026-12-27
 
 ### Added
