@@ -1,0 +1,166 @@
+# GenOffice Writer Feature Port — Gap Analysis
+
+Status against **Blood Office v0.5.0** (`src/`, Blood 0.0.22, pure Blood, Win32 + D3D12 + DirectWrite).
+Every row names the real file(s) and function(s) in this repository. Registered against the 46-test VM suite.
+
+Legend: **Shipped** = already in the repo · **Partial** = some of the capability exists · **Missing** = nothing yet · **Out of scope** = conflicts with the port's hard rules (AI, web runtime, trademarks).
+
+---
+
+## 1. UI shell & chrome (Writer)
+
+| Item | Status | Where it lives today | Gap / plan |
+|---|---|---|---|
+| Multi-document tab bar | **Missing** | `src/app_state.blood` `State.writer: WriterDoc` — one document per studio | Add `docs: Vec<WriterDoc>` + active index + per-tab path/dirty/undo stacks in `State`; tab strip in `src/gui.blood` chrome |
+| AutoSave toggle | **Missing** | `src/app_files.blood` save path is manual only | Add `autosave: bool` state, timer-less trigger after input commit in `src/gui.blood` `on()` |
+| Save | **Shipped** | `src/gui.blood` `.Save` → `save_active_to`, `src/app_files.blood` | — |
+| Undo / Redo | **Shipped** | `src/app_state.blood` `w_undo` / `w_redo` stacks, `apply_undo` / `apply_redo` | — |
+| Editing mode selector (Editing / Viewing / Suggesting) | **Missing** | `src/app_state.blood` `State` has no edit-mode field | Add `wire_mode` + gate input handlers in `gui_writer.blood` / `app_state.blood` |
+| Show Comments toggle + Comments panel | **Missing** | no comment model at all | Needs comment model (see §2) then a toggle in `gui_writer.blood` inspector |
+| Tabbed ribbon (File/Home/Insert/Draw/Design/Layout/References/Mailings/Review/View) | **Missing** | `src/gui_writer.blood` `draw_writer_ribbon` is a single flat ribbon | Add `ribbon_tab` state and per-tab row builders |
+| Bottom status bar (Page X of Y, counts, Track Changes state, view buttons, zoom slider) | **Partial** | `src/gui_theme.blood` status strip + `State.status`; `word_count`/`char_count` in `src/model.blood` | Status strip exists but lacks page X of Y, track-changes indicator, zoom slider |
+| Page canvas — A4, margins, crop marks, zoom | **Partial** | `src/gui_writer.blood` `draw_writer`: fixed `816×1056` A4 page | Add margin/crop marks and a `zoom: f64` transform |
+| Dark / Light parity | **Shipped** | `src/gui_theme.blood` token functions, `State.dark_mode` | Keep parity for every new surface |
+
+## 2. Writer engine & formatting
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| Font family picker | **Missing** | `WPara` (`src/model.blood`) has `size_pt`, `color`, no font | Add `font_family: str` to `WPara`, emit `w:rFonts` in `src/docx.blood` `docx_run_xml` |
+| Font size dropdown | **Partial** | `WFontSizeStep(bool)` in `src/app_state.blood` steps size | Add a dropdown in `gui_writer.blood` |
+| Strikethrough | **Missing** | — | Add `strike: bool` to `WPara`, `w:strike` run prop |
+| Subscript / superscript | **Missing** | — | Add `vert_align: str` (`""`/`sub`/`sup`), `w:vertAlign` |
+| Highlight colour | **Missing** | — | Add `highlight: str`, `w:highlight` |
+| Text colour | **Shipped** | `WColor` msg, `para.color`, `w:color` in `docx_run_xml` | — |
+| Clear formatting | **Missing** | — | Add a `WClearFormat` msg resetting the formatting fields to style defaults |
+| Indents (left / right / first-line) | **Missing** | — | Add `indent_left/right/first: i64` (twips), `w:ind` in `docx_para_props` |
+| Line spacing | **Missing** | — | Add `line_spacing: u64` (240 = single), `w:spacing` |
+| Bullet / numbered lists | **Shipped** | `WPara.list_kind`, `docx_numbering_xml`, `gui_writer.blood` | — |
+| Styles gallery (incl. "No Spacing") | **Partial** | `style_default_size` / `style_default_bold` in `src/model.blood` cover Title, Subtitle, H1–3, Quote, Code; no "No Spacing" | Add style + gallery row |
+| Styles pane (create / edit / apply named styles) | **Missing** | outline rail in `gui_writer.blood` is structure-only | Add a style registry to `WriterDoc` |
+| Tables | **Shipped** | `WTable`/`WCell`, `table_*` helpers in `src/model.blood`, `docx_table_xml`, ribbon/inspector controls | — |
+| Headers / footers | **Missing** | `docx_document_xml` writes a fixed `<w:sectPr>` | Add `header: str`, `footer: str` to `WriterDoc`, `word/header1.xml` + rels in `docx_package` |
+| Footnotes | **Missing** | — | Needs footnotes part + `w:footnoteReference` |
+| Comments | **Missing** | — | Needs comment model + `word/comments.xml` + anchors |
+| Equations | **Missing** | — | Needs OMML (`m:oMath`) in `docx_run_xml` |
+| Content controls | **Missing** | — | Needs `w:sdt` blocks |
+| Multi-column layout | **Missing** | — | `w:sectPr/w:cols` |
+| Track changes (`w:ins` / `w:del`) + accept / reject | **Partial** | `src/docx.blood` `export_redline` writes `<w:ins>`/`<w:del>` into a redline `.docx`; no revision model inside `WriterDoc` and no accept/reject | Add a revision model (`Rev { kind, text, author }`) and `WAcceptAll` / `WRejectAll` |
+| Mailings — MERGEFIELD insertion, merge from CSV/XLSX, preview per record, merge to one doc | **Partial** | `src/cli.blood` `--merge <tpl> <csv> <dir>` (writes one `.docx` per record) | Add in-GUI field insertion + preview and a single-doc merge mode |
+| References — footnotes/endnotes, citations, table of contents | **Missing** | — | TOC = generated paragraph list; citations = bibliography model |
+| Design theme presets | **Missing** | only Dark/Light in `gui_theme.blood` | Add document theme presets (font/colour sets) |
+| Layout — margins, orientation, columns, page breaks | **Missing** | `docx_document_xml` hard-codes `pgSz`/`pgMar` | Move layout into `WriterDoc` |
+| Markdown import/export, HTML import | **Shipped** | `src/model.blood` (`writer_to_markdown`, markdown reader), `src/cli.blood` | — |
+| PDF export | **Shipped** | `src/pdfout.blood` | — |
+
+## 3. Byte-preserving OOXML (Writer)
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| Open DOCX → block tree anchored to original XML | **Missing** | `src/docx.blood` `import_docx` parses into `WriterDoc` and drops the source XML | Store `document.xml` + per-paragraph byte spans (or source XML fragments) in the model |
+| Save: splice only dirty blocks; copy untouched ZIP entries byte-for-byte | **Missing** | `docx_package` always rebuilds every part via `zip_write_text_entries` | Add `export_docx_preserving`, copying non-`document.xml` entries from the original archive |
+| Round-trip styles / numbering / comments / tracked changes / headers / footers / equations | **Missing** | model flattening (see §2) | Depends on §2 model fields |
+
+## 4. PDF engine (Writer)
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| PDF export (multi-page A4, fonts, tables, page numbers) | **Shipped** | `src/pdfout.blood` | — |
+| In-place PDF text edit (rewrite content stream, original fonts) | **Missing** | no PDF reader/parser exists | Needs a PDF tokenizer + content-stream rewriter |
+| PDF → DOCX / XLSX / PPTX conversion with layout analysis | **Missing** | — | Needs PDF text/layout extraction |
+| OCR for scanned pages | **Missing** | — | Out of pure-Blood scope (OS OCR binding would be host-specific) |
+
+## 5. Markdown & HTML
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| Markdown read/write | **Shipped** | `src/model.blood` | — |
+| Markdown block editor (headings, lists, tables, images, code, Mermaid, wiki-links `[[...]]`, backlinks, graph view) | **Partial** | plain Markdown text import/export only | Needs a block-level markdown model + mermaid/wiki-link handling |
+| Markdown → DOCX on-device | **Shipped** | `--convert` path in `src/cli.blood` | — |
+| HTML → DOCX (headings, paragraphs, lists, tables, cards, KPI rows, form fields) | **Partial** | HTML import in `src/model.blood` (headings, paragraphs, lists, quotes, tables, entities) | Add card/KPI/form-field mapping |
+| HTML editor (click restyle, double-click edit, source view) | **Missing** | — | — |
+
+## 6. Calc (sheets)
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| Cross-sheet references | **Shipped** | `src/formula.blood`, `calc_model.blood` | — |
+| Defined names | **Missing** | — | Add a name table to `CalcBook` |
+| Pivot tables / slicers / formula tracing | **Missing** | — | — |
+| Charts (column/bar/line/pie) with Dark/Light parity | **Shipped** | `src/calc_model.blood` `Chart` + `chart_points`, `src/gui_calc.blood` `draw_calc_charts` | — |
+| Charts persisted in XLSX | **Missing** | charts only persist in `.bsheet` JSON | Write `xl/charts/chart1.xml` + drawing in `src/xlsx.blood` |
+| Conditional formatting in XLSX | **Missing** | rules persist only in `.bsheet` | Emit `conditionalFormatting` in `src/xlsx.blood` |
+| Cell-embedded pictures / cell notes with pictures | **Missing** | — | — |
+| More functions + robust error handling | **Partial** | 30+ functions in `src/formula.blood` | Extend function table |
+| XLSX import/export (shared strings, formulas + cached values, styles, multi-sheet) | **Shipped** | `src/xlsx.blood` | — |
+
+## 7. Slides
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| Slide masters / layouts / theme presets | **Partial** | layouts + 5 presets in `src/slides_model.blood`; masters in `src/pptx.blood` | Add editable master model |
+| Smart guides, non-destructive cropping | **Missing** | — | — |
+| Insert `.glb` 3D model → PowerPoint 3D | **Missing** | — | — |
+| Record narration (pause/resume) + timings in PPTX | **Missing** | — | — |
+| Speaker notes in PPTX | **Shipped** | `src/pptx.blood` `ppt/notesSlides` (v0.5.0) | — |
+| PPTX round-trip (masters, layouts, theme, 16:9, DrawingML, bullets, backgrounds) | **Shipped** | `src/pptx.blood` | — |
+
+## 8. Whiteboard
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| Flowcharts, swimlanes, org charts, mind maps, architecture, sequence diagrams | **Missing** | no whiteboard module | New `src/board*.blood` module |
+| Import Visio `.vsdx`, Mermaid, draw.io, Excalidraw | **Missing** | — | — |
+| Export PNG / SVG / PDF / `.vsdx` | **Missing** | — | — |
+
+## 9. Legacy & ODF import (read-only)
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| `.odt` / `.ods` / `.odp` read-only import | **Shipped** | `src/odf.blood` (v0.5.0) | — |
+| `.ott` / `.ots` / `.otp` templates | **Missing** | — | Add template extensions to the `odf.blood` detect path |
+| `.doc` / `.dot` (Word binary) | **Missing** | — | — |
+| `.xls` (BIFF) | **Missing** | — | — |
+| `.ppt` | **Missing** | — | — |
+| `.hwp` / `.hwpx` | **Missing** | — | — |
+| `.csv` / `.tsv` | **Shipped** | `src/csvcodec.blood` | — |
+
+## 10. Local search (non-AI)
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| On-device full-text index (DOCX/XLSX/PPTX/PDF/MD/HTML), CJK-aware | **Missing** | — | New index module; no SQLite dependency in pure Blood — use the native JSON store + linear scan or a small inverted index |
+| Search UI on home screen | **Missing** | — | `src/gui.blood` start screen is a studio launcher only |
+
+## 11. CLI parity (non-AI)
+
+| Item | Status | Where | Gap |
+|---|---|---|---|
+| `--convert`, `--info [--json]`, `--merge`, `--write-samples`, `--version`, `--help` | **Shipped** | `src/cli.blood` | — |
+| `docs read` / `docs apply` / `docs compare` | **Shipped** | `src/cli.blood` `docs_cmd`, `src/ops.blood` | — |
+| `sheet read` / `sheet apply` | **Shipped** | `src/cli.blood` `sheet_cmd` | — |
+| `slides replace` | **Shipped** | `src/cli.blood` `slides_replace_cmd` | — |
+| `create` (new doc from template/sample) | **Missing** | — | — |
+| `slides render` / `slides audit` | **Missing** | — | — |
+| `render` (headless render to PNG/PDF for docs/sheets/slides) | **Partial** | `--headless-render` exists as a GUI smoke path | Add a real render command |
+| JSON output + atomic edits (a rejected op leaves the file untouched) | **Shipped** | `src/ops.blood` `apply_sheet_ops` validates before write | Keep for new commands |
+
+---
+
+## Hard-rule reconciliation
+
+- **No AI surface** — no sidebar, no LLM calls, no voice, no AI reranking. This port does not add any.
+- **Existing MCP server + `SKILL.md`** — these are already in v0.5.0 (`src/mcp.blood`, `skills/blood-office/SKILL.md`, `src/agent_skill.blood`) from the Batch 3/4 work and are agent-facing tooling, not a GenOffice AI feature. They are left untouched by this port. Removing them is a separate decision — flag it and they can be dropped.
+- **No Electron / TS / Node / React / web deps** — every item above is planned as pure Blood.
+- **No GenOffice / Genspark trademarks** — new modules use Blood Office naming; no `ee/` code is copied.
+- **Keep 46 tests passing, add tests for every feature** — the VM suite is at 46 (test files: `src/*_tests.blood`); each new engine feature lands with a test.
+- **`validate_samples.py`** — `scripts/validate_samples.py` already validates the generated `.docx/.xlsx/.pptx/.pdf` with independent parsers; new exports must stay green there.
+
+## Recommended sequencing
+
+1. **Byte-preserving DOCX round-trip** (§3) — the foundational piece; keep `document.xml` and untouched ZIP entries, reuse original XML for unchanged blocks.
+2. **Writer formatting + track changes** (§2): font family, strike, sub/sup, highlight, indents, line spacing, clear-format, headers/footers, comments, accept/reject revisions.
+3. **Writer UI shell** (§1): multiple document tabs, ribbon tabs, status bar, editing modes, zoom/margins.
+4. **Calc XLSX parity** (§6): charts and conditional formatting in XLSX, defined names.
+5. **Slides + whiteboard** (§7, §8), then **legacy/ODF** (§9), **markdown/HTML** (§5), **local search** (§10), **CLI** (§11).
+6. Update `docs/COMPATIBILITY.md`, `CHANGELOG.md`, and docs after each step.
