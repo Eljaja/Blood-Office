@@ -88,10 +88,11 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 | Defined names | **Missing** | — | Add a name table to `CalcBook` |
 | Pivot tables / slicers / formula tracing | **Missing** | — | — |
 | Charts (column/bar/line/pie) with Dark/Light parity | **Shipped** | `src/calc_model.blood` `Chart` + `chart_points`, `src/gui_calc.blood` `draw_calc_charts` | — |
-| Charts persisted in XLSX | **Missing** | charts only persist in `.bsheet` JSON | Write `xl/charts/chart1.xml` + drawing in `src/xlsx.blood` |
-| Conditional formatting in XLSX | **Missing** | rules persist only in `.bsheet` | Emit `conditionalFormatting` in `src/xlsx.blood` |
+| Charts persisted in XLSX | **Shipped** | `src/xlsx.blood` `xlsx_chart_xml`, `xl/drawings/drawing1.xml` | — |
+| Conditional formatting in XLSX | **Shipped** | `src/xlsx.blood` `conditionalFormatting` + `dxfs`, round-trip test | — |
 | Cell-embedded pictures / cell notes with pictures | **Missing** | — | — |
 | More functions + robust error handling | **Partial** | 30+ functions in `src/formula.blood` | Extend function table |
+| Data validation, Consolidate, Subtotals, Flash Fill, What-If, row Group/Ungroup | **Shipped** | `src/calc_tools.blood`, Data ribbon, XLSX `<dataValidations>` + outline rows | — |
 | XLSX import/export (shared strings, formulas + cached values, styles, multi-sheet) | **Shipped** | `src/xlsx.blood` | — |
 
 ## 7. Slides
@@ -99,6 +100,10 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 | Item | Status | Where | Gap |
 |---|---|---|---|
 | Slide masters / layouts / theme presets | **Partial** | layouts + 5 presets in `src/slides_model.blood`; masters in `src/pptx.blood` | Add editable master model |
+| Picture/table painting on the canvas | **Shipped** | `src/slide_paint.blood`, `src/slide_canvas.blood`, `image` package | — |
+| Group scaling + group move | **Shipped** | `shape_group_bounds`, `shape_group_scale`, `shape_group_move` | — |
+| Picture crop on export | **Shipped** | `pptx_crop_src_rect` writes `a:srcRect` for fill/crop pictures | — |
+| Nested groups (group inside a group) | **DEFERRED** | `Shape.group` holds one group id; true nesting needs a group tree in the model and recursive `p:grpSp` export |
 | Smart guides, non-destructive cropping | **Missing** | — | — |
 | Insert `.glb` 3D model → PowerPoint 3D | **BLOCKED** | — | Design note below; PPTX 3D is model3d + embedded GLB, beyond current codec |
 | Record narration (pause/resume) + timings in PPTX | **Missing** | — | — |
@@ -292,3 +297,25 @@ Landed in 0.9.0:
 | Presenter View, narration/rehearse recording, freehand ink | **BLOCKED** | No second present window surface, audio capture or pointer-path events in `ui`. |
 | Spelling / thesaurus / translate, OMML equations, SmartArt auto-layout | **BLOCKED** | No local dictionary/translation data or layout engine. |
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |
+
+## v0.10.0 port status
+
+Landed in 0.10.0 (pure Blood, VM-tested):
+
+- **Slides canvas painting:** pictures decode to RGBA through the pure-Blood `image` package (PNG, JPEG, GIF, WebP, BMP, QOI, PPM) and paint on the slide canvas and in Present mode as a sampled 16-cell mosaic that honours `fit` (letterbox) vs `fill`/`crop` (center-crop); table shapes paint as a bordered grid with a bold header row and cell text; the inspector edits table cells and the selected picture/table gets a selection ring.
+- **Slides groups and crop:** group bounds, group scaling about the centre, group move, plus `a:srcRect` crop export for fill/crop pictures.
+- **Calc:** data validation (list, whole, decimal, textLength) enforced in the formula bar, Subtotals, Consolidate, Flash Fill, row Group/Ungroup, What-If/Goal Seek; XLSX round-trip for `<dataValidations>` and row outline levels.
+- **Writer:** columns, page border, line numbers, hyphenation, page color and VML watermark round-trip through DOCX.
+- **Tests:** 100 VM tests (was 79).
+
+### Still deferred or blocked after v0.10.0
+
+| Feature | Status | Notes |
+|---|---|---|
+| Nested groups (group inside a group) | **DEFERRED** | `Shape.group` is a single flat id. True nesting needs a group tree (`groups: Vec<GroupLink>`) in `Slide`, recursive hit-testing and recursive `p:grpSp` export; single-level groups scale, move and export today. |
+| GPU texture upload for pictures | **DEFERRED** | `ui.Window.upload_image` is only reachable from a `ui.Window` shell, and `ui.app.run` does not expose the shell, so the canvas paints pictures as a 16-cell colour mosaic instead of a full-resolution texture. A full-resolution path would need a shell-level image hook in the `ui` package. |
+| On-canvas handles / drag-move / drag-resize / drag-rotate | **BLOCKED** | `ui.Box` is flex-only with no absolute positioning or pointer-coordinate events; geometry edits go through the inspector and model. |
+| Excel PivotTable cache, slicers, timeline | **BLOCKED** | Native pivot summary sheets only; Excel pivot cache XML is not written. |
+| Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |
+| Presenter View, narration/rehearse recording, freehand ink | **BLOCKED** | No second present window surface, audio capture or pointer-path events in `ui`. |
+| Spelling / thesaurus / translate, OMML equations, SmartArt auto-layout | **BLOCKED** | No local dictionary/translation data or layout engine. |

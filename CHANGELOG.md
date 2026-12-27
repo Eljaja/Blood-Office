@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
+### Added
+
+- **Slides canvas painting:** picture shapes are decoded to RGBA (PNG, JPEG, GIF, WebP, BMP, QOI, PPM) with the pure-Blood `image` package and painted on the slide canvas and in Present mode as a sampled colour mosaic that honours the shape's `fit` (letterbox) or `fill`/`crop` (center-crop) mode; table shapes paint as a bordered grid with a bold header row and cell text. Both get a selection ring when selected.
+- **Slides table editing:** the inspector gains a TABLE CELLS editor backed by a new `ShapeCellInput` message that writes cells through `shape_set_cell`.
+- **Slides group tools:** group bounds, group scale about the centre (-/+ buttons in the inspector) and group move; PPTX export writes an `a:srcRect` crop for `fill`/`crop` pictures.
+- **Calc data tools:** data validation rules (`list`, `whole`, `decimal`, `textLength`) that block invalid entries in the formula bar, Subtotals (label + SUM row after each group), Consolidate across the other sheets, Flash Fill pattern inference, row Group / Ungroup with outline markers, and a What-If modal with Goal Seek and a +/-20% preview.
+- **XLSX round trip:** `<dataValidations>` and `<row outlineLevel hidden>` parts are exported and imported, including outline rows that carry no cells.
+- **Writer layout controls:** 1/2/3 columns, page borders, line numbers and hyphenation toggles that round-trip through `w:cols`, `w:pgBorders`, `w:lnNumType` and `w:background`; a VML watermark now ships in the header part of exported DOCX files.
+
+### Changed
+
+- The document model stores the new Writer layout fields and Calc validation/outline records; `.bsheet` and `.bdoc` JSON keep round-tripping them.
+- Tests: the VM suite grows from 79 to 100 tests (picture decode + mosaic, table paint data, group scaling, PPTX crop, XLSX validation/outline, data tools, what-if/goal seek, DOCX layout + watermark, CSV mail merge to DOCX and PDF).
+- **Version:** bumped to `0.10.0`.
+
 ## [0.9.2] - 2026-12-28
 
 ### Fixed
