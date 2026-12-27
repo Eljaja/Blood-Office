@@ -88,14 +88,20 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
     for c in sheet.cells {
         if !c.raw.is_empty() && !rows.contains(c.row) { rows.push(c.row) }
     }
+    for i in 0..sheet.outline.len() {
+        let orow = sheet.outline[i].row
+        if !rows.contains(orow) { rows.push(orow) }
+    }
     rows.sort()
     let out = std.bytes.Bytes.new()
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
-    out.push_str("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>")
+    let max_level = xlsx_max_outline_level(sheet.clone())
+    let outline_attr = if max_level > 0u64 { " outlineLevelRow=\"${max_level}\"" } else { "" }
+    out.push_str("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"${outline_attr}/>")
     out.push_str("<cols><col min=\"1\" max=\"26\" width=\"18\" customWidth=\"1\"/></cols><sheetData>")
     for r in rows {
         let rn = r + 1
-        out.push_str("<row r=\"${rn}\">")
+        out.push_str("<row r=\"${rn}\"${xlsx_row_outline_attrs(sheet.outline.view_of(), r)}>")
         let cols: Vec<u64> = []
         for c in sheet.cells {
             if c.row == r && !c.raw.is_empty() && !cols.contains(c.col) { cols.push(c.col) }
@@ -150,6 +156,7 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
             }
         }
     }
+    if !sheet.validations.is_empty() { out.push_str(xlsx_validations_xml(sheet.clone())) }
     let has_charts = sheet_ix < book.sheets.len() && book.sheets[sheet_ix].charts.len() > 0
     if has_charts { out.push_str("<drawing r:id=\"rId1\"/>") }
     out.push_str("<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
@@ -746,6 +753,168 @@ fn parse_worksheet_rules(xml_bytes: Vec<u8>, dxf_colors: Vec<str>) -> Vec<CondRu
     rules
 }
 
+
+priv fn xlsx_max_outline_level(sheet: Sheet) -> u64 {
+    let top = 0u64
+    for i in 0..sheet.outline.len() {
+        if sheet.outline[i].level > top { top = sheet.outline[i].level }
+    }
+    top
+}
+
+priv fn xlsx_row_outline_attrs(outline: [RowOutline], row: u64) -> str {
+    for i in 0..outline.len() {
+        if outline[i].row == row {
+            let ol = outline[i].clone()
+            let hidden = if ol.hidden { " hidden=\"1\"" } else { "" }
+            return " outlineLevel=\"${ol.level}\"${hidden}"
+        }
+    }
+    ""
+}
+
+priv fn xlsx_dv_operator(op: str) -> str {
+    match op {
+        "notBetween" => "notBetween"
+        "gt" => "greaterThan"
+        "lt" => "lessThan"
+        "ge" => "greaterThanOrEqual"
+        "le" => "lessThanOrEqual"
+        "eq" => "equal"
+        "ne" => "notEqual"
+        _ => "between"
+    }
+}
+
+fn xlsx_validations_xml(sheet: Sheet) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<dataValidations count=\"${sheet.validations.len()}\">")
+    for i in 0..sheet.validations.len() {
+        let dv = sheet.validations[i].clone()
+        let op_attr = if dv.op == "between" || dv.op == "notBetween" { " operator=\"${xlsx_dv_operator(dv.op.clone())}\"" } else { "" }
+        out.push_str("<dataValidation type=\"${dv.kind}\"${op_attr} allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"${xml_escape(dv.range)}\">")
+        if dv.kind == "list" {
+            out.push_str("<formula1>\"${xml_escape(dv.list)}\"</formula1>")
+        } else {
+            out.push_str("<formula1>${xml_escape(dv.v1)}</formula1>")
+            if dv.op == "between" || dv.op == "notBetween" {
+                out.push_str("<formula2>${xml_escape(dv.v2)}</formula2>")
+            }
+        }
+        out.push_str("</dataValidation>")
+    }
+    out.push_str("</dataValidations>")
+    out.to_str() ?? ""
+}
+
+fn parse_worksheet_validations(xml_bytes: Vec<u8>) -> Vec<DataValidation> fails { xml.Error } {
+    let out: Vec<DataValidation> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    let in_dv = false
+    let in_f1 = false
+    let in_f2 = false
+    let f1 = ""
+    let f2 = ""
+    let kind = ""
+    let op_raw = ""
+    let sqref = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "dataValidation") {
+                    in_dv = true
+                    kind = xml_attr(buf, token, "type")
+                    op_raw = xml_attr(buf, token, "operator")
+                    sqref = xml_attr(buf, token, "sqref")
+                    f1 = ""
+                    f2 = ""
+                } else if in_dv && st && token.named(buf, "formula1") {
+                    in_f1 = true
+                } else if in_dv && en && token.named(buf, "formula1") {
+                    in_f1 = false
+                } else if in_dv && st && token.named(buf, "formula2") {
+                    in_f2 = true
+                } else if in_dv && en && token.named(buf, "formula2") {
+                    in_f2 = false
+                } else if (in_f1 || in_f2) && token.kind is .Text {
+                    let txt = xml_text_content(buf, token)
+                    if in_f1 { f1 = "${f1}${txt}" } else { f2 = "${f2}${txt}" }
+                } else if en && token.named(buf, "dataValidation") {
+                    if in_dv {
+                        let op = match op_raw {
+                            "greaterThan" => "gt"
+                            "lessThan" => "lt"
+                            "greaterThanOrEqual" => "ge"
+                            "lessThanOrEqual" => "le"
+                            "equal" => "eq"
+                            "notEqual" => "ne"
+                            "notBetween" => "notBetween"
+                            _ => "between"
+                        }
+                        let list = if kind == "list" { unquote_formula(f1.clone()) } else { "" }
+                        out.push(DataValidation {
+                            range: sqref.clone(),
+                            kind: if kind.is_empty() { "list" } else { kind.clone() },
+                            op: op.clone(),
+                            v1: if kind == "list" { "" } else { f1.clone() },
+                            v2: if kind == "list" { "" } else { f2.clone() },
+                            list: list,
+                        })
+                    }
+                    in_dv = false
+                    in_f1 = false
+                    in_f2 = false
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+priv fn unquote_formula(raw: str) -> str {
+    let t = raw.trim()
+    if t.len() >= 2u64 {
+        let a = t[0..1]
+        let b = t[t.len() - 1u64..t.len()]
+        if a == "\"" && b == "\"" { return t[1..t.len() - 1u64].clone() }
+    }
+    t.clone()
+}
+
+fn parse_worksheet_outline(xml_bytes: Vec<u8>) -> Vec<RowOutline> fails { xml.Error } {
+    let out: Vec<RowOutline> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "row") {
+                    let lvl = std.num.parse_u64(xml_attr(buf, token, "outlineLevel")) ?? 0
+                    if lvl > 0u64 {
+                        let rn = std.num.parse_u64(xml_attr(buf, token, "r")) ?? 0
+                        let hidden = xml_attr(buf, token, "hidden") == "1"
+                        out.push(RowOutline { row: if rn > 0u64 { rn - 1u64 } else { 0u64 }, level: lvl, hidden: hidden })
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
 pub fn import_xlsx(raw: [u8]) -> CalcBook fails { OError } {
     import_xlsx_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid XLSX package XML" } }
 }
@@ -784,7 +953,9 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
         if zip_read_bytes(arch, path) is .Some(data) {
             let cells = parse_worksheet_cells(data, sst, xfs, font_bolds, custom_fmts)?
             let rules = parse_worksheet_rules(data, dxf_colors)?
-            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules })
+            let validations = parse_worksheet_validations(data)?
+            let outline = parse_worksheet_outline(data)?
+            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules, validations, outline })
         }
     }
     if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }

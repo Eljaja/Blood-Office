@@ -113,6 +113,14 @@ pub enum Msg {
     CalcRemoveDuplicates
     CalcTextToColumns
     CalcAddPivot
+    CalcSubtotals
+    CalcGroupRows(bool)
+    CalcFlashFill
+    CalcConsolidate
+    WhatIfInput(str)
+    WhatIfCommit
+    CalcValidateNumbers
+    CalcClearValidation
     CalcPivotAgg(str)
     ToggleStylesPane
     ToggleInspector
@@ -258,6 +266,7 @@ pub struct State {
     pub modal: str = ""
     pub rename_buf: str = ""
     pub rule_buf: str = ""
+    pub whatif_buf: str = ""
     pub rule_op: str = "gt"
     pub rule_color: str = "D62839"
     pub status: str = "Welcome to Blood Office — native Writer, Calc, and Slides in Blood."
@@ -915,6 +924,86 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             s.status = "Pivot summary sheet added."
         }
         .CalcPivotAgg(kind) => { s.c_pivot_agg = kind }
+        .CalcSubtotals => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            if maxr > 0u64 {
+                c_snapshot(mut s)
+                s.calc = calc_insert_subtotals(s.calc.clone(), s.calc.active, s.c_col, s.c_col + 1u64, "")
+                s.c_dirty = true
+                s.status = "Subtotal rows inserted after each ${col_letters(s.c_col)} group."
+            }
+        }
+        .CalcGroupRows(group) => {
+            let lvl = if group { 1u64 } else { 0u64 }
+            c_snapshot(mut s)
+            s.calc = calc_row_outline(s.calc.clone(), s.calc.active, s.c_row, s.c_row, lvl, group)
+            s.c_dirty = true
+            s.status = if group { "Row grouped." } else { "Row ungrouped." }
+        }
+        .CalcFlashFill => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            if maxr > 1u64 && s.c_col > 0u64 {
+                c_snapshot(mut s)
+                s.calc = calc_flash_fill(s.calc.clone(), s.calc.active, s.c_col - 1u64, s.c_col, 0u64, maxr, 2u64)
+                s.c_dirty = true
+                s.status = "Flash Fill extended column ${col_letters(s.c_col)} from ${col_letters(s.c_col - 1u64)}."
+            }
+        }
+        .WhatIfInput(v) => { s.whatif_buf = v }
+        .CalcValidateNumbers => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            let col_l = col_letters(s.c_col)
+            let dv = DataValidation { range: "${col_l}2:${col_l}${maxr + 2u64}", kind: "whole", op: "ge", v1: "0" }
+            c_snapshot(mut s)
+            s.calc = calc_set_validation(s.calc.clone(), s.calc.active, dv)
+            s.c_dirty = true
+            s.status = "Whole-number validation (>= 0) added to column ${col_l}."
+        }
+        .CalcClearValidation => {
+            c_snapshot(mut s)
+            s.calc = calc_clear_validations(s.calc.clone(), s.calc.active)
+            s.c_dirty = true
+            s.status = "Data validation rules cleared."
+        }
+        .WhatIfCommit => {
+            let target = parse_rule_value(s.whatif_buf.clone())
+            let sl = s.calc.active
+            if target == 9.0e300 {
+                s.status = "Enter a numeric target for What-If."
+            } else {
+                let in_row = s.c_row
+                let in_col = s.c_col
+                let res_col = s.c_col + 1u64
+                if calc_goal_seek(s.calc.clone(), sl, in_row, in_col, in_row, res_col, target) is .Some(x) {
+                    c_snapshot(mut s)
+                    s.calc = calc_set_cell(s.calc.clone(), sl, in_row, in_col, format_decimal(x, 4, true))
+                    s.c_dirty = true
+                    s.modal = ""
+                    s.status = "What-If: set ${cell_ref(in_row, in_col)} to ${format_decimal(x, 4, true)} so ${cell_ref(in_row, res_col)} reaches ${s.whatif_buf}."
+                } else {
+                    s.status = "What-If: no input value drives ${cell_ref(in_row, res_col)} to ${s.whatif_buf}."
+                }
+            }
+        }
+        .CalcConsolidate => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            let srcs: Vec<ConsolidateSource> = []
+            for i in 0..s.calc.sheets.len() {
+                if i != s.calc.active {
+                    srcs.push(ConsolidateSource { sheet_ix: i, range: "A1:${col_letters(1u64)}${maxr + 1u64}" })
+                }
+            }
+            if srcs.len() > 0u64 {
+                c_snapshot(mut s)
+                s.calc = calc_consolidate(s.calc.clone(), s.calc.active, srcs, 0u64, 1u64)
+                s.c_dirty = true
+                s.status = "Consolidated ${s.calc.sheets.len() - 1u64} sheet(s) into ${s.calc.sheets[s.calc.active].name}."
+            }
+        }
         .CalcToggleGrid => { s.c_show_grid = !s.c_show_grid }
         .CalcToggleFormulaBar => { s.c_show_fbar = !s.c_show_fbar }
         .CalcToggleHeadings => { s.c_show_headings = !s.c_show_headings }
@@ -953,9 +1042,14 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .BarInput(t) => { s.bar_text = t }
         .CommitBar => {
             if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
-                s.status = "${cell_ref(s.c_row, s.c_col)} updated."
+                let sheet = s.calc.sheets[s.calc.active].clone()
+                if sheet_validation_error(sheet, s.c_row, s.c_col, s.bar_text.clone()) is .Some(msg) {
+                    s.status = "Blocked by data validation: ${msg}"
+                } else {
+                    c_snapshot(mut s)
+                    s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
+                    s.status = "${cell_ref(s.c_row, s.c_col)} updated."
+                }
             }
         }
         .CalcToggleBold => {

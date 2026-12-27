@@ -27,12 +27,33 @@ pub struct Chart {
     pub range: str = "A1:B4"
 }
 
+/// A data-validation rule bound to an A1 range such as `A2:A20`.
+@derive(std.Json, Eq)
+pub struct DataValidation {
+    pub range: str = ""
+    pub kind: str = "list"
+    pub op: str = "between"
+    pub v1: str = ""
+    pub v2: str = ""
+    pub list: str = ""
+}
+
+/// Row outline state used by row group / ungroup.
+@derive(std.Json, Eq)
+pub struct RowOutline {
+    pub row: u64 = 0
+    pub level: u64 = 1
+    pub hidden: bool = false
+}
+
 @derive(std.Json, Eq)
 pub struct Sheet {
     pub name: str = "Sheet1"
     pub cells: Vec<Cell> = []
     pub rules: Vec<CondRule> = []
     pub charts: Vec<Chart> = []
+    pub validations: Vec<DataValidation> = []
+    pub outline: Vec<RowOutline> = []
 }
 
 /// Parses a rule threshold; 9.0e300 marks "not a number" (rules never use it).

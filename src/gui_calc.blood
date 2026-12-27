@@ -33,7 +33,16 @@ fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
             tool_btn(mut v, s.dark_mode, "c-piv-c", "Count", s.c_pivot_agg == "count", .CalcPivotAgg("count"))
             tool_btn(mut v, s.dark_mode, "c-piv-a", "Avg", s.c_pivot_agg == "avg", .CalcPivotAgg("avg"))
             prim_btn(mut v, "c-pivot", "+ Pivot Summary", .CalcAddPivot)
-            lbl(mut v, "Pivot groups by the current column and aggregates the next column into a new sheet.", theme_muted(s.dark_mode), 11.0)
+            vsep(mut v, s.dark_mode, "cvs-d3")
+            sec_btn(mut v, s.dark_mode, "c-subtot", "Subtotals", .CalcSubtotals)
+            sec_btn(mut v, s.dark_mode, "c-grp", "Group Row", .CalcGroupRows(true))
+            sec_btn(mut v, s.dark_mode, "c-ungrp", "Ungroup", .CalcGroupRows(false))
+            sec_btn(mut v, s.dark_mode, "c-ffill", "Flash Fill", .CalcFlashFill)
+            sec_btn(mut v, s.dark_mode, "c-consol", "Consolidate", .CalcConsolidate)
+            sec_btn(mut v, s.dark_mode, "c-whatif", "What-If…", .OpenModal("whatif"))
+            sec_btn(mut v, s.dark_mode, "c-validate", "Validate Numbers", .CalcValidateNumbers)
+            sec_btn(mut v, s.dark_mode, "c-novalid", "Clear Validation", .CalcClearValidation)
+            lbl(mut v, "Subtotals group by the selected column and sum the next; Flash Fill learns from the column to the left; Consolidate merges the other sheets into this one.", theme_muted(s.dark_mode), 11.0)
         } else if s.calc_tab == "Page Layout" {
             prim_btn(mut v, "c-export2", "Export CSV", .ExportPrimary)
             lbl(mut v, "Margins, orientation and print scaling apply when the sheet prints or exports.", theme_muted(s.dark_mode), 11.0)
@@ -156,7 +165,9 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                         text_align: .Some(ui.TextAlign.Center)
                     })
                     if s.c_show_headings {
-                        v.button_box("c-rn-${r}", "${r + 1}", .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
+                        let grouped = sheet_row_outline(sheet.outline.view_of(), r) is .Some(_)
+                        let rlabel = if grouped { "▪ ${r + 1}" } else { "${r + 1}" }
+                        v.button_box("c-rn-${r}", rlabel, .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
                     }
                     for ci in 0..12u64 {
                         let c = s.c_left + ci

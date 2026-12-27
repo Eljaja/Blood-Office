@@ -236,6 +236,28 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                     sec_btn(mut v, s.dark_mode, "rule-clear", "Clear Column Rules", .RuleClear)
                     sec_btn(mut v, s.dark_mode, "rule-cancel", "Cancel", .CloseModal)
                 }
+            } else if s.modal == "whatif" {
+                lbl_b(mut v, "What-If Goal Seek", theme_text(s.dark_mode), 18.0)
+                lbl(mut v, "Adjust ${cell_ref(s.c_row, s.c_col)} until ${cell_ref(s.c_row, s.c_col + 1)} reaches the target.", theme_muted(s.dark_mode), 12.0)
+                let wf = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+                let wsid = v.style(wf)
+                let wspec = ui.FieldSpec { style: wsid, font: .Some(wf.font) }
+                v.field("whatif-target", "Target value", s.whatif_buf, wspec, { move t3 => .WhatIfInput(t3) })
+                let base = parse_rule_value(get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw.trim())
+                if base != 9.0e300 {
+                    let vals: Vec<f64> = [base * 0.8, base, base * 1.2]
+                    let proj = calc_what_if(s.calc.clone(), s.calc.active, s.c_row, s.c_col, vals, s.c_row, s.c_col + 1u64)
+                    let strip = ""
+                    for pi in 0..proj.len() {
+                        let pct = if pi == 0u64 { "-20%" } else if pi == 1u64 { "now" } else { "+20%" }
+                        strip = "${strip}  ${pct} → ${format_decimal(proj[pi], 2, true)}"
+                    }
+                    lbl(mut v, "Preview:${strip}", theme_muted(s.dark_mode), 11.5)
+                }
+                v.row("whatif-btns", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "whatif-ok", "Solve", .WhatIfCommit)
+                    sec_btn(mut v, s.dark_mode, "whatif-cancel", "Cancel", .CloseModal)
+                }
             } else if s.modal == "rename_sheet" {
                 lbl_b(mut v, "Rename Sheet", theme_text(s.dark_mode), 18.0)
                 let rf = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))

@@ -1,0 +1,156 @@
+namespace office
+
+test "data validation rules accept and reject values" {
+    let list_dv = DataValidation { range: "A1:A5", kind: "list", list: "Low,Medium,High" }
+    assert dv_allows(list_dv.clone(), "Medium")
+    assert !dv_allows(list_dv, "Urgent")
+    let whole = DataValidation { range: "B1:B5", kind: "whole", op: "between", v1: "1", v2: "10" }
+    assert dv_allows(whole.clone(), "7")
+    assert !dv_allows(whole.clone(), "7.5")
+    assert !dv_allows(whole, "11")
+    let dec = DataValidation { range: "C1:C5", kind: "decimal", op: "gt", v1: "0" }
+    assert dv_allows(dec.clone(), "0.25")
+    assert !dv_allows(dec, "0")
+    let text_dv = DataValidation { range: "D1:D5", kind: "textLength", op: "le", v1: "3" }
+    assert dv_allows(text_dv.clone(), "abc")
+    assert !dv_allows(text_dv, "abcd")
+    assert dv_allows(list_dv, "")
+}
+
+test "sheet validation error reports the first failing rule" {
+    let b = calc_blank("V")
+    let b2 = calc_set_validation(b, 0u64, DataValidation { range: "A2:A4", kind: "list", list: "Yes,No" })
+    let sheet = b2.sheets[0]
+    assert sheet_validation_error(sheet.clone(), 2u64, 0u64, "Yes") is .None
+    assert sheet_validation_error(sheet.clone(), 2u64, 0u64, "Maybe") is .Some(_)
+    assert sheet_validation_error(sheet, 0u64, 0u64, "Maybe") is .None
+}
+
+test "xlsx roundtrip keeps data validations and row outlines" {
+    let b = calc_blank("V")
+    let b1 = calc_set_cell(b, 0u64, 0u64, 0u64, "Status")
+    let b2 = calc_set_cell(b1, 0u64, 1u64, 0u64, "Yes")
+    let b3 = calc_set_validation(b2, 0u64, DataValidation { range: "A2:A4", kind: "list", list: "Yes,No" })
+    let b4 = calc_set_validation(b3, 0u64, DataValidation { range: "B2:B4", kind: "whole", op: "between", v1: "1", v2: "9" })
+    let b5 = calc_row_outline(b4, 0u64, 1u64, 3u64, 1u64, true)
+    let bytes = export_xlsx(b5)?
+    let arch = zip.Archive.from_bytes(bytes.clone())?
+    assert arch.find("xl/worksheets/sheet1.xml") is .Some(_)
+    let back = import_xlsx(bytes)?
+    let sh = back.sheets[0]
+    assert sh.validations.len() == 2u64
+    assert sh.validations[0].range == "A2:A4"
+    assert sh.validations[0].kind == "list"
+    assert sh.validations[0].list == "Yes,No"
+    assert sh.validations[1].kind == "whole"
+    assert sh.validations[1].op == "between"
+    assert sh.validations[1].v1 == "1"
+    assert sh.validations[1].v2 == "9"
+    assert sh.outline.len() == 3u64
+    let o1 = sheet_row_outline(sh.outline.view_of(), 1u64) ?? RowOutline {}
+    assert o1.level == 1u64
+    assert o1.hidden
+}
+
+test "row group and ungroup sets outline levels" {
+    let b = calc_blank("G")
+    let b1 = calc_row_outline(b, 0u64, 1u64, 4u64, 1u64, false)
+    assert b1.sheets[0].outline.len() == 4u64
+    let o2 = sheet_row_outline(b1.sheets[0].outline.view_of(), 2u64) ?? RowOutline {}
+    assert o2.level == 1u64
+    assert !o2.hidden
+    let b2 = calc_row_outline(b1, 0u64, 1u64, 4u64, 0u64, false)
+    assert b2.sheets[0].outline.len() == 0u64
+    let o = sheet_row_outline(b2.sheets[0].outline.view_of(), 2u64)
+    assert o is .None
+}
+
+test "subtotals insert a sum row after each group" {
+    let b = calc_blank("S")
+    let c1 = calc_set_cell(b, 0u64, 0u64, 0u64, "Region")
+    let c2 = calc_set_cell(c1, 0u64, 0u64, 1u64, "Sales")
+    let c3 = calc_set_cell(c2, 0u64, 1u64, 0u64, "East")
+    let c4 = calc_set_cell(c3, 0u64, 1u64, 1u64, "10")
+    let c5 = calc_set_cell(c4, 0u64, 2u64, 0u64, "East")
+    let c6 = calc_set_cell(c5, 0u64, 2u64, 1u64, "20")
+    let c7 = calc_set_cell(c6, 0u64, 3u64, 0u64, "West")
+    let c8 = calc_set_cell(c7, 0u64, 3u64, 1u64, "5")
+    let after = calc_insert_subtotals(c8, 0u64, 0u64, 1u64, "")
+    let sh = after.sheets[0]
+    assert get_cell(sh.clone(), 3u64, 0u64).raw == "East Total"
+    assert get_cell(sh.clone(), 3u64, 1u64).raw == "=SUM(B2:B3)"
+    assert cell_display(after.clone(), 0u64, 3u64, 1u64) == "30"
+    assert get_cell(sh.clone(), 5u64, 0u64).raw == "West Total"
+    assert get_cell(sh, 4u64, 0u64).raw == "West"
+}
+
+test "consolidate sums labels across source ranges" {
+    let b = calc_blank("C")
+    let c1 = calc_set_cell(b, 0u64, 0u64, 0u64, "Apples")
+    let c2 = calc_set_cell(c1, 0u64, 0u64, 1u64, "10")
+    let c3 = calc_set_cell(c2, 0u64, 1u64, 0u64, "Pears")
+    let c4 = calc_set_cell(c3, 0u64, 1u64, 1u64, "5")
+    let c5 = calc_add_sheet(c4)
+    let c6 = calc_set_cell(c5, 1u64, 0u64, 0u64, "Apples")
+    let c7 = calc_set_cell(c6, 1u64, 0u64, 1u64, "7")
+    let c8 = calc_add_sheet(c7)
+    let srcs: Vec<ConsolidateSource> = [
+        ConsolidateSource { sheet_ix: 0u64, range: "A1:B2" },
+        ConsolidateSource { sheet_ix: 1u64, range: "A1:B1" }
+    ]
+    let res = calc_consolidate(c8, 2u64, srcs, 0u64, 1u64)
+    let sh = res.sheets[2]
+    assert get_cell(sh.clone(), 0u64, 0u64).raw == "Apples"
+    assert get_cell(sh.clone(), 0u64, 1u64).raw == "17"
+    assert get_cell(sh.clone(), 1u64, 0u64).raw == "Pears"
+    assert get_cell(sh, 1u64, 1u64).raw == "5"
+}
+
+test "flash fill infers common transforms" {
+    let firsts: Vec<(str, str)> = [("ada lovelace", "ada"), ("alan turing", "alan")]
+    assert flash_fill_value("grace hopper", firsts) is .Some("grace")
+    let uppers: Vec<(str, str)> = [("abc", "ABC"), ("def", "DEF")]
+    assert flash_fill_value("ghi", uppers) is .Some("GHI")
+    let initials: Vec<(str, str)> = [("ada lovelace", "al"), ("alan turing", "at")]
+    assert flash_fill_value("grace hopper", initials) is .Some("gh")
+    let mails: Vec<(str, str)> = [("ada@x.com", "ada"), ("alan@y.org", "alan")]
+    assert flash_fill_value("grace@z.net", mails) is .Some("grace")
+    let none: Vec<(str, str)> = []
+    assert flash_fill_value("ghi", none) is .None
+}
+
+test "flash fill column fills remaining rows from samples" {
+    let b = calc_blank("F")
+    let c1 = calc_set_cell(b, 0u64, 0u64, 0u64, "ada lovelace")
+    let c2 = calc_set_cell(c1, 0u64, 0u64, 1u64, "ada")
+    let c3 = calc_set_cell(c2, 0u64, 1u64, 0u64, "alan turing")
+    let c4 = calc_set_cell(c3, 0u64, 1u64, 1u64, "alan")
+    let c5 = calc_set_cell(c4, 0u64, 2u64, 0u64, "grace hopper")
+    let filled = calc_flash_fill(c5, 0u64, 0u64, 1u64, 0u64, 2u64, 2u64)
+    assert get_cell(filled.sheets[0], 2u64, 1u64).raw == "grace"
+}
+
+test "what-if table and goal seek drive a formula cell" {
+    let b = calc_blank("W")
+    let c1 = calc_set_cell(b, 0u64, 0u64, 0u64, "10")
+    let c2 = calc_set_cell(c1, 0u64, 0u64, 1u64, "=A1*3")
+    let vals: Vec<f64> = [1.0, 2.0, 4.0]
+    let out = calc_what_if(c2.clone(), 0u64, 0u64, 0u64, vals, 0u64, 1u64)
+    assert out.len() == 3u64
+    assert out[0] == 3.0
+    assert out[1] == 6.0
+    assert out[2] == 12.0
+    let goal = calc_goal_seek(c2, 0u64, 0u64, 0u64, 0u64, 1u64, 100.0) ?? -1.0
+    assert goal > 33.32 && goal < 33.34
+}
+
+test "parse range splits A1 bounds and single cells" {
+    let r = parse_range("B3:D9") ?? CellRange {}
+    assert r.r0 == 2u64 && r.c0 == 1u64
+    assert r.r1 == 8u64 && r.c1 == 3u64
+    assert range_contains(r.clone(), 5u64, 2u64)
+    assert !range_contains(r, 0u64, 0u64)
+    let single = parse_range("C4") ?? CellRange {}
+    assert single.r0 == 3u64 && single.c0 == 2u64 && single.r1 == 3u64
+    assert parse_range("nope") is .None
+}
