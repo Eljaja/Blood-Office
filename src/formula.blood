@@ -742,6 +742,198 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>, dims: Vec<FDims>) -
         }
         "ISNUMBER" => fv_bool(nth_scalar(args, 0).kind == 0)
         "ISTEXT" => fv_bool(nth_scalar(args, 0).kind == 1)
+        "ISBLANK" => {
+            let v = nth_scalar(args, 0)
+            fv_bool(v.kind == 1 && v.s.trim().is_empty())
+        }
+        "ISERR" => fv_bool(nth_scalar(args, 0).kind == 3)
+        "ISNA" => {
+            let v = nth_scalar(args, 0)
+            fv_bool(v.kind == 3 && v.s == "#N/A")
+        }
+        "NA" => fv_err("#N/A")
+        "PRODUCT" => {
+            let vals = flat_vals(args)
+            if has_error(vals) { return first_error_or_none(vals) }
+            let prod = 1.0
+            let any = false
+            for v in vals {
+                if v.kind == 0 || v.kind == 2 || (v.kind == 1 && is_numeric_str(v.s.trim())) {
+                    prod *= to_num(v)
+                    any = true
+                }
+            }
+            if any { fv_num(prod) } else { fv_num(0.0) }
+        }
+        "MEDIAN" => {
+            let vals = flat_vals(args)
+            if has_error(vals) { return first_error_or_none(vals) }
+            let nums: Vec<f64> = []
+            for v in vals {
+                if v.kind == 0 || v.kind == 2 || (v.kind == 1 && is_numeric_str(v.s.trim())) { nums.push(to_num(v)) }
+            }
+            let cnt = nums.len()
+            if cnt == 0 { return fv_err("#NUM!") }
+            for i in 1..cnt {
+                let key = nums[i]
+                let j = i
+                while j > 0 && nums[j - 1] > key {
+                    nums[j] = nums[j - 1]
+                    j -= 1
+                }
+                nums[j] = key
+            }
+            if cnt % 2 == 1 { fv_num(nums[cnt / 2]) } else { fv_num((nums[cnt / 2 - 1] + nums[cnt / 2]) / 2.0) }
+        }
+        "SIGN" => num1(args, { x => if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { 0.0 } })
+        "EXP" => num1(args, { x => x.exp() })
+        "PI" => fv_num(3.141592653589793)
+        "LN" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x <= 0.0 { return fv_err("#NUM!") }
+            fv_num(x.ln())
+        }
+        "LOG10" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x <= 0.0 { return fv_err("#NUM!") }
+            fv_num(x.log10())
+        }
+        "LOG" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x <= 0.0 { return fv_err("#NUM!") }
+            let base = if args.len() > 1 { to_num(nth_scalar(args, 1)) } else { 10.0 }
+            if base <= 0.0 || base == 1.0 { return fv_err("#NUM!") }
+            fv_num(x.ln() / base.ln())
+        }
+        "ROUNDUP" | "ROUNDDOWN" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let d = if args.len() > 1 { to_num(nth_scalar(args, 1)).to_i64() } else { 0 }
+            let dec = if d < 0 { 0u64 } else if d > 8 { 8u64 } else { d.to_u64() }
+            let scale = compute_scale(dec).to_f64()
+            let x = to_num(v) * scale
+            let r = if name == "ROUNDUP" {
+                if x >= 0.0 { x.ceil() } else { x.floor() }
+            } else {
+                if x >= 0.0 { x.floor() } else { x.ceil() }
+            }
+            fv_num(r / scale)
+        }
+        "TRUNC" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let d = if args.len() > 1 { to_num(nth_scalar(args, 1)).to_i64() } else { 0 }
+            let dec = if d < 0 { 0u64 } else if d > 8 { 8u64 } else { d.to_u64() }
+            let scale = compute_scale(dec).to_f64()
+            fv_num((to_num(v) * scale).trunc() / scale)
+        }
+        "CEILING" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let sig = if args.len() > 1 { to_num(nth_scalar(args, 1)) } else { 1.0 }
+            if sig == 0.0 { return fv_num(0.0) }
+            fv_num((to_num(v) / sig).ceil() * sig)
+        }
+        "FLOOR" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let sig = if args.len() > 1 { to_num(nth_scalar(args, 1)) } else { 1.0 }
+            if sig == 0.0 { return fv_num(0.0) }
+            fv_num((to_num(v) / sig).floor() * sig)
+        }
+        "SUMPRODUCT" => {
+            if args.len() == 0 { return fv_err("#VALUE!") }
+            let a = flat_vals([args[0].clone()])
+            let b = if args.len() > 1 { flat_vals([args[1].clone()]) } else { a.clone() }
+            let cnt = if a.len() < b.len() { a.len() } else { b.len() }
+            let total = 0.0
+            for i in 0..cnt { total += to_num(a[i].clone()) * to_num(b[i].clone()) }
+            fv_num(total)
+        }
+        "COUNTBLANK" => {
+            let vals = flat_vals(args)
+            let cnt = 0u64
+            for v in vals { if v.kind == 1 && v.s.trim().is_empty() { cnt += 1 } }
+            fv_num(cnt.to_f64())
+        }
+        "EXACT" => {
+            let a = to_text(nth_scalar(args, 0))
+            let b = to_text(nth_scalar(args, 1))
+            fv_bool(a == b)
+        }
+        "REPT" => {
+            let s = to_text(nth_scalar(args, 0))
+            let n = to_num(nth_scalar(args, 1)).to_i64()
+            let reps = if n < 0 { 0u64 } else if n > 256 { 256u64 } else { n.to_u64() }
+            let out = std.bytes.Bytes.new()
+            for _i in 0..reps { out.push_str(s) }
+            fv_str(out.to_str() ?? "")
+        }
+        "REPLACE" => {
+            let s = to_text(nth_scalar(args, 0))
+            let st = to_num(nth_scalar(args, 1)).to_i64()
+            let cnt = to_num(nth_scalar(args, 2)).to_i64()
+            let newt = to_text(nth_scalar(args, 3))
+            if st < 1 { return fv_err("#VALUE!") }
+            let start = utf8_prefix_len(s, (st - 1).to_u64())
+            let cut_n = if cnt < 0 { 0 } else { cnt }
+            let end = utf8_prefix_len(s, (st - 1 + cut_n).to_u64())
+            fv_str("${s[0..start]}${newt}${s[end..s.len()]}")
+        }
+        "PROPER" => {
+            let s = to_text(nth_scalar(args, 0))
+            let out = std.bytes.Bytes.new()
+            let at_word = true
+            for i in 0..s.len() {
+                let ch = s.byte(i)
+                let is_alpha = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+                if is_alpha {
+                    if at_word { out.push_byte(if ch >= 'a' && ch <= 'z' { ch - 32u8 } else { ch }) }
+                    else { out.push_byte(if ch >= 'A' && ch <= 'Z' { ch + 32u8 } else { ch }) }
+                    at_word = false
+                } else {
+                    out.push_byte(ch)
+                    at_word = true
+                }
+            }
+            fv_str(out.to_str() ?? "")
+        }
+        "INDEX" => {
+            if args.len() < 2 { return fv_err("#VALUE!") }
+            let tbl = args[0].clone()
+            let d = if dims.len() > 0 { dims[0] } else { FDims { rows: 0, cols: 0 } }
+            let r = to_num(nth_scalar(args, 1)).to_i64()
+            if r < 1 || tbl.is_empty() { return fv_err("#REF!") }
+            let cols = if d.cols > 0 { d.cols } else { 1u64 }
+            let c = if args.len() > 2 { to_num(nth_scalar(args, 2)).to_i64() } else { 1 }
+            if c < 1 { return fv_err("#REF!") }
+            let at = (r - 1).to_u64() * cols + (c - 1).to_u64()
+            if at >= tbl.len() { return fv_err("#REF!") }
+            tbl[at].clone()
+        }
+        "MATCH" => {
+            if args.len() < 2 { return fv_err("#VALUE!") }
+            let lookup = nth_scalar(args, 0)
+            let arr = flat_vals([args[1].clone()])
+            for i in 0..arr.len() {
+                let eq = compare_vals(arr[i].clone(), lookup, "=")
+                if eq.kind == 2 && eq.n == 1.0 { return fv_num(i.to_f64() + 1.0) }
+            }
+            fv_err("#N/A")
+        }
+        "CHOOSE" => {
+            let i = to_num(nth_scalar(args, 0)).to_i64()
+            if i < 1 { return fv_err("#VALUE!") }
+            let at = i.to_u64()
+            if at >= args.len() { return fv_err("#VALUE!") }
+            nth_scalar(args, at)
+        }
         _ => fv_err("#NAME?")
     }
 }

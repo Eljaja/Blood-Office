@@ -94,6 +94,12 @@ pub enum Msg {
     CalcTab(str)
     SlideTab(str)
     CalcAddChart(str)
+    CalcToggleGrid
+    CalcToggleFormulaBar
+    CalcToggleHeadings
+    CalcFreezeHere
+    CalcUnfreeze
+    CalcNameGo(str)
     ToggleStylesPane
     ToggleInspector
     WinClose
@@ -208,6 +214,10 @@ pub struct State {
     pub c_top: u64 = 0
     pub c_left: u64 = 0
     pub bar_text: str = "1200"
+    pub c_show_grid: bool = true
+    pub c_show_fbar: bool = true
+    pub c_show_headings: bool = true
+    pub c_freeze_row: u64 = 0
 
     pub modal: str = ""
     pub rename_buf: str = ""
@@ -790,6 +800,16 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.c_dirty = true
                 s.status = "Rules cleared for column ${col_letters(s.c_col)}."
             }
+        }
+        .CalcToggleGrid => { s.c_show_grid = !s.c_show_grid }
+        .CalcToggleFormulaBar => { s.c_show_fbar = !s.c_show_fbar }
+        .CalcToggleHeadings => { s.c_show_headings = !s.c_show_headings }
+        .CalcFreezeHere => { s.c_freeze_row = s.c_row; s.status = "Froze panes above ${cell_ref(s.c_row, s.c_col)}." }
+        .CalcUnfreeze => { s.c_freeze_row = 0; s.status = "Freeze panes cleared." }
+        .CalcNameGo(raw) => {
+            let want = raw.trim()
+            if parse_cell_ref(want) is .Some((nr, nc)) { s.c_row = nr; s.c_col = nc; sync_bar(mut s) }
+            else { s.status = "Name Box: enter a reference like B12." }
         }
         .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
         .CalcNav(dir) => {

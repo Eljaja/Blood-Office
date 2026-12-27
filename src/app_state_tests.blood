@@ -243,3 +243,26 @@ test "apply_ui_msg slide transitions and animations" {
     apply_ui_msg(mut s, .SlideThemePreset(7))
     assert s.slides.theme == "midnight"
 }
+
+test "apply_ui_msg calc view toggles and name box navigation" {
+    let s = initial_state(1)
+    assert s.c_show_grid && s.c_show_fbar && s.c_show_headings
+    apply_ui_msg(mut s, .CalcToggleGrid)
+    assert !s.c_show_grid
+    apply_ui_msg(mut s, .CalcToggleFormulaBar)
+    assert !s.c_show_fbar
+    apply_ui_msg(mut s, .CalcToggleHeadings)
+    assert !s.c_show_headings
+    apply_ui_msg(mut s, .CalcNameGo("B12"))
+    assert s.c_row == 11 && s.c_col == 1
+    apply_ui_msg(mut s, .CalcNameGo("nonsense"))
+    assert s.c_row == 11
+    apply_ui_msg(mut s, .CalcFreezeHere)
+    assert s.c_freeze_row == 11
+    apply_ui_msg(mut s, .CalcUnfreeze)
+    assert s.c_freeze_row == 0
+    apply_ui_msg(mut s, .CalcTab("Page Layout"))
+    assert s.calc_tab == "Page Layout"
+    apply_ui_msg(mut s, .CalcTab("View"))
+    assert s.calc_tab == "View"
+}

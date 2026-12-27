@@ -3,8 +3,8 @@ namespace office
 fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
     let tabstrip = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
     v.row("c-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: tabstrip }) { mut v =>
-        let tabs: [str; 6] = ["Home", "Insert", "Formulas", "Layout", "Data", "Review"]
-        for i in 0..6u64 {
+        let tabs: [str; 7] = ["Home", "Insert", "Page Layout", "Formulas", "Data", "Review", "View"]
+        for i in 0..7u64 {
             tool_btn(mut v, s.dark_mode, "ct-${i}", tabs[i].clone(), s.calc_tab == tabs[i], .CalcTab(tabs[i].clone()))
         }
     }
@@ -25,9 +25,21 @@ fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
             sec_btn(mut v, s.dark_mode, "c-srtd2", "Sort Z→A", .CalcSort(false))
             sec_btn(mut v, s.dark_mode, "c-insr2", "+ Row", .CalcInsertRow)
             sec_btn(mut v, s.dark_mode, "c-delr2", "- Row", .CalcDeleteRow)
-        } else if s.calc_tab == "Layout" {
+        } else if s.calc_tab == "Page Layout" {
             prim_btn(mut v, "c-export2", "Export CSV", .ExportPrimary)
-            lbl(mut v, "Column widths are fixed; number formats and alignment live on Home.", theme_muted(s.dark_mode), 11.0)
+            lbl(mut v, "Margins, orientation and print scaling apply when the sheet prints or exports.", theme_muted(s.dark_mode), 11.0)
+        } else if s.calc_tab == "View" {
+            tool_btn(mut v, s.dark_mode, "cv-grid", "Gridlines", s.c_show_grid, .CalcToggleGrid)
+            tool_btn(mut v, s.dark_mode, "cv-fbar", "Formula Bar", s.c_show_fbar, .CalcToggleFormulaBar)
+            tool_btn(mut v, s.dark_mode, "cv-hdr", "Headings", s.c_show_headings, .CalcToggleHeadings)
+            vsep(mut v, s.dark_mode, "cvvs1")
+            sec_btn(mut v, s.dark_mode, "cv-freeze", "Freeze Panes", .CalcFreezeHere)
+            sec_btn(mut v, s.dark_mode, "cv-unfreeze", "Unfreeze", .CalcUnfreeze)
+            vsep(mut v, s.dark_mode, "cvvs2")
+            sec_btn(mut v, s.dark_mode, "cv-100", "100%", .ZoomReset)
+            sec_btn(mut v, s.dark_mode, "cv-fitw", "Fit W", .ZoomFitWidth(v.vp().w.to_u64()))
+            sec_btn(mut v, s.dark_mode, "cv-fitp", "Fit Page", .ZoomFitPage(v.vp().w.to_u64(), v.vp().h.to_u64()))
+            lbl(mut v, if s.c_freeze_row > 0 { "Frozen above row ${s.c_freeze_row + 1}" } else { "No frozen rows" }, theme_muted(s.dark_mode), 11.0)
         } else if s.calc_tab == "Review" {
             lbl(mut v, "Use the sheet tabs at the bottom-left to switch sheets; rename or delete them on Home.", theme_muted(s.dark_mode), 11.0)
         } else {
@@ -84,14 +96,15 @@ fn draw_calc_formula_bar(mut v: ui.View<Msg>, s: State) {
     let fb = v.style(st_box(theme_panel(s.dark_mode), 10.0, 6.0, 0.0))
     v.row("c-fbar", ui.Box { w: .Fill, h: .Fixed(46.0), gap: 8.0, align: .Center, style: fb }) { mut v =>
         let nb_st = v.style(ui.Style { bg: .Some(ucol(theme_card(s.dark_mode))), color: .Some(ucol(theme_text(s.dark_mode))), font: ui.Font.sized(13.0, ui.FACE_BOLD), pad: ui.Insets.xy(10.0, 6.0), radius: 5.0 })
-        v.text_box("c-namebox", cell_ref(s.c_row, s.c_col), .Fixed(56.0), .Fixed(28.0), nb_st)
+        let nb_spec = ui.FieldSpec { w: .Fixed(64.0), h: .Fixed(28.0), style: nb_st, font: .Some(ui.Font.sized(13.0, ui.FACE_BOLD)) }
+        v.field("c-namebox", "A1", cell_ref(s.c_row, s.c_col), nb_spec, { move t => .CalcNameGo(t) })
         lbl(mut v, "fx", theme_accent(), 14.0)
         let fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
         let fsid = v.style(fst)
         let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
         v.field("c-bar-input", "Formula or value", s.bar_text, fspec, { move t => .BarInput(t) })
-        prim_btn(mut v, "c-bar-apply", "Apply", .CommitBar)
-        sec_btn(mut v, s.dark_mode, "c-bar-cancel", "Revert", .CalcSelect(s.c_row, s.c_col))
+        sec_btn(mut v, s.dark_mode, "c-bar-cancel", "✕", .CalcSelect(s.c_row, s.c_col))
+        prim_btn(mut v, "c-bar-apply", "✓", .CommitBar)
         lbl(mut v, "Arrows navigate  •  Click a cell or its row number  •  Formulas start with =", theme_muted(s.dark_mode), 11.0)
     }
 }
@@ -105,8 +118,11 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
         v.row("c-col-hdr", ui.Box { w: .Fill, h: .Fixed(28.0 * zc), gap: 1.0, style: hdr_bg }) { mut v =>
             let corner_style = ui.Style { bg: .Some(ucol((if s.dark_mode { 0x16171Fu32 } else { 0xE9ECF5u32 }))), color: .Some(ucol((if s.dark_mode { 0x9CA3AFu32 } else { 0x4A5165u32 }))), font: ui.Font.sized(11.0, ui.FACE_BOLD) }
             let csid = v.style(corner_style)
-            v.text_box("c-corner", "  #", .Fixed(46.0 * zc), .Fixed(28.0 * zc), csid)
+            if s.c_show_headings {
+                v.text_box("c-corner", "  #", .Fixed(46.0 * zc), .Fixed(28.0 * zc), csid)
+            }
             for ci in 0..12u64 {
+                if !s.c_show_headings { break }
                 let col = s.c_left + ci
                 let is_cur = col == s.c_col
                 let cst = v.style(ui.Style {
@@ -130,7 +146,9 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                         font: ui.Font.sized(11.0, ui.FACE_BOLD)
                         text_align: .Some(ui.TextAlign.Center)
                     })
-                    v.button_box("c-rn-${r}", "${r + 1}", .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
+                    if s.c_show_headings {
+                        v.button_box("c-rn-${r}", "${r + 1}", .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
+                    }
                     for ci in 0..12u64 {
                         let c = s.c_left + ci
                         let cell = get_cell(sheet, r, c)
@@ -143,7 +161,7 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                         let cstyle = ui.Style {
                             bg: .Some(ucol(parse_hex_color(bg_hex)))
                             border_w: if is_sel { 2.0 } else { 1.0 }
-                            border: .Some(ucol(if is_sel { 0xD62839 } else { (if s.dark_mode { 0x222430u32 } else { 0xDDE1ECu32 }) }))
+                            border: .Some(ucol(if is_sel { 0xD62839 } else if !s.c_show_grid { 0x00000000 } else if s.c_freeze_row > 0 && r == s.c_freeze_row { (if s.dark_mode { 0x3B82F6u32 } else { 0x2F80EDu32 }) } else { (if s.dark_mode { 0x222430u32 } else { 0xDDE1ECu32 }) }))
                             color: .Some(ucol(fg_u32))
                             font: ui.Font.sized(12.0 * zc, face)
                             text_align: .Some(ui_text_align(cell.align))
@@ -279,7 +297,7 @@ fn draw_calc_sheet_tabs(mut v: ui.View<Msg>, s: State) {
 pub fn draw_calc(s: State, mut v: ui.View<Msg>) {
     v.col("calc-root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         draw_calc_ribbon(mut v, s)
-        draw_calc_formula_bar(mut v, s)
+        if s.c_show_fbar { draw_calc_formula_bar(mut v, s) }
         let body = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
         let charts = s.calc.sheets[s.calc.active].charts
         v.row("calc-mid", ui.Box { w: .Fill, h: .Fill, style: body }) { mut v =>

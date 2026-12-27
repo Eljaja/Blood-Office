@@ -107,3 +107,41 @@ test "sumif countif averageif and vlookup across sheets" {
     assert cell_display(bx, 0, 0, 4) == "#N/A"
     assert eval_cell(bn, 0, 0, 5).n == 0.0
 }
+
+test "formula extended numeric and text functions" {
+    let b = calc_blank("T")
+    let b = calc_set_cell(b, 0, 0, 0, "=PRODUCT(2,3,4)")
+    assert eval_cell(b, 0, 0, 0).n == 24.0
+    let b = calc_set_cell(b, 0, 1, 0, "=MEDIAN(1,5,3)")
+    assert eval_cell(b, 0, 1, 0).n == 3.0
+    let b = calc_set_cell(b, 0, 2, 0, "=SIGN(-4)")
+    assert eval_cell(b, 0, 2, 0).n == -1.0
+    let b = calc_set_cell(b, 0, 3, 0, "=ROUNDUP(2.11,1)")
+    assert eval_cell(b, 0, 3, 0).n == 2.2
+    let b = calc_set_cell(b, 0, 4, 0, "=ROUNDDOWN(2.19,1)")
+    assert eval_cell(b, 0, 4, 0).n == 2.1
+    let b = calc_set_cell(b, 0, 5, 0, "=CEILING(4.2,1)")
+    assert eval_cell(b, 0, 5, 0).n == 5.0
+    let b = calc_set_cell(b, 0, 6, 0, "=FLOOR(4.8,1)")
+    assert eval_cell(b, 0, 6, 0).n == 4.0
+    let b = calc_set_cell(b, 0, 7, 0, "=TRUNC(4.9)")
+    assert eval_cell(b, 0, 7, 0).n == 4.0
+    let b = calc_set_cell(b, 0, 8, 0, "=LOG10(100)")
+    assert eval_cell(b, 0, 8, 0).n == 2.0
+    let b = calc_set_cell(b, 0, 9, 0, "=EXACT(\"a\",\"a\")")
+    assert cell_display(b, 0, 9, 0) == "TRUE"
+    let b = calc_set_cell(b, 0, 10, 0, "=REPT(\"ab\",3)")
+    assert cell_display(b, 0, 10, 0) == "ababab"
+    let b = calc_set_cell(b, 0, 11, 0, "=PROPER(\"hello world\")")
+    assert cell_display(b, 0, 11, 0) == "Hello World"
+    let b = calc_set_cell(b, 0, 12, 0, "=REPLACE(\"abcdef\",2,3,\"X\")")
+    assert cell_display(b, 0, 12, 0) == "aXef"
+    let b = calc_set_cell(b, 0, 13, 0, "=CHOOSE(2,10,20,30)")
+    assert eval_cell(b, 0, 13, 0).n == 20.0
+    let b = calc_set_cell(b, 0, 14, 0, "=ISNA(NA())")
+    assert cell_display(b, 0, 14, 0) == "TRUE"
+    let b = calc_set_cell(b, 0, 15, 0, "=NOPE()")
+    assert cell_display(b, 0, 15, 0) == "#NAME?"
+    let b = calc_set_cell(b, 0, 16, 0, "=1/0")
+    assert cell_display(b, 0, 16, 0) == "#DIV/0!"
+}
