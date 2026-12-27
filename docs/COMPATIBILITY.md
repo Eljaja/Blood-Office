@@ -26,6 +26,8 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 
 "Model-level roundtrip" means every property the Blood Office document model stores survives export followed by import. Properties the model does not represent (see the per-studio tables) are not preserved.
 
+**Byte-preserving DOCX re-save (v0.5.0+):** when a `.docx` is opened, `WriterDoc` retains the source package (`src_zip`, `src_prefix`, `src_suffix`) and each paragraph retains its source XML block (`orig_xml`) plus a fingerprint of the modelled fields (`orig_key`). Re-saving copies every untouched package part with its original compressed bytes and reuses the original `word/document.xml` block for paragraphs whose fingerprint still matches; only edited or inserted paragraphs are regenerated. Unmodelled body-level elements outside the block spans (for example bookmarks between paragraphs) are preserved only while the surrounding block is unchanged.
+
 ---
 
 ## 2. Writer

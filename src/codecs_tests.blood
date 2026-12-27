@@ -236,3 +236,35 @@ test "docx table roundtrip keeps rows cells and header" {
     assert table_cell_text(tb.table, 2, 1) == ".xlsx .csv"
 }
 
+
+test "docx re-save is byte preserving for untouched parts" {
+    let src = export_docx(writer_sample())?
+    let back = import_docx(src)?
+    let again = export_docx(back)?
+    let doc1 = zip_read_text(zip.Archive.from_bytes(src)?, "word/document.xml")
+    let doc2 = zip_read_text(zip.Archive.from_bytes(again)?, "word/document.xml")
+    assert doc1 == doc2
+    let e1 = zip.Archive.entries(zip.Archive.from_bytes(src)?)
+    let e2 = zip.Archive.entries(zip.Archive.from_bytes(again)?)
+    assert e1.len() == e2.len()
+    for i in 0..e1.len() {
+        if e1[i].path != "word/document.xml" {
+            assert e1[i].raw_compressed == e2[i].raw_compressed
+        }
+    }
+}
+
+test "docx edited paragraph regenerates only its own block" {
+    let src = export_docx(writer_sample())?
+    let doc = import_docx(src)?
+    doc.paragraphs[3].text = "Edited line ${doc.paragraphs.len()}"
+    let again = export_docx(doc)?
+    let xml2 = zip_read_text(zip.Archive.from_bytes(again)?, "word/document.xml")
+    assert xml2.contains("Edited line")
+    assert xml2.contains("The Blood Office Manifesto")
+    assert xml2.contains("<w:sectPr>")
+    let xml1 = zip_read_text(zip.Archive.from_bytes(src)?, "word/document.xml")
+    let untouched = xml1.split("Edited line")
+    assert untouched.len() == 1
+    assert xml2.contains("<w:tbl>")
+}

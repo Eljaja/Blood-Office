@@ -163,10 +163,43 @@ fn docx_package(title: str, author: str, document_xml: str) -> Vec<u8> fails { O
     ])?
 }
 
+/// Rebuilds the archive from a source package: every untouched part is copied
+/// with its original compressed bytes, only word/document.xml is rewritten.
+fn docx_package_from_zip(src_zip: Vec<u8>, document_xml: str) -> Vec<u8> fails { OError } {
+    let opts = zip.Options.default()
+    let arch_src = zip.Archive.from_bytes_with(src_zip.view_of(), opts) catch { _ =>
+        fail OError.Invalid { message: "Not a valid ZIP/DOCX archive" }
+    }
+    let arch = zip.Archive.new()
+    for e in zip.Archive.entries(arch_src) {
+        if e.path == "word/document.xml" {
+            arch.put("word/document.xml", std.bytes.of_str(document_xml), .Deflated) catch { _ =>
+                fail OError.Invalid { message: "Failed to compress word/document.xml" }
+            }
+        } else {
+            arch.put_entry(e.clone()) catch { _ =>
+                fail OError.Invalid { message: "Failed to copy a package part" }
+            }
+        }
+    }
+    zip.Archive.to_bytes(arch)
+}
+
 pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
     let body = std.bytes.Bytes.new()
     for p in doc.paragraphs {
-        if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
+        let reuse = p.orig_xml != "" && p.orig_key == para_fingerprint(p)
+        if reuse {
+            body.push_str(p.orig_xml)
+        } else if para_is_table(p) {
+            body.push_str(docx_table_xml(p.table))
+        } else {
+            body.push_str(docx_para_xml(p))
+        }
+    }
+    if doc.src_prefix != "" && doc.src_zip.len() > 0 {
+        let document_xml = "${doc.src_prefix}${body.to_str() ?? ""}${doc.src_suffix}"
+        return docx_package_from_zip(doc.src_zip, document_xml)?
     }
     docx_package(doc.title, doc.author, docx_document_xml(body.to_str() ?? ""))?
 }
@@ -277,6 +310,11 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let s = xml.Scanner.new()
     s.push(xml_bytes)
     s.finish()
+    let doc_text = std.text.from_utf8_lossy(xml_bytes.view_of())
+    let doc_len = doc_text.len()
+    let first_start: u64 = 0
+    let block_start: u64 = 0
+    let prev_end: u64 = 0
 
     let paras: Vec<WPara> = []
     let in_p = false
@@ -304,6 +342,7 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                         in_tbl = true
                         tbl_rows = []
                         row_cells = []
+                        if first_start == 0 { first_start = token.start; block_start = token.start } else { block_start = prev_end }
                     }
                 } else if is_end && token.named(buf, "tbl") {
                     if in_tbl && tbl_rows.len() > 0 {
@@ -311,7 +350,13 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                         for cell in tbl_rows[0] {
                             if !cell.bold { header = false }
                         }
-                        paras.push(table_para(table_from_grid(tbl_rows.clone(), header)))
+                        let tp = table_para(table_from_grid(tbl_rows.clone(), header))
+                        if block_start <= token.end && token.end <= doc_len {
+                            tp.orig_xml = doc_text[block_start..token.end].clone()
+                            tp.orig_key = para_fingerprint(tp)
+                        }
+                        paras.push(tp.clone())
+                        prev_end = token.end
                         tbl_rows = []
                     }
                     in_tbl = false
@@ -338,11 +383,19 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                         in_p = true
                         cur = WPara {}
                         cur_text.clear()
+                        if !in_tbl {
+                            if first_start == 0 { first_start = token.start; block_start = token.start } else { block_start = prev_end }
+                        }
                     }
                 } else if is_end && token.named(buf, "p") {
                     if in_p && !in_tbl {
                         cur.text = cur_text.to_str() ?? ""
+                        if block_start <= token.end && token.end <= doc_len {
+                            cur.orig_xml = doc_text[block_start..token.end].clone()
+                            cur.orig_key = para_fingerprint(cur)
+                        }
                         paras.push(cur.clone())
+                        prev_end = token.end
                     }
                     in_p = false
                     cur_text.clear()
@@ -403,6 +456,10 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
         }
     }
     if paras.is_empty() { paras.push(WPara {}) }
-    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras }
+    let src_prefix = if first_start > 0 && first_start <= doc_len { doc_text[0..first_start].clone() } else { "" }
+    let src_suffix = if prev_end > 0 && prev_end <= doc_len { doc_text[prev_end..doc_len].clone() } else { "" }
+    let zip_buf = std.bytes.Bytes.new()
+    zip_buf.push_bytes(raw)
+    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras, src_zip: zip_buf.into_vec(), src_prefix: src_prefix, src_suffix: src_suffix }
 }
 

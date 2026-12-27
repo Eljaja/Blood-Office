@@ -51,6 +51,44 @@ pub struct WPara {
     pub color: str = "1E1E28"
     pub list_kind: str = "none"
     pub table: WTable = WTable {}
+    pub orig_xml: str = ""
+    pub orig_key: str = ""
+}
+
+/// Canonical fingerprint of every modelled paragraph field. Stored at import
+/// time in `orig_key`; export reuses the original DOCX block only while the
+/// fingerprint still matches, so unchanged paragraphs stay byte-identical.
+pub fn para_fingerprint(p: WPara) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str(p.style)
+    out.push_str("\u{1}")
+    out.push_str(p.align)
+    out.push_str("\u{1}")
+    out.push_str(if p.bold { "1" } else { "0" })
+    out.push_str(if p.italic { "1" } else { "0" })
+    out.push_str(if p.underline { "1" } else { "0" })
+    out.push_str("\u{1}")
+    out.push_str("${p.size_pt}")
+    out.push_str("\u{1}")
+    out.push_str(p.color)
+    out.push_str("\u{1}")
+    out.push_str(p.list_kind)
+    out.push_str("\u{1}")
+    out.push_str(p.text)
+    if para_is_table(p) {
+        out.push_str("\u{2}")
+        out.push_str("${p.table.rows}x${p.table.cols}")
+        out.push_str(if p.table.header { "1" } else { "0" })
+        for c in p.table.cells {
+            out.push_str("\u{1}")
+            out.push_str(c.text)
+            out.push_str("\u{1}")
+            out.push_str(if c.bold { "1" } else { "0" })
+            out.push_str("\u{1}")
+            out.push_str(c.align)
+        }
+    }
+    out.to_str() ?? ""
 }
 
 @derive(std.Json, Eq)
@@ -181,6 +219,10 @@ pub struct WriterDoc {
     pub title: str = "Untitled Document"
     pub author: str = "Blood Office"
     pub paragraphs: Vec<WPara> = []
+    /// Source package kept for byte-preserving re-save; empty for new docs.
+    pub src_zip: Vec<u8> = []
+    pub src_prefix: str = ""
+    pub src_suffix: str = ""
 }
 
 pub fn style_default_size(style: str) -> u64 {
