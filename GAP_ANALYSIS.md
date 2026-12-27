@@ -248,3 +248,27 @@ Landed in 0.7.1:
 | OMML equation editor | **BLOCKED** | Equation text stays plain text; OMML generation is not implemented. |
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE compound-file parsing plus BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` are supported. |
 | SmartArt / diagram auto-layout | **DEFERRED** | Diagrams remain text boxes; no SmartArt layout engine. |
+
+## v0.8.0 port status
+
+Landed in 0.8.0:
+
+- Slides now have a persistent shape model (ids, geometry, rotation, text, fill) with selection, z-order, align, distribute, rotate, duplicate, delete and add-text-box; animations bind to shape ids and round-trip through <p:timing> (spTgt spid); shapes export/import with geometry.
+- Calc data tools: Remove Duplicates, Text to Columns, Pivot summary sheet (Sum/Count/Average).
+
+### Still deferred or blocked after v0.8.0
+
+| Feature | Status | Notes |
+|---|---|---|
+| On-canvas shape selection handles, drag-to-move, drag-resize, drag-rotate | **BLOCKED** | `ui.Box` is flex-only: there is no absolute canvas positioning or pointer-coordinate event, so shape geometry cannot be edited by dragging on the slide canvas. All geometry edits go through the inspector (move/rotate/align/distribute) and the model. |
+| Group / ungroup shapes | **DEFERRED** | Needs a group container in the model and grouped hit-testing; not implemented. |
+| Picture and table shapes in the model | **DEFERRED** | Shapes support text, title/subtitle/body placeholders and rectangles; pictures and tables are not yet shape kinds. |
+| Freehand ink (Draw tabs) | **BLOCKED** | No pointer-path events in `ui`; no DOCX/PPTX ink parts are written. |
+| Presenter View, Rehearse Timings, narration recording | **BLOCKED** | No second present window surface or audio capture in `ui`. |
+| Pivot table Excel cache (XLSX pivot XML) | **BLOCKED** | The native pivot summary sheet is implemented; Excel's pivotCacheDefinition/Records parts are not written, so pivots are not exported as Excel PivotTables. |
+| Slicers / Timeline | **BLOCKED** | Depends on the Excel pivot cache. |
+| Data Validation, Consolidate, Subtotals, Group/Ungroup rows, Flash Fill, What-If Analysis | **DEFERRED** | Not implemented in this batch; the Calc Data ribbon now carries sort, insert/delete row, Remove Duplicates, Text to Columns and Pivot Summary. |
+| Conditional formatting in XLSX | **DONE** | Rules already round-trip through `dxfs`/`conditionalFormatting` parts (existing test). |
+| Spelling / thesaurus / translate | **BLOCKED** | No local dictionary or translation data ships with the repo. |
+| OMML equations, SmartArt auto-layout | **BLOCKED** | Equation text stays plain text; no SmartArt layout engine. |
+| Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |

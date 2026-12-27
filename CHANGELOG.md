@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-27
+
+### Added
+
+- **Slides shape model:** `Slide.shapes` holds persistent shapes (id, kind, x/y/w/h in slide points, rotation, text, fill, animation preset/start/duration/delay) instantiated from the layout for every layout and both 16:9 and 4:3 decks.
+- **Slides arrange and align:** move, resize, rotate, duplicate, delete, add text box, z-order (front, back, forward, backward), align (left/centre/right/top/middle/bottom) and distribute (horizontal, vertical).
+- **Per-shape animation targeting:** selecting a shape makes the Animations ribbon target that shape id instead of the slide; the PPTX timing tree is written per shape with `spTgt spid` and parsed back into the same shape.
+- **PPTX shape round trip:** shapes are exported with EMU geometry from the model and imported with their ids, kinds and geometry.
+- **Shapes UI:** the Slides inspector lists the slide's shapes with selection, arrange, align, distribute, rotate, duplicate, delete and Deselect; Insert gains a Text Box action.
+- **Calc data tools:** `calc_remove_duplicates`, `calc_text_to_columns`, `PivotSpec` / `pivot_summary` / `calc_add_pivot_sheet` with Sum / Count / Average aggregation, wired to the Data ribbon.
+- **Calc fix:** `set_cell` now preserves a sheet's charts when it rewrites the sheet.
+
+### Changed
+
+- **Version:** bumped to `0.8.0`.
+
+### Tests
+
+- VM suite is now 75 tests (was 72): shape selection/arrange/align/rotate + per-shape animation state, PPTX shape and animation-target round trip, and the Calc data tools.
+
+### Notes
+
+- Grouping and on-canvas drag/resize handles remain deferred/blocked (see `GAP_ANALYSIS.md`).
 ## [0.7.1] - 2026-12-27
 
 ### Added
