@@ -165,7 +165,8 @@ def render(theme_name: str, stars: list[dt.datetime], out_path: Path, logo: Path
     left, right = 112 * s, (WIDTH - 70) * s
     top, bottom = 178 * s, (HEIGHT - 104) * s
     count = max(len(stars), 1)
-    y_max = max(5, ((count + 4) // 5) * 5)
+    step = 1 if count <= 8 else (2 if count <= 20 else (5 if count <= 100 else 10))
+    y_max = max(step * 2, ((int(count * 1.08) + step - 1) // step) * step)
     if not stars:
         t_min = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1)
         t_max = dt.datetime.now(dt.timezone.utc)
@@ -186,10 +187,7 @@ def render(theme_name: str, stars: list[dt.datetime], out_path: Path, logo: Path
         return bottom - value / y_max * (bottom - top)
 
     # Grid + y ticks
-    step = max(1, y_max // 4)
     ticks = list(range(0, y_max + 1, step))
-    if ticks[-1] != y_max:
-        ticks.append(y_max)
     for val in ticks:
         y = y_at(val)
         d.line((left, y, right, y), fill=c["grid"], width=s)
@@ -239,10 +237,9 @@ def render(theme_name: str, stars: list[dt.datetime], out_path: Path, logo: Path
         d.rounded_rectangle((bx, by - 6 * s, lx - 6 * s, by + bh + 8 * s), radius=6 * s, fill=c["accent"])
         d.text((bx + 6 * s, by - 2 * s), badge, font=f_label, fill="#ffffff")
 
-    updated = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     d.text(
         (44 * s, H - 44 * s),
-        f"Generated from GitHub stargazers · updated {updated}",
+        "Generated from GitHub stargazers",
         font=f_foot,
         fill=c["faint"],
     )
