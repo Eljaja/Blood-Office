@@ -46,6 +46,8 @@ fn convert_writer_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs }
     let raw = std.sys.Fs.read(in_path)?
     let doc = if in_ext == "docx" {
         import_docx(raw)?
+    } else if in_ext == "odt" {
+        import_odt(raw)?
     } else if in_ext == "bdoc" {
         let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in .bdoc" } }
         writer_from_json(t)?
@@ -69,6 +71,8 @@ fn convert_calc_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } f
     let raw = std.sys.Fs.read(in_path)?
     let book = if in_ext == "xlsx" {
         import_xlsx(raw)?
+    } else if in_ext == "ods" {
+        import_ods(raw)?
     } else if in_ext == "bsheet" {
         let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in .bsheet" } }
         calc_from_json(t)?
@@ -89,6 +93,8 @@ fn convert_deck_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } f
     let raw = std.sys.Fs.read(in_path)?
     let deck = if in_ext == "pptx" {
         import_pptx(raw)?
+    } else if in_ext == "odp" {
+        import_odp(raw)?
     } else {
         let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in .bslides" } }
         deck_from_json(t)?
@@ -99,10 +105,10 @@ fn convert_deck_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } f
 
 fn convert_any_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, OError } {
     let in_ext = file_ext_lower(in_path)
-    if in_ext == "xlsx" || in_ext == "csv" || in_ext == "tsv" || in_ext == "bsheet" {
+    if in_ext == "xlsx" || in_ext == "ods" || in_ext == "csv" || in_ext == "tsv" || in_ext == "bsheet" {
         return convert_calc_file(in_path, out_path)?
     }
-    if in_ext == "pptx" || in_ext == "bslides" {
+    if in_ext == "pptx" || in_ext == "odp" || in_ext == "bslides" {
         return convert_deck_file(in_path, out_path)?
     }
     return convert_writer_file(in_path, out_path)?
@@ -185,7 +191,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc\n  Calc     .xlsx  .csv  .tsv  .bsheet\n  Slides   .pptx  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
@@ -213,9 +219,11 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         let as_json = args_have_flag(args, "--json")
         let ext = file_ext_lower(path)
         let raw = std.sys.Fs.read(path)?
-        if ext == "docx" || ext == "bdoc" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "html" || ext == "htm" {
+        if ext == "docx" || ext == "bdoc" || ext == "odt" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "html" || ext == "htm" {
             let doc = if ext == "docx" {
                 import_docx(raw)?
+            } else if ext == "odt" {
+                import_odt(raw)?
             } else if ext == "bdoc" {
                 let ts = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8" } }
                 writer_from_json(ts)?
@@ -256,9 +264,11 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
             }
             return .Some(0u8)
         }
-        if ext == "xlsx" || ext == "csv" || ext == "tsv" || ext == "bsheet" {
+        if ext == "xlsx" || ext == "ods" || ext == "csv" || ext == "tsv" || ext == "bsheet" {
             let book = if ext == "xlsx" {
                 import_xlsx(raw)?
+            } else if ext == "ods" {
+                import_ods(raw)?
             } else if ext == "bsheet" {
                 let ts = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8" } }
                 calc_from_json(ts)?
@@ -293,9 +303,11 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
             }
             return .Some(0u8)
         }
-        if ext == "pptx" || ext == "bslides" {
+        if ext == "pptx" || ext == "odp" || ext == "bslides" {
             let deck = if ext == "pptx" {
                 import_pptx(raw)?
+            } else if ext == "odp" {
+                import_odp(raw)?
             } else {
                 let ts = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8" } }
                 deck_from_json(ts)?

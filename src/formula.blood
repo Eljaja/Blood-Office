@@ -819,7 +819,7 @@ priv fn conditional_aggregate_fn(name: str, args: Vec<Vec<FVal>>) -> FVal {
     let mut_count: u64 = 0
     for i in 0..n {
         let v = rng[i].clone()
-        if v.kind != 3 && crit_matches(v, crit.clone()) {
+        if v.kind != 3 && crit_matches(v, crit) {
             mut_count += 1
             let w = paired[i].clone()
             if w.kind != 3 { mut_sum += to_num(w) }
