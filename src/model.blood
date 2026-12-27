@@ -267,6 +267,11 @@ pub struct WriterDoc {
     pub citations: Vec<str> = []
     pub watermark: str = ""
     pub page_color: str = ""
+    /// Layout controls that round-trip through `w:sectPr`.
+    pub columns: u64 = 1
+    pub page_border: str = ""
+    pub line_numbers: bool = false
+    pub hyphenation: bool = false
 }
 
 pub fn style_default_size(style: str) -> u64 {

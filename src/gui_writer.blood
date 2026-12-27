@@ -107,6 +107,13 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
             tool_btn(mut v, s.dark_mode, "or-l", "Landscape", s.writer.orientation == "landscape", .WOrientation("landscape"))
             tool_btn(mut v, s.dark_mode, "mg-", "Margins −", false, .WMarginStep(-180))
             tool_btn(mut v, s.dark_mode, "mg+", "Margins +", false, .WMarginStep(180))
+            vsep(mut v, s.dark_mode, "lvs4")
+            tool_btn(mut v, s.dark_mode, "col-1", "1 Col", s.writer.columns == 1u64, .WColumns(1))
+            tool_btn(mut v, s.dark_mode, "col-2", "2 Col", s.writer.columns == 2u64, .WColumns(2))
+            tool_btn(mut v, s.dark_mode, "col-3", "3 Col", s.writer.columns == 3u64, .WColumns(3))
+            tool_btn(mut v, s.dark_mode, "pgb", "Page Border", !s.writer.page_border.is_empty(), .WPageBorder(s.writer.page_border.is_empty()))
+            tool_btn(mut v, s.dark_mode, "lnum", "Line Numbers", s.writer.line_numbers, .WLineNumbers(!s.writer.line_numbers))
+            tool_btn(mut v, s.dark_mode, "hyph", "Hyphenation", s.writer.hyphenation, .WHyphenation(!s.writer.hyphenation))
         } else if s.ribbon_tab == "Review" {
             tool_btn(mut v, s.dark_mode, "wtrk", "Track Changes", s.track_changes, .WToggleTrackChanges)
             tool_btn(mut v, s.dark_mode, "wacc", "Accept All", false, .WAcceptRevisions)

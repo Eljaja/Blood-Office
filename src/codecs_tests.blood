@@ -460,3 +460,52 @@ test "pdf unsupported characters are reported" {
     assert rep.unsupported == 2
     assert rep.bytes.len() > 100
 }
+
+test "docx roundtrip keeps layout controls and watermark" {
+    let src = writer_sample()
+    src.columns = 2u64
+    src.page_border = "2F80ED"
+    src.line_numbers = true
+    src.watermark = "DRAFT"
+    src.page_color = "EEF2FF"
+    let bytes = export_docx(src)?
+    let arch = zip.Archive.from_bytes(bytes.clone())?
+    let doc_xml = std.text.from_utf8_lossy((zip_read_bytes(arch, "word/document.xml") ?? []).view_of())
+    assert std.text.contains(doc_xml, "<w:cols w:num=\"2\"")
+    assert std.text.contains(doc_xml, "<w:pgBorders")
+    assert std.text.contains(doc_xml, "<w:lnNumType")
+    assert std.text.contains(doc_xml, "<w:background w:color=\"EEF2FF\"/>")
+    let hdr_xml = std.text.from_utf8_lossy((zip_read_bytes(arch, "word/header1.xml") ?? []).view_of())
+    assert std.text.contains(hdr_xml, "DRAFT")
+    let back = import_docx(bytes)?
+    assert back.columns == 2u64
+    assert back.page_border == "2F80ED"
+    assert back.line_numbers
+    assert back.page_color == "EEF2FF"
+}
+
+test "mail merge runs records from csv to docx and pdf" {
+    let csv = "Name,Total\nAcme,10\nGlobex,25\n"
+    let rows = parse_csv_rows(csv, ',')
+    let doc = WriterDoc { title: "Invoice {Name}", paragraphs: [WPara { text: "Invoice for {Name}: {Total}" }] }
+    let fields: Vec<str> = [rows[0][0].clone(), rows[0][1].clone()]
+    let merged_docx = 0u64
+    let merged_pdf = 0u64
+    for r in 1..rows.len() {
+        let rec = rows[r].clone()
+        let out = writer_merge_template(doc, fields, rec)
+        let dx = export_docx(out.clone())?
+        let back = import_docx(dx)?
+        let want = "Invoice for ${rec[0]}: ${rec[1]}"
+        if back.paragraphs[0].text == want { merged_docx = merged_docx + 1u64 }
+        let pdf_bytes = export_pdf(out)
+        let pdf_doc = pdf.parse_doc(pdf_bytes)?
+        let pages = pdf.collect_pages(pdf_bytes, mut pdf_doc)?
+        let buf = std.bytes.Bytes.new()
+        pdf.extract_all_text(pdf_bytes, mut pdf_doc, pages.view_of(), mut buf)?
+        let text = buf.to_str() ?? ""
+        if text.contains("Invoice for ${rec[0]}: ${rec[1]}") { merged_pdf = merged_pdf + 1u64 }
+    }
+    assert merged_docx == 2u64
+    assert merged_pdf == 2u64
+}

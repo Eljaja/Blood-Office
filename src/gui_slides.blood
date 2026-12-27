@@ -479,6 +479,10 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                     sec_btn(mut v, s.dark_mode, "shp-group", "Group", .ShapeGroup)
                     sec_btn(mut v, s.dark_mode, "shp-ungroup", "Ungroup", .ShapeUngroup)
                 }
+                v.row("shp-gsc", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-gsmall", "Group −", .ShapeGroupScale(false))
+                    sec_btn(mut v, s.dark_mode, "shp-gbig", "Group +", .ShapeGroupScale(true))
+                }
             }
             if s.shape_sel.len() > 0 {
                 let pick = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), s.shape_sel[0])

@@ -91,3 +91,41 @@ test "slide table shape cells ignore non-table shapes" {
     let empty = Shape { id: 2u64, kind: "table" }
     assert shape_table_cells(empty).len() == 0u64
 }
+
+test "group scale transforms children about their centre" {
+    let sl = slide_blank("Group", "blank")
+    let sl1 = shape_add_text(sl, "16:9", "A")
+    let sl2 = shape_add_text(sl1, "16:9", "B")
+    let shapes = slide_shapes(sl2.clone(), "16:9")
+    let id1 = shapes[0].id
+    let id2 = shapes[1].id
+    let grouped = shape_group(sl2, "16:9", [id1, id2])
+    let g = shape_by_id(grouped.clone(), "16:9", id1).group
+    assert g > 0u64
+    let before = shape_group_bounds(grouped.clone(), "16:9", g) ?? (0.0, 0.0, 0.0, 0.0)
+    let scaled = shape_group_scale(grouped.clone(), "16:9", g, 2.0)
+    let after = shape_group_bounds(scaled.clone(), "16:9", g) ?? (0.0, 0.0, 0.0, 0.0)
+    assert after.2 > before.2
+    assert after.3 > before.3
+    assert shape_by_id(scaled.clone(), "16:9", id1).w > shape_by_id(grouped.clone(), "16:9", id1).w
+    let moved = shape_group_move(grouped.clone(), "16:9", g, 12.0, 8.0)
+    let mb = shape_group_bounds(moved, "16:9", g) ?? (0.0, 0.0, 0.0, 0.0)
+    assert mb.0 == before.0 + 12.0
+    assert mb.1 == before.1 + 8.0
+    assert shape_group_bounds(grouped, "16:9", 0u64) is .None
+}
+
+test "pptx export crops fill-mode pictures and leaves fit-mode alone" {
+    let png = solid_png(4u32, 1u32, 200u8, 40u8, 60u8)?
+    let pic = Shape { id: 20u64, kind: "picture", x: 60.0, y: 40.0, w: 400.0, h: 225.0, data: png, crop: "fit" }
+    assert pptx_crop_src_rect(pic.clone()).is_empty()
+    let fill_pic = Shape { id: 21u64, kind: "picture", x: 60.0, y: 40.0, w: 400.0, h: 225.0, data: pic.data.clone(), crop: "fill" }
+    let rect = pptx_crop_src_rect(fill_pic.clone())
+    assert rect.starts_with("<a:srcRect l=\"")
+    let d = Deck { title: "Crop", slides: [Slide { title: "Crop", shapes: [fill_pic] }] }
+    let bytes = export_pptx(d)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    let raw = zip_read_bytes(arch, "ppt/slides/slide1.xml") ?? []
+    let txt = std.text.from_utf8_lossy(raw.view_of())
+    assert std.text.contains(txt, "<a:srcRect l=\"")
+}

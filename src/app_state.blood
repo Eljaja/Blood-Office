@@ -72,6 +72,10 @@ pub enum Msg {
     WDrawToggle
     WInkClear
     WPageColor(str)
+    WColumns(u64)
+    WPageBorder(bool)
+    WLineNumbers(bool)
+    WHyphenation(bool)
     WWatermarkInput(str)
     WFootnoteInput(str)
     WInsertFootnote
@@ -209,6 +213,7 @@ pub enum Msg {
     ShapeAddText
     ShapeGroup
     ShapeUngroup
+    ShapeGroupScale(bool)
     ShapeAddTable
     ShapeAddPicture
     ShapeCellInput(u64, u64, u64, str)
@@ -594,6 +599,10 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WPen(nm) => { s.w_pen = nm; s.w_draw = true }
         .WDrawToggle => { s.w_draw = !s.w_draw }
         .WInkClear => { s.w_draw = false; s.status = "Writer ink cleared." }
+        .WColumns(n) => { s.writer.columns = if n < 1u64 { 1u64 } else { if n > 3u64 { 3u64 } else { n } }; s.w_dirty = true; s.status = "Page columns: ${s.writer.columns}." }
+        .WPageBorder(on) => { s.writer.page_border = if on { "2F80ED" } else { "" }; s.w_dirty = true; s.status = if on { "Page border added." } else { "Page border removed." } }
+        .WLineNumbers(on) => { s.writer.line_numbers = on; s.w_dirty = true; s.status = if on { "Line numbers on." } else { "Line numbers off." } }
+        .WHyphenation(on) => { s.writer.hyphenation = on; s.w_dirty = true; s.status = if on { "Automatic hyphenation on." } else { "Automatic hyphenation off." } }
         .WPageColor(hex) => {
             w_snapshot(mut s)
             s.writer.page_color = hex
@@ -1218,7 +1227,12 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
                 s_snapshot(mut s)
                 let sl = s.slides.slides[s.slides.active].clone()
-                s.slides.slides[s.slides.active] = shape_move(sl, s.slides.size.clone(), s.shape_sel.clone(), dx.to_f64() * 6.0, dy.to_f64() * 6.0)
+                let first = shape_by_id(sl.clone(), s.slides.size.clone(), s.shape_sel[0])
+                if first.group > 0u64 {
+                    s.slides.slides[s.slides.active] = shape_group_move(sl, s.slides.size.clone(), first.group, dx.to_f64() * 6.0, dy.to_f64() * 6.0)
+                } else {
+                    s.slides.slides[s.slides.active] = shape_move(sl, s.slides.size.clone(), s.shape_sel.clone(), dx.to_f64() * 6.0, dy.to_f64() * 6.0)
+                }
                 s.s_dirty = true
             }
         }
@@ -1258,6 +1272,21 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.slides.slides[s.slides.active] = shape_group(sl, s.slides.size.clone(), s.shape_sel.clone())
                 s.s_dirty = true
                 s.status = "Shapes grouped."
+            }
+        }
+        .ShapeGroupScale(grow) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                let sl = s.slides.slides[s.slides.active].clone()
+                let first = shape_by_id(sl.clone(), s.slides.size.clone(), s.shape_sel[0])
+                if first.group > 0u64 {
+                    s_snapshot(mut s)
+                    let factor = if grow { 1.1 } else { 0.9 }
+                    s.slides.slides[s.slides.active] = shape_group_scale(sl, s.slides.size.clone(), first.group, factor)
+                    s.s_dirty = true
+                    s.status = if grow { "Group scaled up 10%." } else { "Group scaled down 10%." }
+                } else {
+                    s.status = "Group the shapes first to scale them together."
+                }
             }
         }
         .ShapeUngroup => {

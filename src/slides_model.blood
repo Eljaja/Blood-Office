@@ -570,6 +570,77 @@ pub fn shape_add_table(sl: Slide, size: str, rows: u64, cols: u64) -> Slide {
     out
 }
 
+/// Bounding box (x, y, w, h) of every shape in a group, or `.None` when the group is empty.
+pub fn shape_group_bounds(sl: Slide, size: str, group_id: u64) -> Option<(f64, f64, f64, f64)> {
+    if group_id == 0u64 { return .None }
+    let shapes = slide_shapes(sl, size)
+    let found = false
+    let minx = 0.0
+    let miny = 0.0
+    let maxx = 0.0
+    let maxy = 0.0
+    for i in 0..shapes.len() {
+        if shapes[i].group == group_id {
+            let x = shapes[i].x
+            let y = shapes[i].y
+            let w = shapes[i].w
+            let h = shapes[i].h
+            if !found {
+                minx = x
+                miny = y
+                maxx = x + w
+                maxy = y + h
+                found = true
+            } else {
+                if x < minx { minx = x }
+                if y < miny { miny = y }
+                if x + w > maxx { maxx = x + w }
+                if y + h > maxy { maxy = y + h }
+            }
+        }
+    }
+    if !found { return .None }
+    .Some((minx, miny, maxx - minx, maxy - miny))
+}
+
+/// Scales every shape of a group about the group's centre, so children keep their
+/// relative layout while the whole group grows or shrinks.
+pub fn shape_group_scale(sl: Slide, size: str, group_id: u64, factor: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if group_id == 0u64 || factor <= 0.0 { return out }
+    let bounds = shape_group_bounds(out.clone(), size, group_id)
+    if bounds is .Some(b) {
+        let cx = b.0 + b.2 / 2.0
+        let cy = b.1 + b.3 / 2.0
+        for i in 0..out.shapes.len() {
+            if out.shapes[i].group == group_id {
+                let x = out.shapes[i].x
+                let y = out.shapes[i].y
+                let w = out.shapes[i].w
+                let h = out.shapes[i].h
+                out.shapes[i].w = w * factor
+                out.shapes[i].h = h * factor
+                out.shapes[i].x = cx + (x - cx) * factor
+                out.shapes[i].y = cy + (y - cy) * factor
+            }
+        }
+    }
+    out
+}
+
+/// Moves every shape of a group by the same offset.
+pub fn shape_group_move(sl: Slide, size: str, group_id: u64, dx: f64, dy: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if group_id == 0u64 { return out }
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].group == group_id {
+            out.shapes[i].x = out.shapes[i].x + dx
+            out.shapes[i].y = out.shapes[i].y + dy
+        }
+    }
+    out
+}
+
 pub fn shape_set_cell(sl: Slide, size: str, id: u64, row: u64, col: u64, text: str) -> Slide {
     let out = slide_ensure_shapes(sl, size)
     for i in 0..out.shapes.len() {

@@ -68,12 +68,35 @@ pub fn image_ext(data: Vec<u8>) -> str {
     "png"
 }
 
+/// DrawingML crop rectangle for a picture whose crop mode is `fill`/`crop`: center-crops
+/// the source bitmap to the shape's aspect so PowerPoint shows the same framing as the
+/// canvas mosaic. Modes such as `fit` stretch the whole bitmap (empty srcRect).
+pub fn pptx_crop_src_rect(sh: Shape) -> str {
+    if sh.crop != "fill" && sh.crop != "crop" { return "" }
+    if sh.w <= 0.0 || sh.h <= 0.0 { return "" }
+    let box_aspect = sh.w / sh.h
+    if shape_picture(sh.clone()) is .Some(px) {
+        if px.w == 0u64 || px.h == 0u64 { return "" }
+        let pic_aspect = px.w.to_f64() / px.h.to_f64()
+        if pic_aspect > box_aspect {
+            let keep = box_aspect / pic_aspect
+            let cut = ((1.0 - keep) / 2.0 * 100000.0).to_u64()
+            return "<a:srcRect l=\"${cut}\" r=\"${cut}\"/>"
+        }
+        let keep = pic_aspect / box_aspect
+        let cut = ((1.0 - keep) / 2.0 * 100000.0).to_u64()
+        return "<a:srcRect t=\"${cut}\" b=\"${cut}\"/>"
+    }
+    ""
+}
+
 fn pptx_picture_xml(sh: Shape, rid: str) -> str {
     let x = (sh.x * 12700.0).to_u64()
     let y = (sh.y * 12700.0).to_u64()
     let cx = (sh.w * 12700.0).to_u64()
     let cy = (sh.h * 12700.0).to_u64()
-    "<p:pic><p:nvPicPr><p:cNvPr id=\"${sh.id}\" name=\"Picture ${sh.id}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"${rid}\"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x=\"${x}\" y=\"${y}\"/><a:ext cx=\"${cx}\" cy=\"${cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>"
+    let crop_xml = pptx_crop_src_rect(sh.clone())
+    "<p:pic><p:nvPicPr><p:cNvPr id=\"${sh.id}\" name=\"Picture ${sh.id}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed=\"${rid}\"/>${crop_xml}<a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr><a:xfrm><a:off x=\"${x}\" y=\"${y}\"/><a:ext cx=\"${cx}\" cy=\"${cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></p:spPr></p:pic>"
 }
 
 fn pptx_table_xml(sh: Shape) -> str {

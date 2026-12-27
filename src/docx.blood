@@ -147,21 +147,45 @@ fn docx_table_xml(t: WTable) -> str {
     out.to_str() ?? ""
 }
 
+fn docx_pg_borders(hex: str) -> str {
+    if hex.is_empty() { return "" }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<w:pgBorders w:offsetFrom=\"page\">")
+    for side in ["top", "left", "bottom", "right"] {
+        out.push_str("<w:${side} w:val=\"single\" w:sz=\"12\" w:space=\"24\" w:color=\"${hex}\"/>")
+    }
+    out.push_str("</w:pgBorders>")
+    out.to_str() ?? ""
+}
+
 fn docx_page_xml(doc: WriterDoc) -> str {
     let landscape = doc.orientation == "landscape"
     let pw = if landscape { "16838" } else { "11906" }
     let ph = if landscape { "11906" } else { "16838" }
-    let hdr = if doc.header != "" { "<w:headerReference w:type=\"default\" r:id=\"rId3\"/>" } else { "" }
+    let has_hdr = doc.header != "" || doc.watermark != ""
+    let hdr = if has_hdr { "<w:headerReference w:type=\"default\" r:id=\"rId3\"/>" } else { "" }
     let ftr = if doc.footer != "" { "<w:footerReference w:type=\"default\" r:id=\"rId4\"/>" } else { "" }
-    "<w:sectPr>${hdr}${ftr}<w:pgSz w:w=\"${pw}\" w:h=\"${ph}\"/><w:pgMar w:top=\"${doc.margin_top}\" w:right=\"${doc.margin_right}\" w:bottom=\"${doc.margin_bottom}\" w:left=\"${doc.margin_left}\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>"
+    let cols = if doc.columns > 1u64 { "<w:cols w:num=\"${doc.columns}\" w:space=\"720\"/>" } else { "" }
+    let border = docx_pg_borders(doc.page_border.clone())
+    let lnum = if doc.line_numbers { "<w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/>" } else { "" }
+    "<w:sectPr>${hdr}${ftr}<w:pgSz w:w=\"${pw}\" w:h=\"${ph}\"/><w:pgMar w:top=\"${doc.margin_top}\" w:right=\"${doc.margin_right}\" w:bottom=\"${doc.margin_bottom}\" w:left=\"${doc.margin_left}\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>${cols}${border}${lnum}</w:sectPr>"
 }
 
 fn docx_document_xml(doc: WriterDoc, body_text: str) -> str {
-    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}${docx_page_xml(doc)}</w:body></w:document>"
+    let bg = if doc.page_color.is_empty() { "" } else { "<w:background w:color=\"${doc.page_color}\"/>" }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:v=\"urn:schemas-microsoft-com:vml\">${bg}<w:body>${body_text}${docx_page_xml(doc)}</w:body></w:document>"
 }
 
-fn docx_hf_xml(text: str) -> str {
-    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:r><w:t xml:space=\"preserve\">${xml_escape(text)}</w:t></w:r></w:p></w:hdr>"
+fn docx_watermark_pict(text: str) -> str {
+    if text.is_empty() { return "" }
+    let shape = "<v:shape id=\"WaterMarkObject\" type=\"#_x0000_t136\" style=\"position:absolute;width:468pt;height:117pt;rotation:315;z-index:-251657216\" fillcolor=\"silver\" stroked=\"f\"><v:fill opacity=\"0.5\"/><v:textpath style=\"font-family:Calibri;font-size:1pt\" string=\"${xml_escape(text)}\"/></v:shape>"
+    "<w:p><w:pPr><w:pStyle w:val=\"Header\"/></w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:pict>${shape}</w:pict></w:r></w:p>"
+}
+
+fn docx_hf_xml(doc: WriterDoc) -> str {
+    let mark = docx_watermark_pict(doc.watermark.clone())
+    let line = if doc.header.is_empty() { "" } else { "<w:p><w:r><w:t xml:space=\"preserve\">${xml_escape(doc.header)}</w:t></w:r></w:p>" }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:v=\"urn:schemas-microsoft-com:vml\">${line}${mark}</w:hdr>"
 }
 
 fn docx_ftr_xml(text: str) -> str {
@@ -205,11 +229,12 @@ fn docx_package(doc: WriterDoc, document_xml: str) -> Vec<u8> fails { OError } {
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/><!--HF-->
 """
-    let ct_mid = ct_head.replace("<!--HF-->", if doc.header != "" && doc.footer != "" { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else if doc.header != "" { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>" } else if doc.footer != "" { "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else { "" })
+    let has_hdr = doc.header != "" || doc.watermark != ""
+    let ct_mid = ct_head.replace("<!--HF-->", if has_hdr && doc.footer != "" { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else if has_hdr { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>" } else if doc.footer != "" { "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else { "" })
     let ct_fn = if doc.footnotes.len() > 0 { "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>" } else { "" }
     let ct_clean = ct_mid.replace("<!--HF-->", "${ct_fn}")
     let content_types = "${ct_clean}</Types>"
-    let rels_mid = rels_head.replace("<!--HF-->", if doc.header != "" && doc.footer != "" { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else if doc.header != "" { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>" } else if doc.footer != "" { "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else { "" })
+    let rels_mid = rels_head.replace("<!--HF-->", if has_hdr && doc.footer != "" { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else if has_hdr { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>" } else if doc.footer != "" { "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else { "" })
     let rel_fn = if doc.footnotes.len() > 0 { "<Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>" } else { "" }
     let rels_clean = rels_mid.replace("<!--HF-->", "${rel_fn}")
     let doc_rels = "${rels_clean}</Relationships>"
@@ -221,7 +246,7 @@ fn docx_package(doc: WriterDoc, document_xml: str) -> Vec<u8> fails { OError } {
     entries.push(ZipEntryText { path: "word/document.xml", text: document_xml.clone() })
     entries.push(ZipEntryText { path: "word/styles.xml", text: docx_styles_xml() })
     entries.push(ZipEntryText { path: "word/numbering.xml", text: docx_numbering_xml() })
-    if doc.header != "" { entries.push(ZipEntryText { path: "word/header1.xml", text: docx_hf_xml(doc.header.clone()) }) }
+    if has_hdr { entries.push(ZipEntryText { path: "word/header1.xml", text: docx_hf_xml(doc.clone()) }) }
     if doc.footer != "" { entries.push(ZipEntryText { path: "word/footer1.xml", text: docx_ftr_xml(doc.footer.clone()) }) }
     if doc.footnotes.len() > 0 { entries.push(ZipEntryText { path: "word/footnotes.xml", text: docx_footnotes_xml(doc.clone()) }) }
     entries.push(ZipEntryText { path: "word/_rels/document.xml.rels", text: doc_rels })
@@ -474,6 +499,11 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let cell_text = std.bytes.Bytes.new()
     let cell_bold = false
     let page_landscape = false
+    let page_cols: u64 = 1
+    let page_border = ""
+    let page_lnum = false
+    let page_bg = ""
+    let in_pgb = false
     let pg_mt: u64 = 1440
     let pg_mr: u64 = 1440
     let pg_mb: u64 = 1440
@@ -664,6 +694,21 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                     pg_mr = std.num.parse_u64(xml_attr(buf, token, "right")) ?? 1440
                     pg_mb = std.num.parse_u64(xml_attr(buf, token, "bottom")) ?? 1440
                     pg_ml = std.num.parse_u64(xml_attr(buf, token, "left")) ?? 1440
+                } else if (is_start || is_empty) && token.named(buf, "cols") {
+                    let num = std.num.parse_u64(xml_attr(buf, token, "num")) ?? 1
+                    if num > 0u64 { page_cols = num }
+                } else if is_start && token.named(buf, "pgBorders") {
+                    in_pgb = true
+                } else if (is_start || is_empty) && in_pgb && token.named(buf, "top") {
+                    let col = xml_attr(buf, token, "color")
+                    if page_border.is_empty() && col != "" { page_border = col }
+                } else if is_end && token.named(buf, "pgBorders") {
+                    in_pgb = false
+                } else if (is_start || is_empty) && token.named(buf, "lnNumType") {
+                    page_lnum = true
+                } else if (is_start || is_empty) && token.named(buf, "background") {
+                    let col = xml_attr(buf, token, "color")
+                    if col != "" { page_bg = col }
                 }
             }
             .NeedMore => break
@@ -678,6 +723,6 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let hdr_text = docx_hf_part_text(raw, "word/header1.xml")
     let ftr_text = docx_hf_part_text(raw, "word/footer1.xml")
     let fn_texts = docx_footnotes_text(raw)
-    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras, src_zip: zip_buf.into_vec(), src_prefix: src_prefix, src_suffix: src_suffix, orientation: if page_landscape { "landscape" } else { "portrait" }, margin_top: pg_mt, margin_right: pg_mr, margin_bottom: pg_mb, margin_left: pg_ml, header: hdr_text, footer: ftr_text, footnotes: fn_texts, citations: citations }
+    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras, src_zip: zip_buf.into_vec(), src_prefix: src_prefix, src_suffix: src_suffix, orientation: if page_landscape { "landscape" } else { "portrait" }, margin_top: pg_mt, margin_right: pg_mr, margin_bottom: pg_mb, margin_left: pg_ml, header: hdr_text, footer: ftr_text, footnotes: fn_texts, citations: citations, page_color: page_bg, columns: page_cols, page_border: page_border, line_numbers: page_lnum }
 }
 
