@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "GIT_TERMINAL_PROMPT=0"
 cd /d "%~dp0.." || exit /b 1
 
 set "PY="
