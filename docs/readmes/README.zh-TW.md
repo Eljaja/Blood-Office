@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![發行](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![下載次數](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![授權條款：MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![專案網站](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![發行](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![下載次數](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![授權條款：MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.22](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![專案網站](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **一款使用 [Blood](https://github.com/anomalyco/blood) 程式語言編寫的原生桌面辦公套件——包含 Writer、Calc 與 Slides 三大元件。**
 
@@ -20,7 +20,7 @@
 [**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [**繁體中文**](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="在 X 上追蹤我們"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="在 X 上追蹤我們"></a>
 </p>
 
 Blood Office 在單一 GPU 加速視窗中執行三個完整的文件工作室，建構於 Blood 自有的 `ui` / `ui.app` / `ui.desktop` 套件之上（Windows 上為 Win32 + Direct3D 12 + DirectWrite）。文件模型、試算表公式引擎、OpenXML 編解碼器、CSV/Markdown 支援以及 PDF 1.4 寫入器全都是純 Blood 原始碼檔案——應用程式中不含 Electron，沒有瀏覽器引擎，也沒有 C# 或 Python 執行階段。

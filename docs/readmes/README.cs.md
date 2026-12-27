@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Vydání](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Stažení](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Licence: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Stránka projektu](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Vydání](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Stažení](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Licence: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.22](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Stránka projektu](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Nativní kancelářský balík pro desktop — Writer, Calc a Slides — napsaný v programovacím jazyce [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,7 +20,7 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [**Čeština**](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Sledujte nás na X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Sledujte nás na X"></a>
 </p>
 
 Blood Office provozuje tři plná studia dokumentů v jednom okně s akcelerací GPU, postavená na vlastních balíčcích Blood `ui` / `ui.app` / `ui.desktop` (Win32 + Direct3D 12 + DirectWrite ve Windows). Modely dokumentů, formulový engine tabulkového kalkulátoru, kodeky OpenXML, podpora CSV/Markdown i zapisovač PDF 1.4 jsou čisté zdrojové soubory Blood — žádný Electron, žádný prohlížečový engine, žádné prostředí C# ani Python v aplikaci.

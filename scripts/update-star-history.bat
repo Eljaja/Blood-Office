@@ -27,7 +27,11 @@ if errorlevel 1 (
   exit /b 1
 )
 
-git add docs\assets\star-history-dark.png docs\assets\star-history-light.png || exit /b 1
+echo [star-history] Refreshing repository badges...
+%PY% scripts\repo_badges.py
+if errorlevel 1 echo [star-history] Warning: badge refresh failed; keeping existing badges.
+
+git add docs\assets\star-history-dark.png docs\assets\star-history-light.png docs\assets\badges || exit /b 1
 git diff --cached --quiet
 if not errorlevel 1 (
   echo [star-history] Up to date; no commit needed.
@@ -35,7 +39,7 @@ if not errorlevel 1 (
 )
 
 echo [star-history] Star count changed; committing and pushing...
-git commit -m "chore: refresh star history image [skip ci]" || exit /b 1
+git commit -m "chore: refresh star history image and badges [skip ci]" || exit /b 1
 git pull --rebase --autostash origin main
 if errorlevel 1 (
   git rebase --abort >nul 2>nul

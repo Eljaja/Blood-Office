@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Veröffentlichung](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Lizenz: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Projektwebsite](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Veröffentlichung](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Lizenz: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.22](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Projektwebsite](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Eine native Desktop-Office-Suite — Writer, Calc und Slides — geschrieben in der Programmiersprache [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,7 +20,7 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [**Deutsch**](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Folge uns auf X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Folge uns auf X"></a>
 </p>
 
 Blood Office betreibt drei vollwertige Dokumenten-Studios in einem einzigen GPU-beschleunigten Fenster auf Basis von Bloods eigenen Paketen `ui` / `ui.app` / `ui.desktop` (Win32 + Direct3D 12 + DirectWrite unter Windows). Dokumentenmodelle, die Formel-Engine der Tabellenkalkulation, OpenXML-Codecs, CSV/Markdown-Unterstützung und der PDF-1.4-Writer sind reine Blood-Quelldateien — kein Electron, keine Browser-Engine, keine C#- oder Python-Runtime in der App.
