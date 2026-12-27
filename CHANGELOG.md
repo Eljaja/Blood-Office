@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Writer formatting:** strikethrough, subscript/superscript, highlight colour, font family, left indent, and line spacing — modelled on `WPara` (`strike`, `vert`, `highlight`, `font`, `indent_left`, `indent_right`, `indent_first`, `line`), exported as `w:strike`/`w:vertAlign`/`w:shd`/`w:rFonts`/`w:ind`/`w:spacing`, imported back, and wired to ribbon/inspector controls plus a Clear Formatting action.
 
+- **Local search (CLI):** `blood-office search <dir> <query>` scans a folder's `.docx`/`.xlsx`/`.pptx`/`.md`/`.txt`/`.csv`/`.html`/native files, extracts their text, and returns JSON hit counts per file. New `src/search.blood` with `count_occurrences`, `extract_search_text`, and `search_ext_supported`.
 - **CLI parity additions:** `blood-office create doc|sheet|slides <out> [title]` writes a blank document, spreadsheet, or deck in the extension's format, and `blood-office slides audit <file>` reports empty titles, over-long bodies, and missing speaker notes as JSON. Help text updated.
 - **Writer mail-merge preview:** a new Mailings ribbon tab opens a modal that loads a recipients CSV, steps through records, and shows the merged document text per record via `writer_merge_template`; `State` gains `mm_path`, `mm_rec`, `mm_records`.
 - **Calc charts in XLSX:** native bar, line, and pie charts now export as real `xl/charts/chartN.xml` with a drawing anchor, drawing rels, and worksheet `<drawing>` reference (openpyxl loads the workbook), alongside the existing `.bsheet` persistence.
@@ -25,7 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Tests
 
-- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (58 tests, up from 46).
+- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (59 tests, up from 46).
 
 ## [0.5.0] - 2026-12-27
 

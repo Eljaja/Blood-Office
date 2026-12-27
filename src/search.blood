@@ -1,0 +1,52 @@
+namespace office
+
+/// Counts non-overlapping case-insensitive occurrences of `needle` in `hay`.
+pub fn count_occurrences(hay: str, needle: str) -> u64 {
+    if needle.is_empty() || hay.len() < needle.len() { return 0 }
+    let hits: u64 = 0
+    let i: u64 = 0
+    while i + needle.len() <= hay.len() {
+        if hay[i..i + needle.len()] == needle {
+            hits += 1
+            i += needle.len()
+        } else {
+            i += 1
+        }
+    }
+    hits
+}
+
+/// Extracts searchable text from a file of a supported extension.
+pub fn extract_search_text(ext: str, raw: Vec<u8>) -> str {
+    if ext == "docx" {
+        let doc = import_docx(raw) catch { OError.Invalid { .. } => return "" }
+        return writer_plain_text(doc)
+    }
+    if ext == "xlsx" {
+        let book = import_xlsx(raw) catch { OError.Invalid { .. } => return "" }
+        let out = std.bytes.Bytes.new()
+        for sh_i in 0..book.sheets.len() {
+            for c in book.sheets[sh_i].cells { out.push_str(c.raw.clone()); out.push_str(" ") }
+            out.push_str(" ")
+        }
+        return out.to_str() ?? ""
+    }
+    if ext == "pptx" {
+        let deck = import_pptx(raw) catch { OError.Invalid { .. } => return "" }
+        let out = std.bytes.Bytes.new()
+        for sl in deck.slides {
+            out.push_str(sl.title.clone())
+            out.push_str(" ")
+            out.push_str(sl.body.clone())
+            out.push_str(" ")
+            out.push_str(sl.notes.clone())
+            out.push_str(" ")
+        }
+        return out.to_str() ?? ""
+    }
+    std.text.from_utf8_lossy(raw.view_of())
+}
+
+pub fn search_ext_supported(ext: str) -> bool {
+    ext == "docx" || ext == "xlsx" || ext == "pptx" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "csv" || ext == "tsv" || ext == "html" || ext == "htm" || ext == "bdoc" || ext == "bsheet" || ext == "bslides"
+}

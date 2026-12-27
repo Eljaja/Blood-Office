@@ -337,3 +337,19 @@ test "deck audit flags empty titles and missing notes" {
     assert issues[0].contains("slide 2: empty title")
     assert issues[1].contains("slide 2: missing speaker notes")
 }
+
+test "search counts occurrences and extracts text from files" {
+    assert count_occurrences("the cat sat on the mat", "the") == 2
+    assert count_occurrences("abcabc", "abc") == 2
+    assert count_occurrences("aaa", "aa") == 1
+    assert count_occurrences("", "a") == 0
+    assert count_occurrences("aaa", "") == 0
+    assert search_ext_supported("docx")
+    assert !search_ext_supported("exe")
+    let bytes = export_docx(writer_sample())?
+    let txt = extract_search_text("docx", bytes)
+    assert txt.contains("Blood Office Manifesto")
+    let md = extract_search_text("md", std.bytes.of_str("# Hello
+world"))
+    assert md.contains("Hello")
+}
