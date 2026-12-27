@@ -38,3 +38,33 @@ test "mcp handle initialize tools and errors" {
     let note = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")
     assert note is .None
 }
+
+test "chart points add remove and bsheet roundtrip" {
+    let book = calc_sample()
+    let pts = chart_points(book, 0, Chart { kind: "bar", title: "Sales", range: "A2:D6" })
+    assert pts.len() > 0
+    let applied = apply_sheet_ops(mut book, "[{\"op\":\"add_chart\",\"sheet\":0,\"kind\":\"pie\",\"range\":\"A2:D6\",\"title\":\"Mix\"},{\"op\":\"add_chart\",\"sheet\":0,\"kind\":\"line\",\"range\":\"D2:D6\"},{\"op\":\"remove_chart\",\"sheet\":0,\"index\":0}]")?
+    assert applied == 3
+    assert book.sheets[0].charts.len() == 1
+    assert book.sheets[0].charts[0].kind == "line"
+    let json = calc_to_json(book)
+    assert json.contains("\"charts\"")
+    let back = calc_from_json(json)?
+    assert back.sheets[0].charts.len() == 1
+    assert back.sheets[0].charts[0].range == "D2:D6"
+}
+
+test "old bsheet json without charts still decodes" {
+    let legacy = "{\"title\":\"Legacy\",\"sheets\":[{\"name\":\"S1\",\"cells\":[{\"row\":0,\"col\":0,\"raw\":\"5\"}],\"rules\":[]}],\"active\":0}"
+    let book = calc_from_json(legacy)?
+    assert book.sheets[0].name == "S1"
+    assert book.sheets[0].charts.len() == 0
+}
+
+test "agent skill markdown embeds cli and mcp surface" {
+    let md = agent_skill_md()
+    assert md.contains("docs_compare")
+    assert md.contains("blood-office mcp")
+    assert md.contains("docs read")
+    assert md.len() > 4000
+}

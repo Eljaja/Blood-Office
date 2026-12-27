@@ -21,10 +21,18 @@ pub struct CondRule {
 }
 
 @derive(std.Json, Eq)
+pub struct Chart {
+    pub kind: str = "bar"
+    pub title: str = ""
+    pub range: str = "A1:B4"
+}
+
+@derive(std.Json, Eq)
 pub struct Sheet {
     pub name: str = "Sheet1"
     pub cells: Vec<Cell> = []
     pub rules: Vec<CondRule> = []
+    pub charts: Vec<Chart> = []
 }
 
 /// Parses a rule threshold; 9.0e300 marks "not a number" (rules never use it).
@@ -40,6 +48,57 @@ pub fn rule_matches(rule: CondRule, raw: str) -> bool {
     if rule.op == "lt" { return v < rule.value }
     if rule.op == "eq" { return v == rule.value }
     v > rule.value
+}
+
+/// Numeric (label, value) points for a chart's A1:D5 range. A two-column
+/// range uses the first column as labels and the second as values; a
+/// single-column range labels points by cell reference.
+pub fn chart_points(book: CalcBook, sheet_ix: u64, ch: Chart) -> Vec<(str, f64)> {
+    let out: Vec<(str, f64)> = []
+    let head = ""
+    let tail = ""
+    let seen_colon = false
+    for i in 0..ch.range.len() {
+        if ch.range.byte(i) == ':' {
+            seen_colon = true
+        } else if !seen_colon {
+            head.push(ch.range[i..i + 1])
+        } else {
+            tail.push(ch.range[i..i + 1])
+        }
+    }
+    let r1 = 0u64
+    let c1 = 0u64
+    let r2 = 0u64
+    let c2 = 0u64
+    if parse_cell_ref(head.trim()) is .Some((pr, pc)) { r1 = pr; c1 = pc }
+    if tail.trim().is_empty() {
+        r2 = r1
+        c2 = c1
+    } else if parse_cell_ref(tail.trim()) is .Some((pr, pc)) {
+        r2 = pr
+        c2 = pc
+    }
+    let r_min = if r1 < r2 { r1 } else { r2 }
+    let r_max = if r1 > r2 { r1 } else { r2 }
+    let c_min = if c1 < c2 { c1 } else { c2 }
+    let c_max = if c1 > c2 { c1 } else { c2 }
+    let two_cols = c_max > c_min
+    for r in r_min..=r_max {
+        if out.len() >= 16 { break }
+        let vcol = if two_cols { c_max } else { c_min }
+        let v = eval_cell(book, sheet_ix, r, vcol)
+        if v.kind == 0 {
+            let label = if two_cols {
+                let txt = cell_display(book, sheet_ix, r, c_min)
+                if txt.is_empty() { cell_ref(r, c_min) } else { txt }
+            } else {
+                cell_ref(r, c_min)
+            }
+            out.push((label, v.n))
+        }
+    }
+    out
 }
 
 /// The highlight color for a cell from the first matching column rule, or "".

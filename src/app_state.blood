@@ -29,6 +29,7 @@ pub enum Msg {
     OpenDialog
     CheckUpdates
     OpenUrl(str)
+    InstallAgentSkill(str)
     Save
     SaveAs
     ExportPrimary
@@ -708,7 +709,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .ToggleHelpMenu => { s.help_open = !s.help_open }
         .CloseHelpMenu => { s.help_open = false }
         .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
-        .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) => {}
+        .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) | .InstallAgentSkill(_) => {}
     }
 }
 

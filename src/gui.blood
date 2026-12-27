@@ -74,6 +74,7 @@ fn draw_help_dropdown(mut v: ui.View<Msg>, s: State) {
             v.button_styled("hm-docs", "📖  Product docs", item_st, .OpenUrl("https://saboorsarem.github.io/Blood-Office/"))
             v.button_styled("hm-issue", "💬  Report an issue", item_st, .OpenUrl("https://github.com"))
             v.button_styled("hm-feat", "💡  Request a feature", item_st, .OpenUrl("https://github.com"))
+            v.button_styled("hm-skill", "🤖  Install Agent Skill", item_st, .OpenModal("skill"))
             v.rect("hm-sep", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border(s.dark_mode))) }) })
             v.button_styled("hm-upd", "↻  Check for updates", item_st, .CheckUpdates)
             v.button_styled("hm-about", "ⓘ  About Blood Office", item_st, .OpenModal("about"))
@@ -127,6 +128,17 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                 v.row("about-btns", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
                     prim_btn(mut v, "ab-close", "Close", .CloseModal)
                     sec_btn(mut v, s.dark_mode, "ab-samples", "Load Sample Doc", .NewSample)
+                }
+            } else if s.modal == "skill" {
+                lbl_b(mut v, "Install Agent Skill", theme_text(s.dark_mode), 20.0)
+                lbl(mut v, "Give AI coding agents a skill that knows every Blood Office CLI command, MCP tool, and file format. Writes SKILL.md into your home folder as ~/.claude/skills/blood-office/ or ~/.cursor/skills/blood-office/.", theme_muted(s.dark_mode), 12.0)
+                v.row("sk-btns", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "sk-claude", "Install for Claude Code", .InstallAgentSkill("claude"))
+                    prim_btn(mut v, "sk-cursor", "Install for Cursor", .InstallAgentSkill("cursor"))
+                }
+                lbl(mut v, s.status, theme_muted(s.dark_mode), 11.5)
+                v.row("sk-close-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "sk-close", "Close", .CloseModal)
                 }
             } else if s.modal == "new" {
                 lbl_b(mut v, "Create New Document", theme_text(s.dark_mode), 20.0)
@@ -215,7 +227,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.Fs, ui.desktop.Host, WindowIcon } {
+pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, WindowIcon } {
     set_window_dark_mode(s.dark_mode)
     match move msg {
         .OpenDialog => handle_file_action(mut s, FileAction.Open)
@@ -247,6 +259,23 @@ pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.
                 ui.desktop.Error.InvalidInput { .. } => { s.status = "The link is invalid — it is on the GitHub repo page." }
                 ui.desktop.Error.Failed { .. } => { s.status = "Could not open a browser — the link is on the GitHub repo page." }
             }
+        }
+        .InstallAgentSkill(target) => {
+            let home = std.sys.Env.var("USERPROFILE") ?? ""
+            if home.is_empty() {
+                s.status = "Could not find your home folder — set the USERPROFILE environment variable and try again."
+            } else {
+                let dir = "${home}/.${target}/skills/blood-office"
+                try {
+                    std.sys.Fs.make_dir_all(dir)?
+                    std.sys.write_text("${dir}/SKILL.md", agent_skill_md())?
+                    s.status = "Agent skill installed to ${dir}/SKILL.md"
+                } catch {
+                    std.sys.IoError { .. } => { s.status = "Could not write the skill file — check folder permissions and try again." }
+                }
+            }
+            s.help_open = false
+            s.modal = ""
         }
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }

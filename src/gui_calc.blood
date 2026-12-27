@@ -131,6 +131,105 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
     }
 }
 
+fn chart_series_color(dark: bool, i: u64) -> u32 {
+    let palette: Vec<u32> = [0xD62839, 0x2B6CB0, 0x2F855A, 0xB7791F, 0x6B46C1, 0x2C7A7B]
+    let base = palette[i % 6]
+    if dark { return base }
+    if base == 0xD62839 { return 0xB01E2E }
+    base
+}
+
+fn draw_calc_charts(mut v: ui.View<Msg>, s: State, ch: Chart) {
+    let sheet_ix = s.calc.active
+    let points = chart_points(s.calc, sheet_ix, ch)
+    let panel = v.style(st_box((if s.dark_mode { 0x101116u32 } else { 0xF3F5FAu32 }), 10.0, 8.0, 0.0))
+    v.col("c-chart-panel", ui.Box { w: .Fixed(260.0), h: .Fill, gap: 6.0, style: panel }) { mut v =>
+        let shown_title = if ch.title.is_empty() { "${ch.kind} chart" } else { ch.title }
+        lbl(mut v, shown_title, theme_text(s.dark_mode), 13.0)
+        lbl(mut v, ch.range, theme_muted(s.dark_mode), 11.0)
+        if points.len() == 0 {
+            lbl(mut v, "No numeric cells in range", theme_muted(s.dark_mode), 12.0)
+        } else {
+            let cw = 236.0f32
+            let chh = 190.0f32
+            let dark = s.dark_mode
+            let kind = ch.kind.clone()
+            let chart_pts = points.clone()
+            v.canvas_static("c-chart-canvas", ui.Size { w: cw, h: chh }, { mut ctx =>
+                let grid = ucol(if dark { 0x222430u32 } else { 0xDDE1ECu32 })
+                ctx.line(ui.canvas.Pt { x: 10.0, y: chh - 16.0 }, ui.canvas.Pt { x: cw - 8.0, y: chh - 16.0 }, ui.canvas.StrokeStyle.plain(grid))
+                let n = chart_pts.len()
+                let w = cw.to_f64()
+                let h = chh.to_f64()
+                let mut_max = 1.0e-9
+                for i in 0..n {
+                    let av = chart_pts[i].1
+                    let av_abs = if av < 0.0 { 0.0 - av } else { av }
+                    if av_abs > mut_max { mut_max = av_abs }
+                }
+                if kind == "pie" {
+                    let cx = (w / 2.0).to_f32()
+                    let cy = (h / 2.0).to_f32()
+                    let radius = (if w < h { w / 2.0 - 12.0 } else { h / 2.0 - 12.0 }).to_f32()
+                    let mut_total = 0.0
+                    for i in 0..n {
+                        let av = chart_pts[i].1
+                        mut_total += if av < 0.0 { 0.0 - av } else { av }
+                    }
+                    if mut_total > 0.0 {
+                        let mut_a0: f32 = 0.0 - 1.5707963
+                        for i in 0..n {
+                            let av = chart_pts[i].1
+                            let av_abs = if av < 0.0 { 0.0 - av } else { av }
+                            let sweep = (av_abs / mut_total * 6.2831853).to_f32()
+                            let st = ui.canvas.StrokeStyle.plain(ucol(chart_series_color(dark, i)))
+                            ctx.ring(ui.canvas.Pt { x: cx, y: cy }, radius, mut_a0, mut_a0 + sweep, 14.0, st)
+                            mut_a0 += sweep
+                        }
+                    }
+                } else if kind == "line" {
+                    let top = 12.0
+                    let plot_h = h - 16.0 - top
+                    let denom = if n > 1 { (n - 1).to_f64() } else { 1.0 }
+                    let mut_prev: (f32, f32) = (0.0, 0.0)
+                    for i in 0..n {
+                        let x = (14.0 + (w - 24.0) * i.to_f64() / (denom + 0.0001)).to_f32()
+                        let y = (h - 16.0 - plot_h * (chart_pts[i].1 / mut_max)).to_f32()
+                        if i > 0 {
+                            ctx.line(ui.canvas.Pt { x: mut_prev.0, y: mut_prev.1 }, ui.canvas.Pt { x: x, y: y }, ui.canvas.StrokeStyle.plain(ucol(chart_series_color(dark, 0))))
+                        }
+                        mut_prev = (x, y)
+                    }
+                } else {
+                    let plot_h = h - 16.0 - 12.0
+                    let bar_w = (w - 24.0) / n.to_f64()
+                    let bw = if bar_w > 26.0 { 26.0 } else { bar_w - 4.0 }
+                    for i in 0..n {
+                        let x0 = (12.0 + bar_w * i.to_f64() + (bar_w - bw) / 2.0).to_f32()
+                        let hh = (plot_h * (chart_pts[i].1 / mut_max)).to_f32()
+                        let y0 = chh - 16.0 - hh
+                        let ink = ucol(chart_series_color(dark, i))
+                        let a = ui.canvas.Pt { x: x0, y: y0 }
+                        let b = ui.canvas.Pt { x: x0 + bw.to_f32(), y: y0 }
+                        let c = ui.canvas.Pt { x: x0, y: chh - 16.0 }
+                        let d = ui.canvas.Pt { x: x0 + bw.to_f32(), y: chh - 16.0 }
+                        ctx.tri_solid(a, b, c, ink, 0)
+                        ctx.tri_solid(b, d, c, ink, 0)
+                    }
+                }
+            })
+            let mut_max = points[0].1
+            let mut_total = 0.0
+            for i in 0..points.len() {
+                let av = points[i].1
+                mut_total += av
+                if av > mut_max { mut_max = av }
+            }
+            lbl(mut v, "${points.len()} point(s)  •  max ${format_decimal(mut_max, 2, true)}  •  sum ${format_decimal(mut_total, 2, true)}", theme_muted(s.dark_mode), 11.0)
+        }
+    }
+}
+
 fn draw_calc_sheet_tabs(mut v: ui.View<Msg>, s: State) {
     let tb = v.style(st_box(theme_panel(s.dark_mode), 10.0, 5.0, 0.0))
     v.row("c-tabs", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 6.0, align: .Center, style: tb }) { mut v =>
@@ -153,8 +252,12 @@ pub fn draw_calc(s: State, mut v: ui.View<Msg>) {
         draw_calc_ribbon(mut v, s)
         draw_calc_formula_bar(mut v, s)
         let body = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
-        v.col("calc-mid", ui.Box { w: .Fill, h: .Fill, style: body }) { mut v =>
+        let charts = s.calc.sheets[s.calc.active].charts
+        v.row("calc-mid", ui.Box { w: .Fill, h: .Fill, style: body }) { mut v =>
             draw_calc_grid(mut v, s)
+            if charts.len() > 0 {
+                draw_calc_charts(mut v, s, charts[0])
+            }
         }
         draw_calc_sheet_tabs(mut v, s)
         v.key(ui.KeyIn.Up, ui.Mods {}, .CalcNav(0))
