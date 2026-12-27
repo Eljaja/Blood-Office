@@ -66,9 +66,9 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 | Item | Status | Where | Gap |
 |---|---|---|---|
 | PDF export (multi-page A4, fonts, tables, page numbers) | **Shipped** | `src/pdfout.blood` | — |
-| In-place PDF text edit (rewrite content stream, original fonts) | **Missing** | no PDF reader/parser exists | Needs a PDF tokenizer + content-stream rewriter |
-| PDF → DOCX / XLSX / PPTX conversion with layout analysis | **Missing** | — | Needs PDF text/layout extraction |
-| OCR for scanned pages | **Missing** | — | Out of pure-Blood scope (OS OCR binding would be host-specific) |
+| In-place PDF text edit (rewrite content stream, original fonts) | **BLOCKED** | no PDF reader/parser exists | Design note below; pure-Blood rewrite is research-scale |
+| PDF → DOCX / XLSX / PPTX conversion with layout analysis | **BLOCKED** | — | Design note below; needs a layout-analysis engine |
+| OCR for scanned pages | **BLOCKED** | — | Requires a host-specific OCR binding; no pure-Blood path |
 
 ## 5. Markdown & HTML
 
@@ -100,7 +100,7 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 |---|---|---|---|
 | Slide masters / layouts / theme presets | **Partial** | layouts + 5 presets in `src/slides_model.blood`; masters in `src/pptx.blood` | Add editable master model |
 | Smart guides, non-destructive cropping | **Missing** | — | — |
-| Insert `.glb` 3D model → PowerPoint 3D | **Missing** | — | — |
+| Insert `.glb` 3D model → PowerPoint 3D | **BLOCKED** | — | Design note below; PPTX 3D is model3d + embedded GLB, beyond current codec |
 | Record narration (pause/resume) + timings in PPTX | **Missing** | — | — |
 | Speaker notes in PPTX | **Shipped** | `src/pptx.blood` `ppt/notesSlides` (v0.5.0) | — |
 | PPTX round-trip (masters, layouts, theme, 16:9, DrawingML, bullets, backgrounds) | **Shipped** | `src/pptx.blood` | — |
@@ -109,9 +109,9 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 
 | Item | Status | Where | Gap |
 |---|---|---|---|
-| Flowcharts, swimlanes, org charts, mind maps, architecture, sequence diagrams | **Missing** | no whiteboard module | New `src/board*.blood` module |
-| Import Visio `.vsdx`, Mermaid, draw.io, Excalidraw | **Missing** | — | — |
-| Export PNG / SVG / PDF / `.vsdx` | **Missing** | — | — |
+| Flowcharts, swimlanes, org charts, mind maps, architecture, sequence diagrams | **BLOCKED** | no whiteboard module | Design note below; full whiteboard engine out of scope for this batch |
+| Import Visio `.vsdx`, Mermaid, draw.io, Excalidraw | **BLOCKED** | — | Design note below |
+| Export PNG / SVG / PDF / `.vsdx` | **BLOCKED** | — | Design note below |
 
 ## 9. Legacy & ODF import (read-only)
 
@@ -164,3 +164,45 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 4. **Calc XLSX parity** (§6): charts and conditional formatting in XLSX, defined names.
 5. **Slides + whiteboard** (§7, §8), then **legacy/ODF** (§9), **markdown/HTML** (§5), **local search** (§10), **CLI** (§11).
 6. Update `docs/COMPATIBILITY.md`, `CHANGELOG.md`, and docs after each step.
+
+---
+
+## BLOCKED items — design notes
+
+These items are marked **BLOCKED** rather than attempted: each needs an engine that
+is research-scale in pure Blood and would not fit the current codec architecture.
+
+### In-place PDF text editing (rewrite content stream, original fonts)
+- **Why blocked:** requires a full PDF read path (objects, xref, streams, font/encoding
+  tables) plus a content-stream tokenizer/rewriter that can map a text run back to its
+  font and metrics. `src/pdfout.blood` is a write-only PDF 1.4 emitter; no reader exists.
+- **What a real path would need:** PDF parser (cross-reference table, object streams),
+  font parser for the embedded Type1/TrueType subset, content-stream tokenizer with
+  text-matrix tracking, and a writer that keeps untouched bytes. Out of scope for the
+  pure-Blood port; would need a dedicated module + large test corpus.
+
+### PDF → DOCX / XLSX / PPTX conversion with layout analysis
+- **Why blocked:** needs text extraction plus layout reconstruction (column detection,
+  table inference, line grouping). Depends on the same missing PDF reader as above.
+- **What a real path would need:** PDF text-with-position extraction, a layout analyzer,
+  and a mapping to the Writer/Calc/Slides models.
+
+### OCR for scanned pages
+- **Why blocked:** OCR needs a model/runtime binding to the OS or an external engine, and
+  Blood Office is a pure-Blood app with no such binding (and no external deps allowed by
+  the port's hard rules).
+- **What a real path would need:** a host OCR binding (e.g. Windows.Media.Ocr) exposed
+  through `std.sys`/FFI, which is platform-specific and not part of Blood's standard library.
+
+### Insert `.glb` 3D model → PowerPoint 3D
+- **Why blocked:** PowerPoint 3D requires `p:model3d` with an embedded GLB part, camera,
+  and `mc:AlternateContent` fallback; `src/pptx.blood` has no 3D/DrawingML media support.
+- **What a real path would need:** GLB container embedding into the PPTX package, a
+  `model3d` XML writer, and viewer support in the Slide canvas.
+
+### Whiteboard engine (diagrams, Visio/Mermaid/draw.io imports, exports)
+- **Why blocked:** a full whiteboard is a new subsystem (scene graph, connectors, text
+  layout, hit-testing, export) and the importers (`.vsdx` OPC XML, Mermaid, draw.io,
+  Excalidraw) each are their own codec.
+- **What a real path would need:** a `src/board*.blood` scene model, a canvas renderer,
+  and per-format importers/exporters. Deferred; not attempted in this batch.

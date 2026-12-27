@@ -55,6 +55,8 @@ pub enum Msg {
     WFontFamily(str)
     WIndentStep(i64)
     WLineStep(i64)
+    RibbonTab(str)
+    WToggleTrackChanges
     WInsertBelow
     WDelete
     WMoveUp
@@ -160,6 +162,8 @@ pub struct State {
     pub logo_hovered: bool = false
     pub help_open: bool = false
     pub dark_mode: bool = true
+    pub ribbon_tab: str = "Home"
+    pub track_changes: bool = false
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
@@ -423,6 +427,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.writer.paragraphs[s.w_sel].line = if next < 240 { 240 } else { if next > 720 { 720 } else { next } }
             }
         }
+        .RibbonTab(t) => { s.ribbon_tab = t }
+        .WToggleTrackChanges => { s.track_changes = !s.track_changes }
         .WInsertBelow => {
             w_snapshot(mut s)
             s.writer = writer_insert_para(s.writer, s.w_sel + 1, WPara {})

@@ -58,3 +58,29 @@ fn apply_ui_msg_copy(s: State, move msg: Msg) -> State {
     apply_ui_msg(mut local_s, move msg)
     local_s
 }
+
+test "apply_ui_msg ribbon tabs track changes and new formatting" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .RibbonTab("Layout"))
+    assert s.ribbon_tab == "Layout"
+    assert !s.track_changes
+    apply_ui_msg(mut s, .WToggleTrackChanges)
+    assert s.track_changes
+    apply_ui_msg(mut s, .WSelect(3))
+    apply_ui_msg(mut s, .WToggleStrike)
+    assert s.writer.paragraphs[3].strike
+    apply_ui_msg(mut s, .WToggleVertAlign("sup"))
+    assert s.writer.paragraphs[3].vert == "sup"
+    apply_ui_msg(mut s, .WToggleHighlight)
+    assert s.writer.paragraphs[3].highlight == "FFF59D"
+    apply_ui_msg(mut s, .WFontFamily("Georgia"))
+    assert s.writer.paragraphs[3].font == "Georgia"
+    apply_ui_msg(mut s, .WIndentStep(360))
+    assert s.writer.paragraphs[3].indent_left == 360
+    apply_ui_msg(mut s, .WLineStep(1))
+    assert s.writer.paragraphs[3].line == 336
+    apply_ui_msg(mut s, .WClearFormat)
+    assert !s.writer.paragraphs[3].strike
+    assert s.writer.paragraphs[3].font == ""
+    assert s.writer.paragraphs[3].indent_left == 0
+}

@@ -16,6 +16,13 @@ fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
         lbl(mut v, s.status, theme_muted(s.dark_mode), 11.0)
         vsep(mut v, s.dark_mode, "sb-sep0")
         lbl(mut v, active_file_label(s), theme_muted(s.dark_mode), 11.0)
+        if s.active == TAB_WRITER {
+            vsep(mut v, s.dark_mode, "sb-sep-w")
+            let total_pages = if s.writer.paragraphs.len() == 0 { 1 } else { (s.writer.paragraphs.len() + 27) / 28 }
+            let cur_page = s.w_sel / 28 + 1
+            let tc_lbl = if s.track_changes { "On" } else { "Off" }
+            lbl(mut v, "Page ${cur_page} of ${total_pages}  •  ${word_count(s.writer)} words  •  ${char_count(s.writer)} chars  •  Track changes: ${tc_lbl}", theme_muted(s.dark_mode), 11.0)
+        }
         vsep(mut v, s.dark_mode, "sb-sep")
         lbl(mut v, "v${app_version()}", theme_muted(s.dark_mode), 11.0)
     }

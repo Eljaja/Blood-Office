@@ -1,9 +1,44 @@
 namespace office
 
+fn draw_ribbon_tabs(mut v: ui.View<Msg>, s: State) {
+    let st = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
+    v.row("ribbon-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: st }) { mut v =>
+        let tabs: [str; 5] = ["Home", "Insert", "Layout", "Review", "View"]
+        for i in 0..5u64 {
+            tool_btn(mut v, s.dark_mode, "rt-${i}", tabs[i].clone(), s.ribbon_tab == tabs[i], .RibbonTab(tabs[i].clone()))
+        }
+    }
+}
+
 fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
+    draw_ribbon_tabs(mut v, s)
+
     let rb = v.style(st_box(theme_ribbon(s.dark_mode), 10.0, 6.0, 0.0))
     let cur = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].clone() } else { WPara {} }
     v.row("w-ribbon", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 6.0, align: .Center, style: rb }) { mut v =>
+        if s.ribbon_tab == "Insert" {
+            tool_btn(mut v, s.dark_mode, "wtbl", "⊞ Table", para_is_table(cur), .WInsertTable)
+            vsep(mut v, s.dark_mode, "ivs1")
+            tool_btn(mut v, s.dark_mode, "wbul", "• List", cur.list_kind == "bullet", .WListToggle("bullet"))
+            tool_btn(mut v, s.dark_mode, "wnum", "1. List", cur.list_kind == "number", .WListToggle("number"))
+        } else if s.ribbon_tab == "Layout" {
+            tool_btn(mut v, s.dark_mode, "al-l", "Left", cur.align == "left", .WAlign("left"))
+            tool_btn(mut v, s.dark_mode, "al-c", "Center", cur.align == "center", .WAlign("center"))
+            tool_btn(mut v, s.dark_mode, "al-r", "Right", cur.align == "right", .WAlign("right"))
+            tool_btn(mut v, s.dark_mode, "al-j", "Justify", cur.align == "justify", .WAlign("justify"))
+            vsep(mut v, s.dark_mode, "lvs1")
+            tool_btn(mut v, s.dark_mode, "ind-", "← Indent", false, .WIndentStep(-360))
+            tool_btn(mut v, s.dark_mode, "ind+", "Indent →", false, .WIndentStep(360))
+            vsep(mut v, s.dark_mode, "lvs2")
+            tool_btn(mut v, s.dark_mode, "ln-", "Line −", false, .WLineStep(-1))
+            tool_btn(mut v, s.dark_mode, "ln+", "Line +", false, .WLineStep(1))
+        } else if s.ribbon_tab == "Review" {
+            tool_btn(mut v, s.dark_mode, "wtrk", "Track Changes", s.track_changes, .WToggleTrackChanges)
+            lbl(mut v, if s.track_changes { "Track changes is on — revisions appear on the page as you edit." } else { "Track changes is off." }, theme_muted(s.dark_mode), 11.0)
+        } else if s.ribbon_tab == "View" {
+            tool_btn(mut v, s.dark_mode, "vw-side", "Outline", s.sidebar_open, .ToggleSidebar)
+            tool_btn(mut v, s.dark_mode, "vw-dark", "Dark Mode", s.dark_mode, .ToggleDarkMode)
+        } else {
         let styles: [str; 8] = ["Normal", "Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "Quote", "Code"]
         let labels: [str; 8] = ["Normal", "Title", "Subtitle", "H1", "H2", "H3", "Quote", "Code"]
         for i in 0..8u64 {
@@ -44,6 +79,7 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
         tool_btn(mut v, s.dark_mode, "al-c", "Center", cur.align == "center", .WAlign("center"))
         tool_btn(mut v, s.dark_mode, "al-r", "Right", cur.align == "right", .WAlign("right"))
         tool_btn(mut v, s.dark_mode, "al-j", "Justify", cur.align == "justify", .WAlign("justify"))
+        }
     }
 }
 
