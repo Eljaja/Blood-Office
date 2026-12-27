@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
+### Added
+
+- **Writer redline compare:** `blood-office docs compare <orig> <rev> [--out <redline.docx>]` aligns two documents and exports a WordprocessingML redline carrying `<w:ins>`/`<w:del>` tracked revisions (author "Blood Office"); the CLI prints insert/delete counts as JSON.
+- **Agent ops CLI and MCP server:** `docs read`/`docs apply`, `sheet read`/`sheet apply`, and `slides replace` apply atomic JSON operations in place only when every operation validates; `blood-office mcp` runs a JSON-RPC 2.0 stdio Model Context Protocol server exposing the same operations as tools, documented in `skills/blood-office/SKILL.md`.
+- **In-app agent skill installer:** a Help-menu "Install Agent Skill" dialog writes the agent skill to `~/.claude/skills/blood-office/SKILL.md` or `~/.cursor/skills/blood-office/SKILL.md` from an embedded copy (regenerate with `scripts/gen_agent_skill.py`).
+- **Calc native charts:** bar, line, and pie charts over a cell range, drawn in a theme-aware chart panel with Dark/Light parity; charts persist in the native `.bsheet` JSON format and are managed through the new `add_chart`/`remove_chart` JSON ops.
+- **ODF import:** read-only import of `.odt`, `.ods`, and `.odp` documents wired into `--convert` and the open dialog.
+- **Calc cross-sheet formulas:** references like `=Sheet2!A1` plus conditional and lookup functions.
+- **Slides speaker notes:** notes are written to and read back from `.pptx` (`ppt/notesSlides`).
+
+### Changed
+
+- **xlsx conditional-format roundtrip:** conditional-format rules now survive `.xlsx` import and export; `--info` gained `[--json]` and `--merge` gained `[--pdf]`.
+- **Version:** bumped to `0.5.0` across `package.blood`, `app_version()`, the About modal, status strip, and CLI output.
+- **Tests:** the VM suite now contains 46 tests (up from 30), covering JSON ops, the redline exporter, ODF import, speaker notes, charts, and the embedded agent skill.
+
 ## [0.4.0] - 2026-12-27
 
 ### Added
