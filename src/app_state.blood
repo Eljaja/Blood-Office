@@ -110,6 +110,10 @@ pub enum Msg {
     CalcFreezeHere
     CalcUnfreeze
     CalcNameGo(str)
+    CalcRemoveDuplicates
+    CalcTextToColumns
+    CalcAddPivot
+    CalcPivotAgg(str)
     ToggleStylesPane
     ToggleInspector
     WinClose
@@ -244,6 +248,7 @@ pub struct State {
     pub c_show_fbar: bool = true
     pub c_show_headings: bool = true
     pub c_freeze_row: u64 = 0
+    pub c_pivot_agg: str = "sum"
 
     pub modal: str = ""
     pub rename_buf: str = ""
@@ -882,6 +887,29 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.status = "Rules cleared for column ${col_letters(s.c_col)}."
             }
         }
+        .CalcRemoveDuplicates => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            c_snapshot(mut s)
+            s.calc = calc_remove_duplicates(s.calc.clone(), s.calc.active, 0, maxr)
+            s.status = "Duplicate rows removed."
+        }
+        .CalcTextToColumns => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            c_snapshot(mut s)
+            s.calc = calc_text_to_columns(s.calc.clone(), s.calc.active, s.c_col, ",", 1, maxr)
+            s.status = "Column split on commas."
+        }
+        .CalcAddPivot => {
+            let sheet = s.calc.sheets[s.calc.active]
+            let (maxr, _) = sheet_extent(sheet)
+            c_snapshot(mut s)
+            let spec = PivotSpec { key_col: s.c_col, value_col: s.c_col + 1, agg: s.c_pivot_agg.clone(), row0: 1, row1: maxr }
+            s.calc = calc_add_pivot_sheet(s.calc.clone(), s.calc.active, spec)
+            s.status = "Pivot summary sheet added."
+        }
+        .CalcPivotAgg(kind) => { s.c_pivot_agg = kind }
         .CalcToggleGrid => { s.c_show_grid = !s.c_show_grid }
         .CalcToggleFormulaBar => { s.c_show_fbar = !s.c_show_fbar }
         .CalcToggleHeadings => { s.c_show_headings = !s.c_show_headings }

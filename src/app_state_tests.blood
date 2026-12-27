@@ -320,3 +320,41 @@ test "apply_ui_msg slide shape selection arrange and per-shape animation" {
     apply_ui_msg(mut s, .SlideAnim("push"))
     assert s.slides.slides[s.slides.active].anim == "push"
 }
+
+test "apply_ui_msg calc data tools dedup text to columns and pivot" {
+    let s = initial_state(1)
+    apply_ui_msg(mut s, .NewBlank)
+    apply_ui_msg(mut s, .CalcSwitchSheet(0))
+    s.calc = calc_set_cell(s.calc, 0, 0, 0, "Name")
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "Group")
+    s.calc = calc_set_cell(s.calc, 0, 2, 0, "Amount")
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "Alpha")
+    s.calc = calc_set_cell(s.calc, 0, 2, 0, "Alpha")
+    s.calc = calc_set_cell(s.calc, 0, 1, 1, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "10")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "10")
+    apply_ui_msg(mut s, .CalcRemoveDuplicates)
+    let sheet = s.calc.sheets[0]
+    assert get_cell(sheet, 2, 2).raw.is_empty()
+    // text to columns splits a comma list in the selected column
+    s.c_col = 0
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "a,b,c")
+    apply_ui_msg(mut s, .CalcTextToColumns)
+    let sheet2 = s.calc.sheets[0]
+    assert get_cell(sheet2, 1, 0).raw == "a"
+    assert get_cell(sheet2, 1, 1).raw == "b"
+    assert get_cell(sheet2, 1, 2).raw == "c"
+    // pivot summary groups by the current column and adds a sheet
+    s.c_col = 0
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 0, "5")
+    s.calc = calc_set_cell(s.calc, 0, 1, 1, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "7")
+    apply_ui_msg(mut s, .CalcPivotAgg("sum"))
+    assert s.c_pivot_agg == "sum"
+    let before = s.calc.sheets.len()
+    apply_ui_msg(mut s, .CalcAddPivot)
+    assert s.calc.sheets.len() == before + 1
+    assert s.calc.sheets[s.calc.active].name == "Pivot"
+}
