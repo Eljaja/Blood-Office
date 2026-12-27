@@ -237,6 +237,15 @@ pub fn table_from_grid(move rows: Vec<Vec<WCell>>, header: bool) -> WTable {
 }
 
 @derive(std.Json, Eq)
+pub struct WComment {
+    /// Index of the paragraph the comment is attached to.
+    pub para: u64 = 0
+    pub author: str = "You"
+    pub text: str = ""
+    pub resolved: bool = false
+}
+
+@derive(std.Json, Eq)
 pub struct WriterDoc {
     pub title: str = "Untitled Document"
     pub author: str = "Blood Office"
@@ -245,6 +254,7 @@ pub struct WriterDoc {
     pub src_zip: Vec<u8> = []
     pub src_prefix: str = ""
     pub src_suffix: str = ""
+    pub comments: Vec<WComment> = []
 }
 
 pub fn style_default_size(style: str) -> u64 {
@@ -768,7 +778,7 @@ pub fn accept_revisions(doc: WriterDoc) -> WriterDoc {
         q.rev = ""
         out.push(q)
     }
-    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone() }
+    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone(), comments: doc.comments.clone() }
 }
 
 /// Reject all tracked changes: drop inserted paragraphs, keep deleted ones as normal.
@@ -780,5 +790,5 @@ pub fn reject_revisions(doc: WriterDoc) -> WriterDoc {
         q.rev = ""
         out.push(q)
     }
-    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone() }
+    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone(), comments: doc.comments.clone() }
 }

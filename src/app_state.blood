@@ -59,6 +59,11 @@ pub enum Msg {
     WToggleTrackChanges
     WAcceptRevisions
     WRejectRevisions
+    WToggleComments
+    WCommentInput(str)
+    WCommentAdd
+    WCommentResolve(u64)
+    WCommentDelete(u64)
     WInsertBelow
     WDelete
     WMoveUp
@@ -166,6 +171,8 @@ pub struct State {
     pub dark_mode: bool = true
     pub ribbon_tab: str = "Home"
     pub track_changes: bool = false
+    pub comments_open: bool = false
+    pub comment_buf: str = ""
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
@@ -433,6 +440,35 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WToggleTrackChanges => { s.track_changes = !s.track_changes }
         .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
         .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }
+        .WToggleComments => { s.comments_open = !s.comments_open }
+        .WCommentInput(t) => { s.comment_buf = t }
+        .WCommentAdd => {
+            let body = s.comment_buf.trim()
+            if !body.is_empty() {
+                w_snapshot(mut s)
+                s.writer.comments.push(WComment { para: s.w_sel, author: "You", text: body.clone() })
+                s.comment_buf = ""
+                s.w_dirty = true
+            }
+        }
+        .WCommentResolve(ix) => {
+            if ix < s.writer.comments.len() {
+                w_snapshot(mut s)
+                s.writer.comments[ix].resolved = !s.writer.comments[ix].resolved
+                s.w_dirty = true
+            }
+        }
+        .WCommentDelete(ix) => {
+            if ix < s.writer.comments.len() {
+                w_snapshot(mut s)
+                let kept: Vec<WComment> = []
+                for ci in 0..s.writer.comments.len() {
+                    if ci != ix { kept.push(s.writer.comments[ci].clone()) }
+                }
+                s.writer.comments = kept
+                s.w_dirty = true
+            }
+        }
         .WInsertBelow => {
             w_snapshot(mut s)
             s.writer = writer_insert_para(s.writer, s.w_sel + 1, WPara {})

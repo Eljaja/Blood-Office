@@ -84,3 +84,20 @@ test "apply_ui_msg ribbon tabs track changes and new formatting" {
     assert s.writer.paragraphs[3].font == ""
     assert s.writer.paragraphs[3].indent_left == 0
 }
+
+test "apply_ui_msg comments add resolve delete" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .WToggleComments)
+    assert s.comments_open
+    apply_ui_msg(mut s, .WSelect(2))
+    apply_ui_msg(mut s, .WCommentInput("Please tighten this paragraph."))
+    apply_ui_msg(mut s, .WCommentAdd)
+    assert s.writer.comments.len() == 1
+    assert s.writer.comments[0].para == 2
+    assert s.writer.comments[0].text == "Please tighten this paragraph."
+    assert !s.writer.comments[0].resolved
+    apply_ui_msg(mut s, .WCommentResolve(0))
+    assert s.writer.comments[0].resolved
+    apply_ui_msg(mut s, .WCommentDelete(0))
+    assert s.writer.comments.len() == 0
+}
