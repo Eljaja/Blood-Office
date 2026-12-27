@@ -103,7 +103,7 @@ Legend: **Shipped** = already in the repo · **Partial** = some of the capabilit
 | Picture/table painting on the canvas | **Shipped** | `src/slide_paint.blood`, `src/slide_canvas.blood`, `image` package | — |
 | Group scaling + group move | **Shipped** | `shape_group_bounds`, `shape_group_scale`, `shape_group_move` | — |
 | Picture crop on export | **Shipped** | `pptx_crop_src_rect` writes `a:srcRect` for fill/crop pictures | — |
-| Nested groups (group inside a group) | **DEFERRED** | `Shape.group` holds one group id; true nesting needs a group tree in the model and recursive `p:grpSp` export |
+| Nested groups (group inside a group) | **Shipped** | `GroupNode` tree on `Slide`, recursive group ops and `p:grpSp` export/import |
 | Smart guides, non-destructive cropping | **Missing** | — | — |
 | Insert `.glb` 3D model → PowerPoint 3D | **BLOCKED** | — | Design note below; PPTX 3D is model3d + embedded GLB, beyond current codec |
 | Record narration (pause/resume) + timings in PPTX | **Missing** | — | — |
@@ -317,5 +317,25 @@ Landed in 0.10.0 (pure Blood, VM-tested):
 | On-canvas handles / drag-move / drag-resize / drag-rotate | **BLOCKED** | `ui.Box` is flex-only with no absolute positioning or pointer-coordinate events; geometry edits go through the inspector and model. |
 | Excel PivotTable cache, slicers, timeline | **BLOCKED** | Native pivot summary sheets only; Excel pivot cache XML is not written. |
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |
+| Presenter View, narration/rehearse recording, freehand ink | **BLOCKED** | No second present window surface, audio capture or pointer-path events in `ui`. |
+| Spelling / thesaurus / translate, OMML equations, SmartArt auto-layout | **BLOCKED** | No local dictionary/translation data or layout engine. |
+
+## v0.11.0 port status
+
+Landed in 0.11.0:
+
+- **Local native build restored under Blood 0.0.25:** `build-support/win/include/d3d12.h` now re-declares the descriptor-heap vtable with the out-pointer ABI that Blood 0.0.25 and D3D12Core use, so `python scripts/windows_toolchain.py build` produces a TLS-verified `blood-office.exe` on this machine (the generated binary reports 0.11.0 and passes `validate_samples` 40/40).
+- **Slides nested groups:** a `GroupNode` tree on `Slide`, nested group/ungroup, subtree bounds/scale/move and recursive `p:grpSp` export + import; inspector shows the group path.
+- **Canvas verification:** `--demo-slides` loads a showcase deck with a picture and table; the offscreen Present render paints the mosaic picture (fill crop) and the bordered table with its bold header.
+- **Tests:** 102 VM tests.
+
+### Still deferred or blocked after v0.11.0
+
+| Feature | Status | Notes |
+|---|---|---|
+| GPU texture upload for pictures | **DEFERRED** | `ui.Window.upload_image` is only reachable from a `ui.Window` shell and `ui.app.run` does not expose the shell, so pictures paint as a 16-cell colour mosaic. A full-resolution path needs a shell-level image hook in the `ui` package. |
+| On-canvas handles / drag-move / drag-resize / drag-rotate | **BLOCKED** | `ui.Box` is flex-only with no absolute positioning or pointer-coordinate events; geometry edits go through the inspector and model. |
+| Excel PivotTable cache, slicers, timeline | **BLOCKED** | Native pivot summary sheets only. |
+| Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale. |
 | Presenter View, narration/rehearse recording, freehand ink | **BLOCKED** | No second present window surface, audio capture or pointer-path events in `ui`. |
 | Spelling / thesaurus / translate, OMML equations, SmartArt auto-layout | **BLOCKED** | No local dictionary/translation data or layout engine. |

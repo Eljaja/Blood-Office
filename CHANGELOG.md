@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
+### Added
+
+- **Slides nested groups:** slides now carry a group tree (`GroupNode { id, parent }`). Grouping a selection whose existing groups are fully covered nests them under the new group, ungrouping dissolves the innermost group, and selection expansion, bounds, scaling and moving follow the whole subtree. PPTX export writes nested `<p:grpSp>` recursively and import rebuilds the tree; the inspector shows the selected shape's group path.
+- **Showcase deck:** `--demo-slides` loads a sample deck whose last slide carries a generated gradient picture (fill crop) and a 3x2 table for checking the canvas paint path.
+
+### Fixed
+
+- **Local native build under Blood 0.0.25:** the D3D12 shim skipped the Windows SDK 10.0.19041 descriptor-handle prototypes and re-declares `ID3D12DescriptorHeapVtbl` with the out-pointer ABI, so `ui/win/d3d12_win.c` compiles locally again and `windows_toolchain.py build` produces a TLS-verified `blood-office.exe`.
+
+### Changed
+
+- **Version:** bumped to `0.11.0`.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

@@ -1,6 +1,6 @@
 Package {
     name: "bloodoffice"
-    version: "0.10.0"
+    version: "0.11.0"
     entry: "office.main"
     toolchain: "0.0.25"
     src: "src"
