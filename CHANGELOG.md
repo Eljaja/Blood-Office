@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-27
+
+### Added
+
+- **Writer footnotes and citations in DOCX:** export writes a real `word/footnotes.xml` part with separator entries, its content-type override and document relationship, `w:footnoteReference` runs, and Word `CITATION` field runs; import reads the footnotes part back into `WriterDoc.footnotes`, parses CITATION field instructions into `citations`, and drops the reference-only trailing paragraph so the body paragraph count is unchanged.
+- **PDF footnotes and references:** `export_pdf` appends a footnote block and a References block below the body text.
+- **Formula engine:** date functions `DATE`, `YEAR`, `MONTH`, `DAY` (Excel serial dates), financial functions `PMT`, `FV`, `PV`, `NPV`, statistics `STDEV`, `STDEVP`, `VAR`, `VARP`, and lookups `HLOOKUP`, `XLOOKUP` with `#N/A` / `#REF!` semantics.
+
+### Changed
+
+- **Version:** bumped to `0.7.1`.
+
+### Tests
+
+- VM suite is now 72 tests (was 69): DOCX footnote/citation round trip, PDF footnote text, and the new date/financial/lookup functions.
+
+### Notes
+
+- Remaining parity gaps (per-shape animation targeting, Presenter View, narration recording, legacy `.doc`/`.xls`/`.ppt`, SmartArt layout, OMML equations, ink persistence) stay documented in `GAP_ANALYSIS.md`.
+
 ## [0.7.0] - 2026-12-27
 
 ### Added

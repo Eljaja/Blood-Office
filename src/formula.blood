@@ -927,6 +927,120 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>, dims: Vec<FDims>) -
             }
             fv_err("#N/A")
         }
+        "DATE" => {
+            let y = to_num(nth_scalar(args, 0)).to_i64()
+            let mut_m = to_num(nth_scalar(args, 1)).to_i64()
+            let d = to_num(nth_scalar(args, 2)).to_i64()
+            let mut_y = y
+            while mut_m > 12 { mut_m -= 12; mut_y += 1 }
+            while mut_m < 1 { mut_m += 12; mut_y -= 1 }
+            fv_num((days_from_civil(mut_y, mut_m, d) + 25569).to_f64())
+        }
+        "YEAR" | "MONTH" | "DAY" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let serial = to_num(v).floor().to_i64()
+            let (yy, mm, dd) = civil_from_days(serial - 25569)
+            if name == "YEAR" { fv_num(yy.to_f64()) } else if name == "MONTH" { fv_num(mm.to_f64()) } else { fv_num(dd.to_f64()) }
+        }
+        "PMT" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let nper = to_num(nth_scalar(args, 1))
+            let pv = to_num(nth_scalar(args, 2))
+            let fv = if args.len() > 3 { to_num(nth_scalar(args, 3)) } else { 0.0 }
+            let typ = if args.len() > 4 { to_num(nth_scalar(args, 4)) } else { 0.0 }
+            if nper == 0.0 { return fv_err("#DIV/0!") }
+            if rate == 0.0 { return fv_num(-(pv + fv) / nper) }
+            let powr = (1.0 + rate).pow(nper)
+            fv_num(-(pv * powr + fv) * rate / ((1.0 + rate * typ) * (powr - 1.0)))
+        }
+        "FV" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let nper = to_num(nth_scalar(args, 1))
+            let pmt = to_num(nth_scalar(args, 2))
+            let pv = if args.len() > 3 { to_num(nth_scalar(args, 3)) } else { 0.0 }
+            let typ = if args.len() > 4 { to_num(nth_scalar(args, 4)) } else { 0.0 }
+            if rate == 0.0 { return fv_num(-(pv + pmt * nper)) }
+            let powr = (1.0 + rate).pow(nper)
+            fv_num(-(pv * powr + pmt * (1.0 + rate * typ) * (powr - 1.0) / rate))
+        }
+        "PV" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let nper = to_num(nth_scalar(args, 1))
+            let pmt = to_num(nth_scalar(args, 2))
+            let fv = if args.len() > 3 { to_num(nth_scalar(args, 3)) } else { 0.0 }
+            let typ = if args.len() > 4 { to_num(nth_scalar(args, 4)) } else { 0.0 }
+            if rate == 0.0 { return fv_num(-(fv + pmt * nper)) }
+            let powr = (1.0 + rate).pow(nper)
+            fv_num(-(fv + pmt * (1.0 + rate * typ) * (powr - 1.0) / rate) / powr)
+        }
+        "NPV" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let rest: Vec<Vec<FVal>> = []
+            for ai in 1..args.len() { rest.push(args[ai].clone()) }
+            let vals = flat_vals(rest)
+            let total = 0.0
+            let i = 1u64
+            for v in vals {
+                total += to_num(v) / (1.0 + rate).pow(i.to_f64())
+                i += 1
+            }
+            fv_num(total)
+        }
+        "STDEV" | "STDEVP" | "VAR" | "VARP" => {
+            let vals = flat_vals(args)
+            if has_error(vals) { return first_error_or_none(vals) }
+            let nums: Vec<f64> = []
+            for v in vals {
+                if v.kind == 0 || v.kind == 2 || (v.kind == 1 && is_numeric_str(v.s.trim())) { nums.push(to_num(v)) }
+            }
+            let cnt = nums.len()
+            let sample = name == "STDEV" || name == "VAR"
+            if cnt == 0 || (sample && cnt < 2) { return fv_err("#DIV/0!") }
+            let sum = 0.0
+            for x in nums { sum += x }
+            let mean = sum / cnt.to_f64()
+            let acc = 0.0
+            for x in nums { acc += (x - mean) * (x - mean) }
+            let denom = if sample { cnt - 1 } else { cnt }
+            let variance = acc / denom.to_f64()
+            if name == "STDEV" || name == "STDEVP" { fv_num(variance.sqrt()) } else { fv_num(variance) }
+        }
+        "HLOOKUP" => {
+            if args.len() < 3 { return fv_err("#VALUE!") }
+            let lookup = nth_scalar(args, 0)
+            let tbl = args[1].clone()
+            let d = if dims.len() > 1 { dims[1] } else { FDims { rows: 0, cols: 0 } }
+            if d.cols == 0 || tbl.is_empty() { return fv_err("#REF!") }
+            let row_v = to_num(nth_scalar(args, 2))
+            if row_v < 1.0 || row_v > d.rows.to_f64() { return fv_err("#REF!") }
+            let row_ix = row_v.to_u64() - 1
+            for c in 0..d.cols {
+                let head = tbl[c].clone()
+                let eq = compare_vals(head, lookup, "=")
+                if eq.kind == 2 && eq.n == 1.0 {
+                    let at = row_ix * d.cols + c
+                    if at < tbl.len() { return tbl[at].clone() }
+                    return fv_err("#REF!")
+                }
+            }
+            fv_err("#N/A")
+        }
+        "XLOOKUP" => {
+            if args.len() < 3 { return fv_err("#VALUE!") }
+            let lookup = nth_scalar(args, 0)
+            let keys = flat_vals([args[1].clone()])
+            let vals = flat_vals([args[2].clone()])
+            for i in 0..keys.len() {
+                let eq = compare_vals(keys[i].clone(), lookup, "=")
+                if eq.kind == 2 && eq.n == 1.0 {
+                    if i < vals.len() { return vals[i].clone() }
+                    return fv_err("#REF!")
+                }
+            }
+            if args.len() > 3 { return nth_scalar(args, 3) }
+            fv_err("#N/A")
+        }
         "CHOOSE" => {
             let i = to_num(nth_scalar(args, 0)).to_i64()
             if i < 1 { return fv_err("#VALUE!") }
@@ -1060,6 +1174,29 @@ priv fn vlookup_fn(args: Vec<Vec<FVal>>, dims: Vec<FDims>) -> FVal {
         if at < tbl.len() { return tbl[at].clone() }
     }
     fv_err("#N/A")
+}
+
+priv fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let yy = if m <= 2 { y - 1 } else { y }
+    let era = if yy >= 0 { yy } else { yy - 399 } / 400
+    let yoe = yy - era * 400
+    let mp = (m + 9) % 12
+    let doy = (153 * mp + 2) / 5 + d - 1
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    era * 146097 + doe - 719468
+}
+
+priv fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let zz = z + 719468
+    let era = if zz >= 0 { zz } else { zz - 146096 } / 146097
+    let doe = zz - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 priv fn num1(args: Vec<Vec<FVal>>, f: f64 -> f64) -> FVal {

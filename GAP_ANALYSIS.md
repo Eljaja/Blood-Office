@@ -225,3 +225,26 @@ Landed in 0.7.0 (pure Blood, all VM-tested):
 | SmartArt / diagram auto-layout | **DEFERRED** | Diagrams render as text boxes; a layout engine for SmartArt hierarchies is not implemented. |
 | PDF export for footnotes and citations | **DEFERRED** | Footnotes and citations render on the page and live in the model; the PDF writer emits body paragraphs, tables and page numbers only. |
 | Equations (OMML) editor | **DEFERRED** | Equation text is plain text in the model; OMML is not generated. |
+
+## v0.7.1 port status
+
+Landed in 0.7.1:
+
+- Writer footnotes + citations now export to a real `word/footnotes.xml` part and CITATION fields, import back, and render in the PDF export.
+- Formula engine gains `DATE`/`YEAR`/`MONTH`/`DAY`, `PMT`/`FV`/`PV`/`NPV`, `STDEV`/`STDEVP`/`VAR`/`VARP`, `HLOOKUP`, `XLOOKUP`.
+
+### Still deferred or blocked after v0.7.1
+
+| Feature | Status | Notes |
+|---|---|---|
+| Per-shape animation targeting (Slides) | **DEFERRED** | Slide shapes are generated from the layout at export time (no persistent shape list with ids); animations bind to the title placeholder (`spid=2`). Adding a shape model is the prerequisite. |
+| Shape selection, z-order, align/distribute, rotate, group | **DEFERRED** | Same reason: the deck model has no shape objects to select, only layout + text fields. |
+| Presenter View, Rehearse Timings, narration recording | **BLOCKED** | Needs a second present window surface and audio capture; the `ui` package exposes neither. |
+| Freehand ink (Draw tabs, Writer and Slides) | **BLOCKED** | No pointer-path / pointer-position events in `ui`; stroke geometry cannot be captured, so no DOCX/PPTX ink parts are written. |
+| PivotTable model + XLSX pivot cache | **DEFERRED** | Native pivot grouping is not implemented; Excel pivot cache XML is out of scope for this batch. |
+| Slicers / Timeline | **BLOCKED** | Depends on the pivot model above. |
+| What-If Analysis, Data Validation, Consolidate, Subtotals, Text to Columns, Flash Fill, Remove Duplicates, Group/Ungroup | **DEFERRED** | Not implemented in this batch; the Calc ribbon keeps the core Home/Insert/Formulas/Data/Page Layout/Review/View commands only. |
+| Employee-style advanced spelling/thesaurus/translate | **BLOCKED** | No local dictionary or translation data ships with the repository; no pure-Blood oracle to call. |
+| OMML equation editor | **BLOCKED** | Equation text stays plain text; OMML generation is not implemented. |
+| Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE compound-file parsing plus BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` are supported. |
+| SmartArt / diagram auto-layout | **DEFERRED** | Diagrams remain text boxes; no SmartArt layout engine. |
