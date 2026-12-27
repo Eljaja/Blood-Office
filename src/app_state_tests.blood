@@ -137,3 +137,20 @@ test "apply_ui_msg mail merge record navigation" {
     assert merged.paragraphs[0].text == "Invoice Acme — 10"
     assert merged.title == "Acme"
 }
+
+test "apply_ui_msg zoom clamps and resets" {
+    let s = initial_state(0)
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomIn)
+    assert s.zoom == 110
+    apply_ui_msg(mut s, .ZoomSet(1000))
+    assert s.zoom == 400
+    apply_ui_msg(mut s, .ZoomOut)
+    assert s.zoom == 390
+    apply_ui_msg(mut s, .ZoomReset)
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomFit(1000))
+    assert s.zoom > 100 && s.zoom < 130
+    apply_ui_msg(mut s, .ZoomSet(1))
+    assert s.zoom == 25
+}

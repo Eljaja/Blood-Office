@@ -23,6 +23,11 @@ fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
             let tc_lbl = if s.track_changes { "On" } else { "Off" }
             lbl(mut v, "Page ${cur_page} of ${total_pages}  •  ${word_count(s.writer)} words  •  ${char_count(s.writer)} chars  •  Track changes: ${tc_lbl}", theme_muted(s.dark_mode), 11.0)
         }
+        vsep(mut v, s.dark_mode, "sb-sep-z")
+        sec_btn(mut v, s.dark_mode, "sb-zout", "−", .ZoomOut)
+        lbl(mut v, "${s.zoom}%", theme_muted(s.dark_mode), 11.0)
+        sec_btn(mut v, s.dark_mode, "sb-zin", "+", .ZoomIn)
+        sec_btn(mut v, s.dark_mode, "sb-zfit", "Fit", .ZoomFit(v.vp().w.to_u64()))
         vsep(mut v, s.dark_mode, "sb-sep")
         lbl(mut v, "v${app_version()}", theme_muted(s.dark_mode), 11.0)
     }
@@ -254,6 +259,10 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: 'n' }, ui.Mods { cmd: true }, .OpenModal("new"))
             v.key(ui.KeyIn.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
             v.key(ui.KeyIn.Char { ch: 'y' }, ui.Mods { cmd: true }, .Redo)
+            v.key(ui.KeyIn.Char { ch: '+' }, ui.Mods { cmd: true }, .ZoomIn)
+            v.key(ui.KeyIn.Char { ch: '=' }, ui.Mods { cmd: true }, .ZoomIn)
+            v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
+            v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods { cmd: true }, .ZoomReset)
             v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar)
             v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
             if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
@@ -358,8 +367,8 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
     install_window_icon()
     ui.app.run(
         "Blood Office",
-        1440.0,
-        900.0,
+        1240.0,
+        720.0,
         start_state(initial_tab, present_mode),
         draw,
         { (mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) -> () => on(mut s, move msg, mut cmds) }

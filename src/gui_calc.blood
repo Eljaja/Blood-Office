@@ -69,24 +69,25 @@ fn draw_calc_formula_bar(mut v: ui.View<Msg>, s: State) {
 }
 
 fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
+    let zc = zoom_scale(s.zoom)
     let sheet = s.calc.sheets[s.calc.active]
     let grid_bg = v.style(st_box(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, 0.0, 0.0, 0.0))
     v.col("c-grid-outer", ui.Box { w: .Fill, h: .Fill, style: grid_bg }) { mut v =>
         let hdr_bg = v.style(st_box((if s.dark_mode { 0x16171Fu32 } else { 0xE9ECF5u32 }), 0.0, 0.0, 0.0))
-        v.row("c-col-hdr", ui.Box { w: .Fill, h: .Fixed(28.0), gap: 1.0, style: hdr_bg }) { mut v =>
+        v.row("c-col-hdr", ui.Box { w: .Fill, h: .Fixed(28.0 * zc), gap: 1.0, style: hdr_bg }) { mut v =>
             let corner_style = ui.Style { bg: .Some(ucol((if s.dark_mode { 0x16171Fu32 } else { 0xE9ECF5u32 }))), color: .Some(ucol((if s.dark_mode { 0x9CA3AFu32 } else { 0x4A5165u32 }))), font: ui.Font.sized(11.0, ui.FACE_BOLD) }
             let csid = v.style(corner_style)
-            v.text_box("c-corner", "  #", .Fixed(46.0), .Fixed(28.0), csid)
+            v.text_box("c-corner", "  #", .Fixed(46.0 * zc), .Fixed(28.0 * zc), csid)
             for ci in 0..12u64 {
                 let col = s.c_left + ci
                 let is_cur = col == s.c_col
                 let cst = v.style(ui.Style {
                     bg: .Some(ucol(if is_cur { (if s.dark_mode { 0x2A1519u32 } else { 0xF8D7DCu32 }) } else { (if s.dark_mode { 0x16171Fu32 } else { 0xE9ECF5u32 }) }))
                     color: .Some(ucol(if is_cur { 0xB01E2E } else { (if s.dark_mode { 0x9CA3AFu32 } else { 0x4A5165u32 }) }))
-                    font: ui.Font.sized(12.0, ui.FACE_BOLD)
+                    font: ui.Font.sized(12.0 * zc, ui.FACE_BOLD)
                     text_align: .Some(ui.TextAlign.Center)
                 })
-                v.button_box("c-col-${col}", col_letters(col), .Fixed(102.0), .Fixed(28.0), cst, .CalcSelect(s.c_row, col))
+                v.button_box("c-col-${col}", col_letters(col), .Fixed(102.0 * zc), .Fixed(28.0 * zc), cst, .CalcSelect(s.c_row, col))
             }
         }
         let body_rows = v.style(st_box(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, 0.0, 0.0, 0.0))
@@ -94,14 +95,14 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
             for ri in 0..21u64 {
                 let r = s.c_top + ri
                 let is_row_cur = r == s.c_row
-                v.row_ix(ri, ui.Box { w: .Fill, h: .Fixed(27.0), gap: 1.0, style: grid_bg }) { mut v =>
+                v.row_ix(ri, ui.Box { w: .Fill, h: .Fixed(27.0 * zc), gap: 1.0, style: grid_bg }) { mut v =>
                     let rn_st = v.style(ui.Style {
                         bg: .Some(ucol(if is_row_cur { (if s.dark_mode { 0x2A1519u32 } else { 0xF8D7DCu32 }) } else { (if s.dark_mode { 0x16171Fu32 } else { 0xF3F5FAu32 }) }))
                         color: .Some(ucol(if is_row_cur { 0xB01E2E } else { (if s.dark_mode { 0x9CA3AFu32 } else { 0x4A5165u32 }) }))
                         font: ui.Font.sized(11.0, ui.FACE_BOLD)
                         text_align: .Some(ui.TextAlign.Center)
                     })
-                    v.button_box("c-rn-${r}", "${r + 1}", .Fixed(46.0), .Fixed(27.0), rn_st, .CalcSelect(r, s.c_col))
+                    v.button_box("c-rn-${r}", "${r + 1}", .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
                     for ci in 0..12u64 {
                         let c = s.c_left + ci
                         let cell = get_cell(sheet, r, c)
@@ -116,14 +117,14 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                             border_w: if is_sel { 2.0 } else { 1.0 }
                             border: .Some(ucol(if is_sel { 0xD62839 } else { (if s.dark_mode { 0x222430u32 } else { 0xDDE1ECu32 }) }))
                             color: .Some(ucol(fg_u32))
-                            font: ui.Font.sized(12.0, face)
+                            font: ui.Font.sized(12.0 * zc, face)
                             text_align: .Some(ui_text_align(cell.align))
                             pad: ui.Insets.xy(6.0, 2.0)
                         }
                         let csid = v.style(cstyle)
                         let cut = disp.floor_char_boundary(28)
                         let shown = if disp.len() > cut { "${disp[0..cut]}…" } else { disp }
-                        v.button_box("cell-${r}-${c}", shown, .Fixed(102.0), .Fixed(27.0), csid, .CalcSelect(r, c))
+                        v.button_box("cell-${r}-${c}", shown, .Fixed(102.0 * zc), .Fixed(27.0 * zc), csid, .CalcSelect(r, c))
                     }
                 }
             }

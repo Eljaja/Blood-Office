@@ -156,6 +156,7 @@ fn draw_slide_thumbnails(mut v: ui.View<Msg>, s: State) {
 }
 
 fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
+    let zs = zoom_scale(s.zoom)
     let sl = s.slides.slides[s.slides.active]
     let bg_rgb = slide_bg_u32(sl, s.dark_mode)
     let fg = slide_fg_u32(sl, false)
@@ -164,7 +165,7 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
     v.col("sl-edit", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: inner }) { mut v =>
         if sl.layout != "blank" {
             let centered = sl.layout == "title" || sl.layout == "section" || sl.layout == "quote"
-            let tsz: f32 = if sl.layout == "title" { 40.0 } else if sl.layout == "section" { 36.0 } else { 30.0 }
+            let tsz: f32 = (if sl.layout == "title" { 40.0 } else if sl.layout == "section" { 36.0 } else { 30.0 }) * zs
             slide_input_field(mut v, "sl-title-f", "Slide title", sl.title, tsz, if sl.layout == "title_content" { parse_hex_color(sl.accent) } else { fg }, true, bg_rgb, centered, { move t => .STitleInput(t) })
             if sl.layout != "quote" {
                 let bar_st = v.style(st_box(parse_hex_color(sl.accent), 0.0, 0.0, 2.0))
@@ -174,28 +175,28 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
             if sl.layout == "two_col" {
                 v.row("sl-two", ui.Box { w: .Fill, h: .Fill, gap: 18.0 }) { mut v =>
                     v.col("sl-two-l", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-                        lbl_b(mut v, "LEFT COLUMN", muted, 10.0)
+                        lbl_b(mut v, "LEFT COLUMN", muted, 10.0 * zs)
                         let lines = sl.body.split("\n")
                         let count = if lines.is_empty() { 0u64 } else { lines.len() }
                         for bi in 0..count {
                             let val = lines[bi].clone()
                             v.row_ix(bi, ui.Box { w: .Fill, gap: 6.0, align: .Center }) { mut v =>
-                                lbl(mut v, "•", parse_hex_color(sl.accent), 18.0)
-                                slide_input_field(mut v, "sl-body-f-${bi}", "Bullet", val, 17.0, fg, false, bg_rgb, false, { move t => .SBodyLineInput(bi, t) })
-                                let del = v.style(ui.Style { bg: .Some(ucol(bg_rgb)), color: .Some(ucol(muted)), font: ui.Font.sized(13.0, ui.FACE_BOLD), pad: ui.Insets.xy(6.0, 3.0), radius: 5.0, hover_bg: .Some(ucol(0xE8B4B4u32)) })
+                                lbl(mut v, "•", parse_hex_color(sl.accent), 18.0 * zs)
+                                slide_input_field(mut v, "sl-body-f-${bi}", "Bullet", val, 17.0 * zs, fg, false, bg_rgb, false, { move t => .SBodyLineInput(bi, t) })
+                                let del = v.style(ui.Style { bg: .Some(ucol(bg_rgb)), color: .Some(ucol(muted)), font: ui.Font.sized(13.0 * zs, ui.FACE_BOLD), pad: ui.Insets.xy(6.0, 3.0), radius: 5.0, hover_bg: .Some(ucol(0xE8B4B4u32)) })
                                 v.button_styled("sl-del-${bi}", "×", del, .SDeleteBodyLine(bi))
                             }
                         }
                         sec_btn(mut v, s.dark_mode, "sl-add-bullet", "+ Add Bullet", .SAddBodyLine)
                     }
                     v.col("sl-two-r", ui.Box { w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
-                        lbl_b(mut v, "RIGHT COLUMN", muted, 10.0)
-                        slide_input_field(mut v, "sl-sub-f", "Bullets, one per line", sl.subtitle, 17.0, fg, false, bg_rgb, false, { move t => .SSubtitleInput(t) })
+                        lbl_b(mut v, "RIGHT COLUMN", muted, 10.0 * zs)
+                        slide_input_field(mut v, "sl-sub-f", "Bullets, one per line", sl.subtitle, 17.0 * zs, fg, false, bg_rgb, false, { move t => .SSubtitleInput(t) })
                     }
                 }
             } else if show_body {
                 if sl.layout == "title" || sl.layout == "section" || !sl.subtitle.is_empty() {
-                    slide_input_field(mut v, "sl-sub-f", "Subtitle", sl.subtitle, 19.0, muted, false, bg_rgb, centered, { move t => .SSubtitleInput(t) })
+                    slide_input_field(mut v, "sl-sub-f", "Subtitle", sl.subtitle, 19.0 * zs, muted, false, bg_rgb, centered, { move t => .SSubtitleInput(t) })
                 }
                 let lines = sl.body.split("\n")
                 let count = if lines.is_empty() { 0u64 } else { lines.len() }
@@ -206,9 +207,9 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
                             let val = lines[bi].clone()
                             v.row_ix(bi, ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
                                 if sl.layout != "quote" { lbl(mut v, "•", parse_hex_color(sl.accent), 20.0) }
-                                slide_input_field(mut v, "sl-body-f-${bi}", "Bullet", val, if sl.layout == "quote" { 24.0 } else { 19.0 }, fg, false, bg_rgb, sl.layout == "quote", { move t => .SBodyLineInput(bi, t) })
+                                slide_input_field(mut v, "sl-body-f-${bi}", "Bullet", val, (if sl.layout == "quote" { 24.0 } else { 19.0 }) * zs, fg, false, bg_rgb, sl.layout == "quote", { move t => .SBodyLineInput(bi, t) })
                                 if sl.layout != "quote" {
-                                    let del = v.style(ui.Style { bg: .Some(ucol(bg_rgb)), color: .Some(ucol(muted)), font: ui.Font.sized(13.0, ui.FACE_BOLD), pad: ui.Insets.xy(6.0, 3.0), radius: 5.0, hover_bg: .Some(ucol(0xE8B4B4u32)) })
+                                    let del = v.style(ui.Style { bg: .Some(ucol(bg_rgb)), color: .Some(ucol(muted)), font: ui.Font.sized(13.0 * zs, ui.FACE_BOLD), pad: ui.Insets.xy(6.0, 3.0), radius: 5.0, hover_bg: .Some(ucol(0xE8B4B4u32)) })
                                     v.button_styled("sl-del-${bi}", "×", del, .SDeleteBodyLine(bi))
                                 }
                             }
@@ -260,7 +261,7 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                     shadow_alpha: 0.35
                     shadow_dy: 6.0
                 })
-                v.col("s-slide-card", ui.Box { w: .Fixed(850.0), h: .Fixed(478.0), style: slide_box_st }) { mut v =>
+                v.col("s-slide-card", ui.Box { w: .Fixed(850.0 * zoom_scale(s.zoom)), h: .Fixed(478.0 * zoom_scale(s.zoom)), style: slide_box_st }) { mut v =>
                     draw_slide_editor(mut v, s)
                 }
             }
