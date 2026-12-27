@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Toolchain:** upgraded Blood from `0.0.22` to `0.0.25` (`package.blood`, `package.lock`, CI `BLOOD_VERSION`, installer docs, `--version` output, README, translations, project site, badges, and OG card). `blood check`, `blood lint src/`, and the 75-test VM suite pass on 0.0.25.
+- **Windows CRT shim:** `vcruntime_string.h` now declares `strchr`, `strrchr`, `strstr`, `strpbrk`, and `strtok`, which Blood 0.0.25's `ui` renderer uses.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

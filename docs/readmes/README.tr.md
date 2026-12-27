@@ -8,7 +8,7 @@
 [![Release](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![License: MIT](../assets/badges/license.svg)](../../LICENSE)
-[![Blood 0.0.22](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.25](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
 [![Project site](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **[Blood](https://github.com/anomalyco/blood) programlama diliyle yazılmış, yerel bir masaüstü ofis paketi — Writer, Calc ve Slides.**
@@ -25,7 +25,7 @@
 
 Blood Office, Blood'un kendi `ui` / `ui.app` / `ui.desktop` paketleri üzerinde (Windows'ta Win32 + Direct3D 12 + DirectWrite), tek bir GPU hızlandırmalı pencerenin içinde üç eksiksiz belge stüdyosunu çalıştırır. Belge modelleri, hesap tablosu formül motoru, OpenXML kodekleri, CSV/Markdown desteği ve PDF 1.4 yazıcısı saf Blood kaynak dosyalarıdır — uygulamada Electron yok, tarayıcı motoru yok, C# ya da Python çalışma zamanı yok.
 
-> **Dil durumu:** Blood pre-alpha aşamasındadır. Blood Office, derleyiciyi ve paketleri `package.blood` ve `package.lock` içinde **`0.0.22`** olarak sabitler.
+> **Dil durumu:** Blood pre-alpha aşamasındadır. Blood Office, derleyiciyi ve paketleri `package.blood` ve `package.lock` içinde **`0.0.25`** olarak sabitler.
 
 
 ---
@@ -135,7 +135,7 @@ blood-office --help                    Show help
 
 ## Kaynaktan derleme
 
-Blood'un paket yöneticisi; `ui`, `ui.app`, `ui.desktop`, `zip` ve `xml` paketlerini `anomalyco/blood` deposundan `v0.0.22` etiketiyle çeker (`source: .Blood`, `package.lock` içinde kilitli). `pdf`, dışa aktarılan PDF'lerin çapraz kontrolü için kullanılan, yalnızca test amaçlı bir bağımlılıktır.
+Blood'un paket yöneticisi; `ui`, `ui.app`, `ui.desktop`, `zip` ve `xml` paketlerini `anomalyco/blood` deposundan `v0.0.25` etiketiyle çeker (`source: .Blood`, `package.lock` içinde kilitli). `pdf`, dışa aktarılan PDF'lerin çapraz kontrolü için kullanılan, yalnızca test amaçlı bir bağımlılıktır.
 
 ### Windows — Visual Studio C++ Build Tools (standart akış)
 
@@ -298,4 +298,4 @@ Issue'lar ve pull request'ler memnuniyetle karşılanır. [CONTRIBUTING.md](../.
 
 [MIT Lisansı](../../LICENSE).
 
-[Blood](https://github.com/anomalyco/blood) dil ekosistemi için geliştirilmiştir (Blood MIT lisanslıdır, `anomalyco/blood`, derleyici ve paketler `v0.0.22`). Blood'un resmi `ui`, `ui.app`, `ui.desktop`, `zip` ve `xml` çalışma zamanı paketlerini ve test doğrulaması için `pdf` paketini kullanır.
+[Blood](https://github.com/anomalyco/blood) dil ekosistemi için geliştirilmiştir (Blood MIT lisanslıdır, `anomalyco/blood`, derleyici ve paketler `v0.0.25`). Blood'un resmi `ui`, `ui.app`, `ui.desktop`, `zip` ve `xml` çalışma zamanı paketlerini ve test doğrulaması için `pdf` paketini kullanır.

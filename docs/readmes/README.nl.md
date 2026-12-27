@@ -8,7 +8,7 @@
 [![Release](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![Licentie: MIT](../assets/badges/license.svg)](../../LICENSE)
-[![Blood 0.0.22](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.25](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
 [![Projectsite](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Een native office-suite voor de desktop — Writer, Calc en Slides — geschreven in de programmeertaal [Blood](https://github.com/anomalyco/blood).**
@@ -25,7 +25,7 @@
 
 Blood Office draait drie volledige documentstudio's binnen één GPU-versneld venster, bovenop de eigen `ui` / `ui.app` / `ui.desktop`-pakketten van Blood (Win32 + Direct3D 12 + DirectWrite op Windows). De documentmodellen, de formule-engine voor spreadsheets, de OpenXML-codecs, de CSV/Markdown-ondersteuning en de PDF 1.4-schrijver zijn pure Blood-bronbestanden — geen Electron, geen browserengine, geen C#- of Python-runtime in de app.
 
-> **Status van de taal:** Blood is pre-alfa. Blood Office zet de compiler en de pakketten vast op **`0.0.22`** in `package.blood` en `package.lock`.
+> **Status van de taal:** Blood is pre-alfa. Blood Office zet de compiler en de pakketten vast op **`0.0.25`** in `package.blood` en `package.lock`.
 
 
 ---
@@ -135,7 +135,7 @@ Exitcodes: `0` gelukt, `1` conversie- of I/O-fout, `2` onjuist gebruik. Zie de [
 
 ## Bouwen vanuit de broncode
 
-De pakketbeheerder van Blood haalt `ui`, `ui.app`, `ui.desktop`, `zip` en `xml` op van `anomalyco/blood` op tag `v0.0.22` (`source: .Blood`, vastgelegd in `package.lock`). `pdf` is een dependency die alleen voor tests dient en wordt gebruikt om geëxporteerde PDF's te controleren.
+De pakketbeheerder van Blood haalt `ui`, `ui.app`, `ui.desktop`, `zip` en `xml` op van `anomalyco/blood` op tag `v0.0.25` (`source: .Blood`, vastgelegd in `package.lock`). `pdf` is een dependency die alleen voor tests dient en wordt gebruikt om geëxporteerde PDF's te controleren.
 
 ### Windows — Visual Studio C++ Build Tools (standaardproces)
 
@@ -298,4 +298,4 @@ Issues en pull requests zijn welkom. Begin bij [CONTRIBUTING.md](../../CONTRIBUT
 
 [MIT-licentie](../../LICENSE).
 
-Gebouwd voor het ecosysteem van de programmeertaal [Blood](https://github.com/anomalyco/blood) (Blood valt onder de MIT-licentie, `anomalyco/blood`, compiler en pakketten `v0.0.22`). Maakt gebruik van Bloods officiële runtimepakketten `ui`, `ui.app`, `ui.desktop`, `zip` en `xml`, en van het `pdf`-pakket voor testverificatie.
+Gebouwd voor het ecosysteem van de programmeertaal [Blood](https://github.com/anomalyco/blood) (Blood valt onder de MIT-licentie, `anomalyco/blood`, compiler en pakketten `v0.0.25`). Maakt gebruik van Bloods officiële runtimepakketten `ui`, `ui.app`, `ui.desktop`, `zip` en `xml`, en van het `pdf`-pakket voor testverificatie.

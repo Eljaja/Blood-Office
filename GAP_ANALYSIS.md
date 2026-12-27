@@ -1,6 +1,6 @@
 # GenOffice Writer Feature Port — Gap Analysis
 
-Status against **Blood Office v0.5.0** (`src/`, Blood 0.0.22, pure Blood, Win32 + D3D12 + DirectWrite).
+Status against **Blood Office v0.5.0** (`src/`, Blood 0.0.25, pure Blood, Win32 + D3D12 + DirectWrite).
 Every row names the real file(s) and function(s) in this repository. Registered against the 46-test VM suite.
 
 Legend: **Shipped** = already in the repo · **Partial** = some of the capability exists · **Missing** = nothing yet · **Out of scope** = conflicts with the port's hard rules (AI, web runtime, trademarks).

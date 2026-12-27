@@ -8,7 +8,7 @@
 [![Rilis](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Unduhan](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![Lisensi: MIT](../assets/badges/license.svg)](../../LICENSE)
-[![Blood 0.0.22](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.25](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
 [![Situs proyek](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Sebuah suite perkantoran desktop native — Writer, Calc, dan Slides — yang ditulis dalam bahasa pemrograman [Blood](https://github.com/anomalyco/blood).**
@@ -25,7 +25,7 @@
 
 Blood Office menjalankan tiga studio dokumen lengkap di dalam satu jendela yang dipercepat GPU, di atas paket `ui` / `ui.app` / `ui.desktop` milik Blood sendiri (Win32 + Direct3D 12 + DirectWrite di Windows). Model dokumen, mesin formula spreadsheet, codec OpenXML, dukungan CSV/Markdown, dan penulis PDF 1.4 adalah berkas sumber Blood murni — tanpa Electron, tanpa mesin peramban, tanpa runtime C# atau Python di dalam aplikasi.
 
-> **Status bahasa:** Blood masih pra-alfa. Blood Office mengunci compiler dan paket pada **`0.0.22`** di `package.blood` dan `package.lock`.
+> **Status bahasa:** Blood masih pra-alfa. Blood Office mengunci compiler dan paket pada **`0.0.25`** di `package.blood` dan `package.lock`.
 
 
 ---
@@ -135,7 +135,7 @@ Kode keluar: `0` sukses, `1` kegagalan konversi atau I/O, `2` penggunaan tidak v
 
 ## Membangun dari kode sumber
 
-Manajer paket Blood mengambil `ui`, `ui.app`, `ui.desktop`, `zip`, dan `xml` dari `anomalyco/blood` pada tag `v0.0.22` (`source: .Blood`, terkunci di `package.lock`). `pdf` adalah dependensi khusus pengujian yang digunakan untuk memeriksa silang PDF yang diekspor.
+Manajer paket Blood mengambil `ui`, `ui.app`, `ui.desktop`, `zip`, dan `xml` dari `anomalyco/blood` pada tag `v0.0.25` (`source: .Blood`, terkunci di `package.lock`). `pdf` adalah dependensi khusus pengujian yang digunakan untuk memeriksa silang PDF yang diekspor.
 
 ### Windows — Visual Studio C++ Build Tools (alur standar)
 
@@ -298,4 +298,4 @@ Issue dan pull request dipersilakan. Mulailah dari [CONTRIBUTING.md](../../CONTR
 
 [Lisensi MIT](../../LICENSE).
 
-Dibangun untuk ekosistem bahasa [Blood](https://github.com/anomalyco/blood) (Blood berlisensi MIT, `anomalyco/blood`, compiler dan paket `v0.0.22`). Menggunakan paket runtime resmi Blood `ui`, `ui.app`, `ui.desktop`, `zip`, dan `xml`, serta paket `pdf` untuk verifikasi pengujian.
+Dibangun untuk ekosistem bahasa [Blood](https://github.com/anomalyco/blood) (Blood berlisensi MIT, `anomalyco/blood`, compiler dan paket `v0.0.25`). Menggunakan paket runtime resmi Blood `ui`, `ui.app`, `ui.desktop`, `zip`, dan `xml`, serta paket `pdf` untuk verifikasi pengujian.
