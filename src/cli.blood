@@ -157,7 +157,7 @@ priv fn args_first_path(args: Vec<str>) -> str {
     ""
 }
 
-priv fn json_escape(s: str) -> str {
+pub fn json_escape(s: str) -> str {
     let hex = "0123456789abcdef"
     let out = std.bytes.Bytes.new()
     for i in 0..s.len() {
@@ -191,7 +191,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
@@ -377,6 +377,18 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         cli_out("Merged ${made} document(s) into ${out_dir}\n")?
         return .Some(0u8)
     }
+    if a0 == "docs" {
+        return .Some(docs_cmd(args)?)
+    }
+    if a0 == "sheet" {
+        return .Some(sheet_cmd(args)?)
+    }
+    if a0 == "slides" && args.len() >= 2 && args[1] == "replace" {
+        return .Some(slides_replace_cmd(args)?)
+    }
+    if a0 == "mcp" {
+        return .Some(mcp_serve())
+    }
     if a0 == "--convert" {
         if args.len() < 3 {
             cli_out("--convert requires <input> and <output>\n")?
@@ -409,4 +421,109 @@ pub fn gui_tab_from_args(args: Vec<str>) -> u64 {
 pub fn gui_present_from_args(args: Vec<str>) -> bool {
     for a in args { if a == "--present" { return true } }
     false
+}
+
+priv fn cmd_path(args: Vec<str>, from: u64) -> str {
+    let i = from
+    while i < args.len() {
+        if !args[i].starts_with("--") { return args[i].clone() }
+        i += 1
+    }
+    ""
+}
+
+priv fn flag_value(args: Vec<str>, flag: str) -> str {
+    for i in 0..args.len() {
+        if args[i] == flag && i + 1 < args.len() { return args[i + 1].clone() }
+    }
+    ""
+}
+
+priv fn docs_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    let sub = if args.len() > 1 { args[1].clone() } else { "" }
+    if sub == "read" {
+        let path = cmd_path(args, 2)
+        if path.is_empty() {
+            cli_out("docs read requires a file path\n")?
+            return 2u8
+        }
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        let doc = load_writer_any(ext, raw, path_stem(path))?
+        let (start, end) = parse_doc_range(flag_value(args, "--range"))
+        cli_out("${doc_read_json(doc, start, end)}\n")?
+        return 0u8
+    }
+    if sub == "apply" {
+        let path = cmd_path(args, 2)
+        let ops_path = flag_value(args, "--ops")
+        if path.is_empty() || ops_path.is_empty() {
+            cli_out("docs apply requires <file> and --ops <ops.json>\n")?
+            return 2u8
+        }
+        let raw = std.sys.Fs.read(path)?
+        let ops_raw = std.sys.Fs.read(ops_path)?
+        let ops_text = std.text.from_utf8(ops_raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in ops file" } }
+        let ext = file_ext_lower(path)
+        let doc = load_writer_any(ext, raw, path_stem(path))?
+        let applied = apply_doc_ops(mut doc, ops_text)?
+        save_writer_any(ext, path, doc)?
+        cli_out("{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}\n")?
+        return 0u8
+    }
+    cli_out("usage: blood-office docs read <file> [--range A-B] | docs apply <file> --ops <ops.json>\n")?
+    2u8
+}
+
+priv fn sheet_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    let sub = if args.len() > 1 { args[1].clone() } else { "" }
+    if sub == "read" {
+        let path = cmd_path(args, 2)
+        if path.is_empty() {
+            cli_out("sheet read requires a file path\n")?
+            return 2u8
+        }
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        let book = load_calc_any(ext, raw, path_stem(path))?
+        cli_out("${sheet_read_json(book)}\n")?
+        return 0u8
+    }
+    if sub == "apply" {
+        let path = cmd_path(args, 2)
+        let ops_path = flag_value(args, "--ops")
+        if path.is_empty() || ops_path.is_empty() {
+            cli_out("sheet apply requires <file> and --ops <ops.json>\n")?
+            return 2u8
+        }
+        let raw = std.sys.Fs.read(path)?
+        let ops_raw = std.sys.Fs.read(ops_path)?
+        let ops_text = std.text.from_utf8(ops_raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in ops file" } }
+        let ext = file_ext_lower(path)
+        let book = load_calc_any(ext, raw, path_stem(path))?
+        let applied = apply_sheet_ops(mut book, ops_text)?
+        save_calc_any(ext, path, book)?
+        cli_out("{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}\n")?
+        return 0u8
+    }
+    cli_out("usage: blood-office sheet read <file> | sheet apply <file> --ops <ops.json>\n")?
+    2u8
+}
+
+priv fn slides_replace_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    let path = cmd_path(args, 2)
+    let ops_path = flag_value(args, "--ops")
+    if path.is_empty() || ops_path.is_empty() {
+        cli_out("slides replace requires <file> and --ops <ops.json>\n")?
+        return 2u8
+    }
+    let raw = std.sys.Fs.read(path)?
+    let ops_raw = std.sys.Fs.read(ops_path)?
+    let ops_text = std.text.from_utf8(ops_raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in ops file" } }
+    let ext = file_ext_lower(path)
+    let deck = load_deck_any(ext, raw)?
+    let applied = apply_deck_ops(mut deck, ops_text)?
+    save_deck_any(ext, path, deck)?
+    cli_out("{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}\n")?
+    0u8
 }

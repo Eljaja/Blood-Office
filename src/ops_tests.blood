@@ -1,0 +1,40 @@
+namespace office
+
+test "doc ops replace text style and delete" {
+    let doc = writer_sample()
+    let before = doc.paragraphs.len()
+    let applied = apply_doc_ops(mut doc, "[{\"op\":\"set_title\",\"title\":\"Ops Doc\"},{\"op\":\"set_style\",\"index\":1,\"style\":\"Quote\"},{\"op\":\"insert_paragraph\",\"index\":1,\"text\":\"Inserted line\"},{\"op\":\"delete_paragraph\",\"index\":2}]")?
+    assert applied == 4
+    assert doc.title == "Ops Doc"
+    assert doc.paragraphs[1].text == "Inserted line"
+    assert doc.paragraphs.len() == before
+}
+
+test "sheet ops set cell keeps conditional rules" {
+    let book = calc_sample()
+    let applied = apply_sheet_ops(mut book, "[{\"op\":\"set_cell\",\"sheet\":0,\"ref\":\"B2\",\"value\":\"999\"},{\"op\":\"set_rule\",\"sheet\":0,\"col\":1,\"cmp\":\"lt\",\"value\":300,\"color\":\"1D6F42\"},{\"op\":\"rename_sheet\",\"sheet\":0,\"name\":\"Plan\"}]")?
+    assert applied == 3
+    assert get_cell(book.sheets[0], 1, 1).raw == "999"
+    assert book.sheets[0].name == "Plan"
+    assert book.sheets[0].rules.len() == 2
+    assert book.sheets[0].rules[1].op == "lt"
+}
+
+test "deck ops set notes and body" {
+    let deck = deck_sample()
+    let applied = apply_deck_ops(mut deck, "[{\"op\":\"set_notes\",\"slide\":0,\"notes\":\"Speak slowly\"},{\"op\":\"set_body\",\"slide\":1,\"body\":\"One\\nTwo\"}]")?
+    assert applied == 2
+    assert deck.slides[0].notes == "Speak slowly"
+    assert deck.slides[1].body == "One\nTwo"
+}
+
+test "mcp handle initialize tools and errors" {
+    let init = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"initialize\",\"params\":{}}")
+    assert init is .Some(s) && s.contains("\"protocolVersion\"") && s.contains("\"id\":7")
+    let list = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/list\"}")
+    assert list is .Some(s) && s.contains("docs_apply") && s.contains("sheet_apply")
+    let err = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"nope\"}")
+    assert err is .Some(s) && s.contains("-32601")
+    let note = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")
+    assert note is .None
+}

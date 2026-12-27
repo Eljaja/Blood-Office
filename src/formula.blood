@@ -931,7 +931,7 @@ priv fn find_bytes(hay: str, needle: str, from: u64) -> i64 {
     -1i64
 }
 
-priv fn replace_all(s: str, old: str, new: str) -> str {
+pub fn replace_all(s: str, old: str, new: str) -> str {
     if old.len == 0u64 { return s.clone() }
     let b = std.bytes.Bytes.new()
     let i = 0u64

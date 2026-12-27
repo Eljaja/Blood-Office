@@ -125,7 +125,7 @@ pub fn set_cell(sheet: Sheet, row: u64, col: u64, raw: str) -> Sheet {
     } else if !raw.is_empty() {
         out.push(Cell { row, col, raw: raw.clone() })
     }
-    Sheet { name: sheet.name.clone(), cells: out }
+    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), cells: out }
 }
 
 priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> Sheet {
