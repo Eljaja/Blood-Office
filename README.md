@@ -13,6 +13,8 @@
 
 **A native desktop office suite — Writer, Calc, and Slides — written in the [Blood](https://github.com/anomalyco/blood) programming language.**
 
+<img src="docs/screenshots/banner.png" width="900" alt="Blood Office — native desktop office suite banner">
+
 [**English**](README.md) · [Español](docs/readmes/README.es.md) · [Português](docs/readmes/README.pt.md) · [Deutsch](docs/readmes/README.de.md) · [Français](docs/readmes/README.fr.md) · [简体中文](docs/readmes/README.zh-CN.md) · [繁體中文](docs/readmes/README.zh-TW.md) · [한국어](docs/readmes/README.ko.md) · [日本語](docs/readmes/README.ja.md) · [العربية](docs/readmes/README.ar.md) · [Русский](docs/readmes/README.ru.md) · [Italiano](docs/readmes/README.it.md) · [Nederlands](docs/readmes/README.nl.md) · [Polski](docs/readmes/README.pl.md) · [Čeština](docs/readmes/README.cs.md) · [Bahasa Indonesia](docs/readmes/README.id.md) · [Bahasa Melayu](docs/readmes/README.ms.md) · [ไทย](docs/readmes/README.th.md) · [हिन्दी](docs/readmes/README.hi.md) · [עברית](docs/readmes/README.he.md) · [Tiếng Việt](docs/readmes/README.vi.md) · [Türkçe](docs/readmes/README.tr.md) · [Magyar](docs/readmes/README.hu.md) · [دری](docs/readmes/README.prs.md)
 
 <a href="https://x.com/saborsarem"><img src="docs/assets/badges/x-follow.svg" alt="Follow me on X"></a>
@@ -46,6 +48,8 @@ Blood Office runs three full document studios inside one GPU-accelerated window 
 ---
 
 ## Screenshots
+
+Illustrative banner: `docs/screenshots/banner.png` (promotional artwork, not a UI capture).
 
 Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
 
