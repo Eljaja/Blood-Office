@@ -47,5 +47,6 @@ if errorlevel 1 (
   echo [star-history] ERROR: push failed. Check GitHub credentials.
   exit /b 1
 )
+echo [star-history] Pushed. GitHub caches raw images for up to 5 minutes; press Ctrl+F5 to see it immediately.
 echo [star-history] Done.
 exit /b 0
