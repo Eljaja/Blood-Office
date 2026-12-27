@@ -101,3 +101,23 @@ test "apply_ui_msg comments add resolve delete" {
     apply_ui_msg(mut s, .WCommentDelete(0))
     assert s.writer.comments.len() == 0
 }
+
+test "apply_ui_msg multi-document tabs keep independent documents" {
+    let s = initial_state(0)
+    assert s.w_tabs.len() == 1
+    let before = s.writer.paragraphs.len()
+    apply_ui_msg(mut s, .WTabNew)
+    assert s.w_tabs.len() == 2
+    assert s.w_tab_ix == 1
+    assert s.writer.paragraphs.len() == 1
+    s.writer.title = "Second Tab"
+    apply_ui_msg(mut s, .WTabSelect(0))
+    assert s.w_tab_ix == 0
+    assert s.writer.paragraphs.len() == before
+    apply_ui_msg(mut s, .WTabSelect(1))
+    assert s.writer.title == "Second Tab"
+    apply_ui_msg(mut s, .WTabClose(0))
+    assert s.w_tabs.len() == 1
+    assert s.w_tab_ix == 0
+    assert s.writer.title == "Second Tab"
+}

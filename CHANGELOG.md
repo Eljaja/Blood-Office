@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Writer formatting:** strikethrough, subscript/superscript, highlight colour, font family, left indent, and line spacing — modelled on `WPara` (`strike`, `vert`, `highlight`, `font`, `indent_left`, `indent_right`, `indent_first`, `line`), exported as `w:strike`/`w:vertAlign`/`w:shd`/`w:rFonts`/`w:ind`/`w:spacing`, imported back, and wired to ribbon/inspector controls plus a Clear Formatting action.
 
+- **Writer multi-document tabs:** `DocTab` (`doc`, `path`, `dirty`, `sel`) on `State.w_tabs` with a tab strip above the ribbon — open up to N Writer documents, switch tabs without losing state, close tabs, and add a new blank tab. `open_active_impl` now carries the source-preservation fields and comments through a file open.
 - **Writer comments:** `WComment` (`para`, `author`, `text`, `resolved`) on `WriterDoc.comments` with a Comments toggle and panel in the inspector — add a comment on the current paragraph, resolve/reopen, and delete. `State` gains `comments_open` and `comment_buf`.
 - **Tracked changes accept/reject:** `WPara.rev` (`""` / `"ins"` / `"del"`) is exported as `<w:ins>`/`<w:del>` revisions, imported back from DOCX, and consolidated with `accept_revisions` / `reject_revisions`; the Review ribbon tab gains Accept All and Reject All.
 - **Writer UI shell (part 1):** tabbed ribbon (Home / Insert / Layout / Review / View), a Track Changes toggle in the Review tab, and an extended Writer status bar showing page X of Y, word/character counts, and track-changes state. `State` gains `ribbon_tab` and `track_changes`.
@@ -20,7 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Tests
 
-- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (53 tests, up from 46).
+- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (54 tests, up from 46).
 
 ## [0.5.0] - 2026-12-27
 

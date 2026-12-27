@@ -1,5 +1,20 @@
 namespace office
 
+fn draw_doc_tabs(mut v: ui.View<Msg>, s: State) {
+    let st = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
+    v.row("doc-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: st }) { mut v =>
+        for i in 0..s.w_tabs.len() {
+            let title = if i == s.w_tab_ix { s.writer.title.clone() } else { s.w_tabs[i].doc.title.clone() }
+            let tst = v.style(st_box(if i == s.w_tab_ix { theme_hover(s.dark_mode) } else { theme_ribbon(s.dark_mode) }, 6.0, 6.0, 0.0))
+            v.button_styled("dtab-${i}", title, tst, .WTabSelect(i))
+            if s.w_tabs.len() > 1 {
+                sec_btn(mut v, s.dark_mode, "dtab-x-${i}", "×", .WTabClose(i))
+            }
+        }
+        prim_btn(mut v, "dtab-new", "+ Tab", .WTabNew)
+    }
+}
+
 fn draw_ribbon_tabs(mut v: ui.View<Msg>, s: State) {
     let st = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
     v.row("ribbon-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: st }) { mut v =>
@@ -203,6 +218,7 @@ fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
 }
 
 pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
+    draw_doc_tabs(mut v, s)
     draw_writer_ribbon(mut v, s)
     let cur = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].clone() } else { WPara {} }
     let body_bg = v.style(st_box(theme_bg(s.dark_mode), 0.0, 0.0, 0.0))

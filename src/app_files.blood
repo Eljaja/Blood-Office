@@ -89,6 +89,10 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
             title: if doc.title == "Imported Document" || doc.title == "Untitled Document" { stem } else { doc.title.clone() }
             author: doc.author.clone()
             paragraphs: doc.paragraphs.clone()
+            src_zip: doc.src_zip.clone()
+            src_prefix: doc.src_prefix.clone()
+            src_suffix: doc.src_suffix.clone()
+            comments: doc.comments.clone()
         }
         s.w_path = path.clone()
         s.w_sel = 0

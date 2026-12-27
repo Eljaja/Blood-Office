@@ -13,6 +13,14 @@ pub const CALC_AXIS_COL: u64 = 1
 @derive(Eq, Copy)
 pub enum FileAction { Open, SaveAs, Export }
 
+@derive(std.Json, Eq)
+pub struct DocTab {
+    pub doc: WriterDoc = WriterDoc {}
+    pub path: str = ""
+    pub dirty: bool = false
+    pub sel: u64 = 0
+}
+
 @derive(Eq)
 pub enum Msg {
     ToggleDarkMode
@@ -64,6 +72,9 @@ pub enum Msg {
     WCommentAdd
     WCommentResolve(u64)
     WCommentDelete(u64)
+    WTabSelect(u64)
+    WTabNew
+    WTabClose(u64)
     WInsertBelow
     WDelete
     WMoveUp
@@ -173,10 +184,14 @@ pub struct State {
     pub track_changes: bool = false
     pub comments_open: bool = false
     pub comment_buf: str = ""
+    pub w_tabs: Vec<DocTab> = []
+    pub w_tab_ix: u64 = 0
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
-    State { active: initial_tab }
+    let st = State { active: initial_tab }
+    st.w_tabs.push(DocTab { doc: st.writer.clone(), path: "", dirty: false, sel: st.w_sel })
+    st
 }
 
 pub fn active_doc_title(s: State) -> str {
@@ -300,6 +315,27 @@ pub fn apply_redo(mut s: State) {
             s.slides = nxt.clone()
             s.s_dirty = true
         }
+    }
+}
+
+fn tab_store_active(mut s: State) {
+    if s.w_tab_ix < s.w_tabs.len() {
+        s.w_tabs[s.w_tab_ix].doc = s.writer.clone()
+        s.w_tabs[s.w_tab_ix].path = s.w_path.clone()
+        s.w_tabs[s.w_tab_ix].dirty = s.w_dirty
+        s.w_tabs[s.w_tab_ix].sel = s.w_sel
+    }
+}
+
+fn tab_load(mut s: State, ix: u64) {
+    if ix < s.w_tabs.len() {
+        s.writer = s.w_tabs[ix].doc.clone()
+        s.w_path = s.w_tabs[ix].path.clone()
+        s.w_dirty = s.w_tabs[ix].dirty
+        s.w_sel = s.w_tabs[ix].sel
+        s.w_tab_ix = ix
+        s.w_undo = []
+        s.w_redo = []
     }
 }
 
@@ -441,6 +477,32 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
         .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }
         .WToggleComments => { s.comments_open = !s.comments_open }
+        .WTabSelect(ix) => {
+            if s.active == 0 && ix < s.w_tabs.len() && ix != s.w_tab_ix {
+                tab_store_active(mut s)
+                tab_load(mut s, ix)
+            }
+        }
+        .WTabNew => {
+            if s.active == 0 {
+                tab_store_active(mut s)
+                s.w_tabs.push(DocTab { doc: writer_blank("Untitled Document"), path: "", dirty: false, sel: 0 })
+                tab_load(mut s, s.w_tabs.len() - 1)
+            }
+        }
+        .WTabClose(ix) => {
+            if s.active == 0 && s.w_tabs.len() > 1 && ix < s.w_tabs.len() {
+                tab_store_active(mut s)
+                let kept: Vec<DocTab> = []
+                for ti in 0..s.w_tabs.len() {
+                    if ti != ix { kept.push(s.w_tabs[ti].clone()) }
+                }
+                s.w_tabs = kept
+                let n_after = s.w_tabs.len()
+                let next_ix = if ix < s.w_tab_ix { s.w_tab_ix - 1 } else { if s.w_tab_ix >= n_after { n_after - 1 } else { s.w_tab_ix } }
+                tab_load(mut s, next_ix)
+            }
+        }
         .WCommentInput(t) => { s.comment_buf = t }
         .WCommentAdd => {
             let body = s.comment_buf.trim()
