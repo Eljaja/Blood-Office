@@ -315,3 +315,17 @@ test "docx roundtrip keeps orientation margins header footer" {
     assert back.header == "My Header"
     assert back.footer == "My Footer"
 }
+
+test "xlsx export writes chart parts for native charts" {
+    let book = calc_sample()
+    book.sheets[0].charts.push(Chart { kind: "bar", title: "Sales", range: "A2:B6" })
+    let bytes = export_xlsx(book)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("xl/charts/chart1.xml") is .Some(_)
+    assert arch.find("xl/drawings/drawing1.xml") is .Some(_)
+    let chart_xml = zip_read_text(zip.Archive.from_bytes(bytes)?, "xl/charts/chart1.xml")
+    assert chart_xml.contains("barChart")
+    assert chart_xml.contains("Sales")
+    let sheet_xml = zip_read_text(zip.Archive.from_bytes(bytes)?, "xl/worksheets/sheet1.xml")
+    assert sheet_xml.contains("<drawing r:id=\"rId1\"/>")
+}

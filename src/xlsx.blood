@@ -150,6 +150,8 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
             }
         }
     }
+    let has_charts = sheet_ix < book.sheets.len() && book.sheets[sheet_ix].charts.len() > 0
+    if has_charts { out.push_str("<drawing r:id=\"rId1\"/>") }
     out.push_str("<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
     out.to_str() ?? ""
 }
@@ -161,6 +163,87 @@ fn shared_strings_xml(sst: Vec<str>) -> str {
         out.push_str("<si><t xml:space=\"preserve\">${xml_escape(s)}</t></si>")
     }
     out.push_str("</sst>")
+    out.to_str() ?? ""
+}
+
+fn xlsx_chart_xml(book: CalcBook, si: u64, ch: Chart) -> str {
+    let pts = chart_points(book, si, ch)
+    let sheet_name = if si < book.sheets.len() { book.sheets[si].name.clone() } else { "Sheet1" }
+    let head = ""
+    let tail = ""
+    let seen_colon = false
+    for i in 0..ch.range.len() {
+        if ch.range.byte(i) == ':' { seen_colon = true }
+        else if !seen_colon { head.push(ch.range[i..i + 1]) }
+        else { tail.push(ch.range[i..i + 1]) }
+    }
+    let r1 = 0u64
+    let c1 = 0u64
+    let r2 = 0u64
+    let c2 = 0u64
+    if parse_cell_ref(head.trim()) is .Some((pr, pc)) { r1 = pr; c1 = pc }
+    if tail.trim().is_empty() {
+        r2 = r1
+        c2 = c1
+    } else if parse_cell_ref(tail.trim()) is .Some((pr, pc)) { r2 = pr; c2 = pc }
+    let r_min = if r1 < r2 { r1 } else { r2 }
+    let r_max = if r1 > r2 { r1 } else { r2 }
+    let c_min = if c1 < c2 { c1 } else { c2 }
+    let c_max = if c1 > c2 { c1 } else { c2 }
+    let two_cols = c_max > c_min
+    let vcol = if two_cols { c_max } else { c_min }
+    let cat_range = "${sheet_name}!${col_letters(c_min)}${r_min + 1}:${col_letters(c_min)}${r_max + 1}"
+    let val_range = "${sheet_name}!${col_letters(vcol)}${r_min + 1}:${col_letters(vcol)}${r_max + 1}"
+    let n = pts.len()
+    let ser = std.bytes.Bytes.new()
+    ser.push_str("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>${xml_escape(ch.title)}</c:v></c:tx>")
+    ser.push_str("<c:cat><c:strRef><c:f>${cat_range}</c:f><c:strCache><c:ptCount val=\"${n}\"/>")
+    for i in 0..n {
+        ser.push_str("<c:pt idx=\"${i}\"><c:v>${xml_escape(pts[i].0)}</c:v></c:pt>")
+    }
+    ser.push_str("</c:strCache></c:strRef></c:cat>")
+    ser.push_str("<c:val><c:numRef><c:f>${val_range}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"${n}\"/>")
+    for i in 0..n {
+        ser.push_str("<c:pt idx=\"${i}\"><c:v>${format_decimal(pts[i].1, 8, true)}</c:v></c:pt>")
+    }
+    ser.push_str("</c:numCache></c:numRef></c:val></c:ser>")
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:chart>")
+    if ch.title != "" {
+        out.push_str("<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${xml_escape(ch.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>")
+    }
+    out.push_str("<c:plotArea><c:layout/>")
+    let kind = ch.kind.clone()
+    if kind == "pie" {
+        out.push_str("<c:pieChart><c:varyColors val=\"1\"/>")
+        out.push_str(ser.to_str() ?? "")
+        out.push_str("</c:pieChart>")
+    } else if kind == "line" {
+        out.push_str("<c:lineChart><c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>")
+        out.push_str(ser.to_str() ?? "")
+        out.push_str("<c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:lineChart>")
+    } else {
+        out.push_str("<c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/><c:varyColors val=\"0\"/>")
+        out.push_str(ser.to_str() ?? "")
+        out.push_str("<c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:barChart>")
+    }
+    if kind != "pie" {
+        out.push_str("<c:catAx><c:axId val=\"111111111\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"222222222\"/><c:crosses val=\"autoZero\"/></c:catAx>")
+        out.push_str("<c:valAx><c:axId val=\"222222222\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"111111111\"/><c:crosses val=\"autoZero\"/></c:valAx>")
+    }
+    out.push_str("</c:plotArea><c:dispBlanksAs val=\"gap\"/></c:chart></c:chartSpace>")
+    out.to_str() ?? ""
+}
+
+fn xlsx_drawing_xml(rids: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
+    for i in 0..rids.len() {
+        let fc = 4 + i * 8
+        let tc = fc + 7
+        out.push_str("<xdr:twoCellAnchor><xdr:from><xdr:col>${fc}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${tc}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>16</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"${i + 2}\" name=\"Chart ${i + 1}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"${rids[i]}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>")
+    }
+    out.push_str("</xdr:wsDr>")
     out.to_str() ?? ""
 }
 
@@ -202,7 +285,31 @@ pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
     wb_rels.push_str("<Relationship Id=\"rId${sst_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>")
     wb_xml.push_str("</sheets></workbook>")
 
-    let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${ct_overrides}</Types>"
+    let chart_parts: Vec<ZipEntryText> = []
+    let ct_charts = ""
+    let chart_counter = 0u64
+    for si in 0..n {
+        let chs = book.sheets[si].charts
+        if chs.len() == 0 { continue }
+        let rids: Vec<str> = []
+        let draw_rels = std.bytes.Bytes.new()
+        draw_rels.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+        for ci in 0..chs.len() {
+            chart_counter += 1
+            let rid = "rId${ci + 1}"
+            rids.push(rid.clone())
+            chart_parts.push(ZipEntryText { path: "xl/charts/chart${chart_counter}.xml", text: xlsx_chart_xml(book, si, chs[ci].clone()) })
+            draw_rels.push_str("<Relationship Id=\"${rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart${chart_counter}.xml\"/>")
+            ct_charts.push("<Override PartName=\"/xl/charts/chart${chart_counter}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>")
+        }
+        draw_rels.push_str("</Relationships>")
+        chart_parts.push(ZipEntryText { path: "xl/drawings/drawing${si + 1}.xml", text: xlsx_drawing_xml(rids) })
+        chart_parts.push(ZipEntryText { path: "xl/drawings/_rels/drawing${si + 1}.xml.rels", text: draw_rels.to_str() ?? "" })
+        chart_parts.push(ZipEntryText { path: "xl/worksheets/_rels/sheet${si + 1}.xml.rels", text: "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing${si + 1}.xml\"/></Relationships>" })
+        ct_charts.push("<Override PartName=\"/xl/drawings/drawing${si + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>")
+    }
+
+    let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${ct_overrides}${ct_charts}</Types>"
 
     let parts: Vec<ZipEntryText> = [
         ZipEntryText { path: "[Content_Types].xml", text: content_types },
@@ -217,6 +324,7 @@ pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
     for i in 0..n {
         parts.push(ZipEntryText { path: "xl/worksheets/sheet${i + 1}.xml", text: sheet_parts[i].clone() })
     }
+    for cp in chart_parts { parts.push(cp.clone()) }
     zip_write_text_entries(parts)?
 }
 

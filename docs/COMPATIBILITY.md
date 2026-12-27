@@ -95,7 +95,8 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 | Merged cells | No | No | — |
 | Column widths / row heights | No | No | Fixed on screen; default on export |
 | Cell borders | No | No | — |
-| Charts, images, pivot tables | No | No | — |
+| Charts | No | Yes | Native charts export as `xl/charts/chartN.xml` + drawing parts (bar, line, pie over a cell range); charts are not read back from `.xlsx` |
+| Images, pivot tables | No | No | — |
 | Defined names, macros, data validation | No | No | Macros are never executed |
 | Cross-sheet references (`Sheet2!A1`) | No | No | Evaluates as `#REF!`/`#NAME?`; see limitations |
 | Freeze panes, filters | No | No | — |
@@ -202,8 +203,8 @@ Compatibility claims in this document are checked in two ways:
 
 ## 7. Known limitations summary
 
-- **Writer:** paragraph-level formatting only; no tables, images, headers/footers, footnotes, comments, or tracked changes.
-- **Calc:** no cross-sheet formulas, merged cells, charts, pivot tables, defined names, or macros; fixed column widths.
+- **Writer:** paragraph-level formatting (no inline runs); tables, headers/footers, comments, and tracked changes round-trip; images, footnotes, equations, and content controls are not supported.
+- **Calc:** cross-sheet formulas, conditional formatting, and chart export exist; merged cells, pivot tables, defined names, and macros are not supported; fixed column widths.
 - **Slides:** text-centric slides with one exported master/layout; no free-form shapes, images, media, animations, or speaker notes in `.pptx`.
 - **Legacy and encrypted files:** binary `.doc`, `.xls`, `.ppt` and password-protected archives are refused cleanly.
 - **Platform:** native file dialogs are implemented on Windows and macOS; on Linux upstream `ui.desktop` returns `Unsupported`, so use the CLI.
