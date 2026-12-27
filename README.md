@@ -8,7 +8,7 @@
 [![Release](docs/assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Downloads](docs/assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![License: MIT](docs/assets/badges/license.svg)](LICENSE)
-[![Blood 0.0.22](docs/assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.25](docs/assets/badges/blood.svg)](https://github.com/anomalyco/blood)
 [![Project site](docs/assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **A native desktop office suite — Writer, Calc, and Slides — written in the [Blood](https://github.com/anomalyco/blood) programming language.**
