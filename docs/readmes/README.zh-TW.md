@@ -1,102 +1,110 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office 圖示">
 
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![發行](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![下載次數](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
+[![授權條款：MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![專案網站](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**使用 [Blood](https://github.com/anomalyco/blood) 程式語言編寫的原生桌面辦公套件 — Writer、Calc 和 Slides。**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**一款使用 [Blood](https://github.com/anomalyco/blood) 程式語言編寫的原生桌面辦公套件——包含 Writer、Calc 與 Slides 三大元件。**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## 語言切換
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [**繁體中文**](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="在 X 上追蹤我們"></a>
+</p>
 
----
+Blood Office 在單一 GPU 加速視窗中執行三個完整的文件工作室，建構於 Blood 自有的 `ui` / `ui.app` / `ui.desktop` 套件之上（Windows 上為 Win32 + Direct3D 12 + DirectWrite）。文件模型、試算表公式引擎、OpenXML 編解碼器、CSV/Markdown 支援以及 PDF 1.4 寫入器全都是純 Blood 原始碼檔案——應用程式中不含 Electron，沒有瀏覽器引擎，也沒有 C# 或 Python 執行階段。
 
-## Table of contents
+> **語言狀態：** Blood 尚處於 pre-alpha 階段。Blood Office 在 `package.blood` 與 `package.lock` 中將編譯器及各套件鎖定為 **`0.0.22`**。
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## 目錄
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [螢幕擷圖](#螢幕擷圖)
+- [工作室](#工作室)
+- [下載與快速開始](#下載與快速開始)
+- [命令列介面](#命令列介面)
+- [從原始碼建置](#從原始碼建置)
+- [測試與驗證](#測試與驗證)
+- [架構](#架構)
+- [格式支援](#格式支援)
+- [說明文件](#說明文件)
+- [範圍與限制](#範圍與限制)
+- [參與貢獻](#參與貢獻)
+- [授權與致謝](#授權與致謝)
+
+---
+
+## 螢幕擷圖
+
+以下擷圖由 Blood Office 原生的 Direct3D 12 + DirectWrite 渲染管線產生（1440×900 視窗，2× 縮放）：
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | Present 模式 |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office Present 模式](../screenshots/present.png) |
 
 ---
 
-## Studios
+## 工作室
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- 段落樣式（Normal、Title、Subtitle、Heading 1–3、Quote、Code）、對齊方式（靠左、置中、靠右、兩端對齊）、粗體、斜體、底線、字型大小、文字色彩，以及項目符號與編號清單。
+- 支援直接在頁面上編輯、文件大綱導覽、尋找與取代，以及即時的字數/字元數/段落數/頁數統計。
+- 支援列與欄可編輯的表格、標題列切換、每個儲存格的粗體與對齊設定，以及儲存格選取；表格會匯出為真正的 Word 表格，在 PDF 中以網格渲染，並可透過 Markdown 管線表格（pipe tables）往返轉換。
+- 可讀寫 **`.docx`（WordprocessingML）**，支援具名樣式、編號定義、run 屬性與文件屬性；另外還支援 **Markdown**、純文字、原生 **`.bdoc`**，以及多頁 **PDF 1.4** 匯出（Helvetica/Courier Type1 字型、WinAnsi 編碼、xref 表、頁碼）。
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- 多工作表活頁簿，附工作表索引標籤（新增、重新命名、移除、切換），支援插入/刪除列、依數值排序、自動加總（AutoSum）、粗體、填滿色彩、對齊方式以及五種數字格式。
+- 公式列即時顯示計算結果，支援方向鍵瀏覽與點選；遞迴下降公式引擎涵蓋參照（`A1`、`$B$2`）、範圍、算術運算、`%`、比較運算、`&` 字串串接，以及 30 多個函數（`SUM`、`AVERAGE`、`IF`、`IFERROR`、`AND`、`OR`、`NOT`、`MIN`、`MAX`、`COUNT`、`COUNTA`、`ROUND`、`MOD`、`POWER`、`SQRT`、`CONCAT`、`LEFT`、`RIGHT`、`MID`、`FIND`、`SEARCH`、`SUBSTITUTE`、`VALUE`、`ISNUMBER`、`ISTEXT` 等），並處理 `#DIV/0!`、`#NAME?`、`#REF!`、`#CYCLE!`、`#NUM!`、`#VALUE!` 等錯誤。
+- 支援為每一欄設定條件格式規則（大於/小於/等於某個數字，並附色彩選擇器），依儲存格計算後的值醒目提示符合的儲存格；規則會保存在原生 `.bsheet` 格式中。
+- 可讀寫 **`.xlsx`（SpreadsheetML）**，支援共用字串、公式儲存格及其快取結果、多工作表部分與樣式往返（`numFmt`、對齊、粗體）；另外還支援 **CSV/TSV**（RFC 4180 引號規則、多行欄位、BOM 處理）與原生 **`.bsheet`**。
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- 六種版面配置（Title Slide、Title + Content、Two Column、Section、Quote、Blank）、五種佈景主題預設集、演講者備註、可插入/複製/刪除/重新排序的投影片欄，以及 16:9 畫布上的直接編輯。
+- 全螢幕 **Present** 模式，支援鍵盤瀏覽（`←` `→` `Enter` `PageUp` `PageDown` `Esc`）。
+- 可讀寫 **`.pptx`（PresentationML）**，支援投影片母片、版面配置、佈景主題、16:9 投影片大小、DrawingML 文字圖形與項目符號、對比度感知色彩與純色背景；另外還支援原生 **`.bslides`**。
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### 共享外殼 — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- 三份文件同時保持開啟；在 Writer / Calc / Slides 之間切換絕不會遺失工作內容。
+- 頂端介面列上有復原/重做按鈕，每個工作室擁有獨立的復原/重做歷程，透過 `ui.desktop` 呼叫原生 Win32 開啟/儲存對話方塊，快速鍵（`Ctrl+S`、`Ctrl+Shift+S`、`Ctrl+O`、`Ctrl+N`、`Ctrl+Z`、`Ctrl+Y`、`Esc`），以及狀態列、強制回應對話方塊、入門範本與批次 CLI 轉換。
+- 原生應用程式圖示（即透明的圓角方形 Blood Office 標誌）以 Windows 圖示資源的形式內嵌，並在執行階段套用到視窗、工作列與 Alt+Tab 切換器。
 
 ---
 
 ## 下載與快速開始
 
-### Prebuilt Windows build
+### 預先建置的 Windows 版本
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. 從[最新發行版本](https://github.com/saboorsarem/Blood-Office/releases/latest)下載 **`blood-office-windows-x86_64.zip`**。
+2. （選用）使用同一發行版本中的 `SHA256SUMS.txt` 進行驗證：
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. 解壓縮封存檔並執行 `blood-office.exe`。該套件內含 `README.md`、`LICENSE`、`CHANGELOG.md` 與範例文件。
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**系統需求：** Windows 10/11 x86-64 且具備 Direct3D 12 —— 硬體 GPU 或內建 WARP 軟體介面卡皆可運作。
 
 ---
 
@@ -107,28 +115,30 @@ blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| 工作室 | 轉換輸入格式 | 轉換輸出格式 |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+結束代碼：`0` 表示成功，`1` 表示轉換或 I/O 失敗，`2` 表示用法無效。範例與工作流程請參閱[使用者指南](../USER_GUIDE.md)。
 
 ---
 
 ## 從原始碼建置
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+Blood 的套件管理器會從 `anomalyco/blood` 的 `v0.0.22` 標籤取得 `ui`、`ui.app`、`ui.desktop`、`zip` 與 `xml`（`source: .Blood`，鎖定於 `package.lock`）。`pdf` 是僅用於測試的相依套件，用來交叉驗證匯出的 PDF。
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools（標準流程）
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+開啟 **x64 Native Tools Command Prompt for VS 2022**，確定 Clang 16+ 與 `lld-link.exe` 位於 `PATH` 上：
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — 獨立 LLVM + Windows SDK（無 Visual Studio CRT）
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+如果你的機器上裝有 Clang/LLVM 與 Windows 10/11 SDK，但沒有 MSVC CRT 標頭檔或匯入程式庫，請使用 `build-support/win/` 中自包含的開機引導程式與 `scripts/windows_toolchain.py`：
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+此開機引導程式提供 CRT 標頭檔墊片（其中包含一個轉送至 Clang 自帶 `immintrin.h` 的 `intrin.h`，讓 SDK 26100 的 `wchar.h` 在沒有 MSVC 內嵌組譯標頭檔的情況下也能看到 AVX2 型別）、一個會依序執行 `.CRT$XCA`…`.CRT$XCZ` 初始化器的 `mainCRTStartup`、真正逐頁探測的 `__chkstk`、TLS 錨點、為 ucrt 26100 `dllimport` 呼叫點準備的 `wmemchr` 存根、由系統 DLL 匯出表產生的乾淨匯入程式庫，以及一個把 `_tls_used` 指向已連結 `.tls` 邊界的連結後 PE 修正。此腳本還會把標頭檔墊片安裝到 Clang 的資源 include 目錄樹中，並建置一個不依賴 CRT 的小型啟動器（`scripts/cc_include_shim.c`），在 Blood 掃描外部套件的 C 程式碼之前透過 `-I` 把這些墊片加到包含路徑最前面。`windows-latest` 上的 CI 使用的正是 `python scripts/windows_toolchain.py build -o blood-office.exe` 這條路徑。PowerShell 包裝腳本見 `scripts/build-windows.ps1` 與 `scripts/test-windows.ps1`。技術原理詳見 [docs/ARCHITECTURE.md](../ARCHITECTURE.md#5-windows-native-bootstrap)。
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+可執行檔的圖示與執行階段視窗圖示輔助程式是套件自身的一部分：`package.blood` 連結 `assets/icon/blood-office.res.lib`（由 `blood-office.rc` + `blood-office.ico` 編譯而來），並編譯 `build-support/icon/window_icon.c`。修改標誌之後，請使用 `python scripts/build_icon_res.py --web` 重新產生 ICO、資源檔與網頁品牌素材。
 
-### macOS and Linux
+### macOS 與 Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+使用標準的 Blood 流程（`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`），並滿足上游 `pkg/ui` 的需求：
 
-- **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **macOS 15+ Apple Silicon：** Xcode Command Line Tools 16.3+。
+- **Linux x86-64：** Clang 19+、Vulkan 驅動程式、`wgpu-native` v29，以及 Wayland、XCB、xkbcommon、FreeType、HarfBuzz 與 Fontconfig 的開發套件。
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+透過 `ui.desktop` 實現的原生檔案對話方塊在 Windows 與 macOS 上皆已實作。在 Linux 上，上游 `ui.desktop` 對對話方塊回傳 `Unsupported`，因此請在該平台使用 `--convert` 與 `--write-samples`。
 
 ---
 
-## Testing and verification
+## 測試與驗證
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+每次推送與拉取請求都會驗證以下內容（[`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)）：
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **靜態分析：** `blood pkg lock`、`blood check` 與 `blood lint src/`。
+2. **Blood VM 測試套件（30 項測試）：** 文件模型、Markdown/CSV/JSON 往返轉換、復原/重做與純 GUI 狀態轉換、公式優先順序/函數/循環參照/錯誤處理，以及 `.docx`/`.xlsx`/`.pptx` 的編碼→解碼往返。匯出的 PDF 位元組由 Blood 獨立的 `pdf` 套件解析。
+3. **原生 Windows 建置：** 在 `windows-latest` 上透過 Blood 真實的 `ui` 技術堆疊編譯，檢查是否內嵌圖示資源，並執行 CLI 煙霧測試（`--version`、`--help`、`--write-samples`、格式轉換與錯誤結束代碼）。
+4. **獨立的互通性檢查：** `scripts/validate_samples.py` 使用 `python-docx`、`openpyxl`、`python-pptx` 與 `pypdf` 開啟產生及轉換出的 `.docx`、`.xlsx`、`.pptx`、`.pdf`、`.csv`、`.md` 與原生 JSON 檔案，斷言樣式、編號、公式、快取值、數字格式、投影片幾何資訊與擷取出的文字。
+5. **視覺與視窗檢查：** 離屏 `--headless-render` 擷圖（即上面的擷圖），以及涵蓋視窗建立、`PrintWindow` 擷取與乾淨 `WM_CLOSE` 結束的 Win32 生命週期測試。
 
 ---
 
-## Architecture
+## 架構
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+純邏輯、編解碼器與狀態轉換不宣告任何主機 `needs`，因此在 Blood 的 VM 引擎上執行；I/O 僅限於外殼層（`gui.blood`、`app_files.blood`）與 CLI。分層圖、OOXML/PDF 管線細節、Windows TLS 引導與設計權衡請閱讀 [docs/ARCHITECTURE.md](../ARCHITECTURE.md)。
 
 ---
 
-## Format support
+## 格式支援
 
-| Format | Studio | Import | Export | Notes |
+| 格式 | 工作室 | 匯入 | 匯出 | 備註 |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | 是 | 是 | 樣式、編號、對齊、run 屬性、核心屬性、表格 |
+| `.pdf` | Writer | — | 是 | PDF 1.4、A4、Helvetica/Courier Type1 字型、可擷取文字、表格網格 |
+| `.md`, `.txt` | Writer | 是 | 是 | 標題、引用、程式碼圍籬、清單、強調標記、管線表格 |
+| `.html`, `.htm` | Writer | 是 | — | 標題、段落、清單、引用、實體與表格會成為 Writer 內容 |
+| `.bdoc` | Writer | 是 | 是 | 無損原生 JSON |
+| `.xlsx` | Calc | 是 | 是 | 共用字串、帶快取值的公式、樣式、多工作表 |
+| `.csv`, `.tsv` | Calc | 是 | 是 | RFC 4180 引號規則；匯出時寫入使用中工作表計算後的值 |
+| `.bsheet` | Calc | 是 | 是 | 無損原生 JSON |
+| `.pptx` | Slides | 是 | 是 | 母片、版面配置、佈景主題、16:9、DrawingML 文字圖形 |
+| `.bslides` | Slides | 是 | 是 | 無損原生 JSON |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+舊版二進位格式（`.doc`、`.xls`、`.ppt`）與加密的封存檔不受支援。完整的功能級對照表見 [docs/COMPATIBILITY.md](../COMPATIBILITY.md)。
 
 ---
 
-## Documentation
+## 說明文件
 
-| Document | Contents |
+| 文件 | 內容 |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [使用者指南](../USER_GUIDE.md) | 各工作室導覽、公式參考、快速鍵、CLI 範例、疑難排解 |
+| [架構](../ARCHITECTURE.md) | 分層、模組圖、OOXML/PDF 管線、Windows 引導、擴充點 |
+| [相容性矩陣](../COMPATIBILITY.md) | 每種格式與功能的匯入/匯出/保留狀態 |
+| [貢獻指南](../../CONTRIBUTING.md) | 開發環境設定、程式碼慣例、品質關卡、發行流程 |
+| [更新記錄](../../CHANGELOG.md) | Keep a Changelog 格式的發行歷史 |
+| [安全性原則](../../SECURITY.md) | 支援的版本與私下回報漏洞的方式 |
+| [支援](../../SUPPORT.md) | 提問與回報問題的管道 |
+| [行為準則](../../CODE_OF_CONDUCT.md) | 社群期望（Contributor Covenant 2.1） |
 
 ---
 
-## Scope and limitations
+## 範圍與限制
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office 是一套規模可觀的原生應用程式，而非功能齊備的 Microsoft Office 複製品。目前模型與編解碼器刻意設下的界線如下：
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer：** 格式設定按段落儲存（一種樣式、粗體/斜體/底線旗標、大小與色彩）；表格為每個儲存格儲存一個粗體/對齊旗標。浮動圖片、頁首/頁尾、註腳、追蹤修訂與內嵌字型不做往返轉換；來自外部 `.docx` 檔案的內聯 run 在匯入時會被扁平化。
+- **Calc：** 公式按儲存格視需求求值，並具循環參照深度防護；條件格式規則會保存在原生 `.bsheet` 格式中，尚不會保存於 `.xlsx` 匯出。跨工作表參照、定義名稱、樞紐分析表、圖表與巨集均未實作。欄寬在畫面上是固定的。
+- **Slides：** 投影片圍繞文字預留位置、演講者備註、背景與強調色建構；自由形狀、內嵌媒體與動畫不在範圍內，且演講者備註不會寫入 `.pptx`。
+- **平台：** Blood 本身尚處於 pre-alpha 階段，Windows 上的 `ui` 在上游仍屬實驗性（D3D12 + DirectWrite）。
 
 ---
 
-## 授權條款
+## 參與貢獻
 
-[MIT License](../../LICENSE).
+歡迎提交 Issue 與拉取請求。請先閱讀 [CONTRIBUTING.md](../../CONTRIBUTING.md)，回報錯誤與功能請求時請使用 issue 表單，並在建立拉取請求之前執行其中列出的品質關卡。安全性問題請遵循 [SECURITY.md](../../SECURITY.md)。
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## 授權與致謝
+
+[MIT 授權條款](../../LICENSE)。
+
+為 [Blood](https://github.com/anomalyco/blood) 語言生態系而打造（Blood 採用 MIT 授權，`anomalyco/blood`，編譯器與套件版本為 `v0.0.22`）。使用 Blood 官方的 `ui`、`ui.app`、`ui.desktop`、`zip` 與 `xml` 執行階段套件，以及用於測試驗證的 `pdf` 套件。

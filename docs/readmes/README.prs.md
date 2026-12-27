@@ -1,134 +1,144 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="آیکون Blood Office">
 
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![لایسنس: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![سایت پروژه](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**مجموعه آفیس دسکتاپ بومی — Writer، Calc و Slides — نوشته شده به زبان برنامه‌نویسی [Blood](https://github.com/anomalyco/blood).**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**بسته‌ی نرم‌افزار اداری اصیل برای دسکتاپ — Writer، Calc و Slides — نوشته‌شده به زبان برنامه‌نویسی [Blood](https://github.com/anomalyco/blood).**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## انتخاب زبان
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [**دری**](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="ما را در X دنبال کنید"></a>
+</p>
 
----
+Blood Office سه استودیوی کامل اسناد را در یک پنجره‌ی با شتاب‌دهی GPU اجرا می‌کند، روی بسته‌های خودِ زبان Blood یعنی `ui` / `ui.app` / `ui.desktop` (Win32 + Direct3D 12 + DirectWrite در ویندوز). مدل‌های سند، انجن فورمولای جدول‌های محاسباتی، انکودرهای OpenXML، پشتیبانی CSV/Markdown و تولیدکننده‌ی PDF 1.4 همگی فایل‌های منبع خالص Blood هستند — بدون Electron، بدون انجن براوزر و بدون محیط اجرای C#‎ یا Python در برنامه.
 
-## Table of contents
+> **وضعیت زبان:** زبان Blood هنوز در مرحله‌ی pre-alpha است. Blood Office کمپایلر و بسته‌ها را روی نسخه‌ی **`0.0.22`** در `package.blood` و `package.lock` ثابت نگه می‌دارد.
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## فهرست مطالب
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [تصویرهای صفحه](#تصویرهای-صفحه)
+- [استودیوها](#استودیوها)
+- [دانلود و شروع سریع](#دانلود-و-شروع-سریع)
+- [واسط خط فرمان](#واسط-خط-فرمان)
+- [ساخت از کود منبع](#ساخت-از-کود-منبع)
+- [آزمایش و تصدیق](#آزمایش-و-تصدیق)
+- [معماری](#معماری)
+- [پشتیبانی از فورمت‌ها](#پشتیبانی-از-فورمتها)
+- [مستندات](#مستندات)
+- [ساحه و محدودیت‌ها](#ساحه-و-محدودیتها)
+- [مشارکت](#مشارکت)
+- [لایسنس و قدردانی‌ها](#لایسنس-و-قدردانیها)
+
+---
+
+## تصویرهای صفحه
+
+با پایپ‌لاین اصلی Direct3D 12 + DirectWrite خودِ Blood Office رندر شده‌اند (پنجره‌ی ‎1440×900‎ در مقیاس ‎2×‎):
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | حالت Present |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office در حالت Present](../screenshots/present.png) |
 
 ---
 
-## Studios
+## استودیوها
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- ستایل‌های پاراگراف (Normal، Title، Subtitle، Heading 1–3، Quote، Code)، هم‌ترازی (چپ، وسط، راست، هم‌ترازی از دو طرف)، توپر، مورب، خط زیر، تعیین اندازه‌ی فونت، رنگ‌های متن و فهرست‌های نشانه‌دار و شماره‌دار.
+- ویرایش مستقیم روی صفحه، راهنمای مرور ساختار سند، جست‌وجو و جانشینی، و آمار زنده‌ی کلمه‌ها/حرف‌ها/پاراگراف‌ها/صفحه‌ها.
+- جدول‌ها با سطرها و کالم‌های قابل ویرایش، سوییچ سطر سرفصل، توپر و هم‌ترازی برای هر خانه، و انتخاب خانه‌ها؛ این جدول‌ها به‌شکل جدول‌های واقعی Word صادر می‌شوند، در PDF به‌شکل شبکه رندر می‌شوند و از طریق جدول‌های pipe در Markdown رفت‌وبرگشت می‌شوند.
+- خواندن و نوشتن **`.docx` (WordprocessingML)** با ستایل‌های نام‌دار، تعریف‌های شماره‌گذاری، خاصیت‌های ران (run) و خاصیت‌های سند؛ همچنان **Markdown**، متن ساده، **`.bdoc`** بومی و صدور **PDF 1.4** چندصفحه‌ای (فونت‌های Helvetica/Courier از نوع Type1، انکودینگ WinAnsi، جدول xref، شماره‌گذاری صفحه‌ها).
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- دفترهای کاری چندورقی با تب‌های ورق (افزودن، تغییر نام، حذف، تبدیل)، درج/حذف سطرها، مرتب‌سازی با در نظر گرفتن ارقام، AutoSum، توپر، فیل‌ها، هم‌ترازی و پنج فورمت عددی.
+- نوار فورمولا با نتیجه‌های زنده، حرکت با کلیدهای فلش، انتخاب با کلیک، و انجن فورمولای بازگشتی-نزولی که ارجاع‌ها (`A1`, `$B$2`)، محدوده‌ها، حساب، `%`، مقایسه‌ها، الحاق با `&` و بیش از 30 فنکشن (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) را پوشش می‌دهد، با مدیریت خطاهای `#DIV/0!`، `#NAME?`، `#REF!`، `#CYCLE!`، `#NUM!` و `#VALUE!`.
+- قواعد فورمت‌بندی شرطی به‌ازای هر کالم (بیشتر از / کمتر از / مساوی یک عدد، همراه با انتخاب‌گر رنگ) که خانه‌های منطبق را از ارزش محاسبه‌شده‌ی آنها برجسته می‌کنند؛ قواعد در فورمت بومی `.bsheet` حفظ می‌شوند.
+- خواندن و نوشتن **`.xlsx` (SpreadsheetML)** با رشته‌های مشترک، خانه‌های فورمولا همراه با نتیجه‌های کش‌شده، بخش‌های چندورقی و رفت‌وبرگشت ستیل‌ها (`numFmt`، هم‌ترازی، توپر)؛ همچنان **CSV/TSV** (نقل‌قول بر اساس RFC 4180، فیلدهای چندخطی، مدیریت BOM) و **`.bsheet`** بومی.
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- شش لای‌اوت (Title Slide، Title + Content، Two Column، Section، Quote، Blank)، پنج تم آماده، یادداشت‌های سخنران، نوار اسلایدها با درج/تکثیر/حذف/ترتیب‌دهی دوباره، و ویرایش درجا روی بوم 16:9.
+- حالت تمام‌صفحه‌ی **Present** با ناوبری کیبورد (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
+- خواندن و نوشتن **`.pptx` (PresentationML)** با اسلاید اصلی (master)، لای‌اوت، تم، اندازه‌ی اسلاید 16:9، شکل‌های متنی و نشانه‌های DrawingML، رنگ‌های آگاه به تضاد و پس‌زمینه‌های یک‌رنگ؛ همچنان **`.bslides`** بومی.
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### پوسته مشترک — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- هر سه سند هم‌زمان باز می‌مانند؛ تبدیل بین Writer / Calc / Slides هیچ‌گاه کار را از دست نمی‌دهد.
+- دکمه‌های واگرد / ازنو در بخش بالایی پوسته، تاریخچه‌ی جداگانه‌ی واگرد/ازنو برای هر استودیو، دیالوگ‌های اصلی Open/Save ویندوز از طریق `ui.desktop`، کلیدهای میان‌بر (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`)، نوار حالت، دیالوگ‌های مودال، قالب‌های آغازین و تبدیل دسته‌ای از طریق CLI.
+- آیکون اصلی برنامه (لوگوی مربع-گرد شفاف Blood Office) به‌حیث منبع آیکون ویندوز جاسازی شده و در زمان اجرا روی پنجره، نوار وظایف و مبادله‌گر Alt+Tab اعمال می‌شود.
 
 ---
 
 ## دانلود و شروع سریع
 
-### Prebuilt Windows build
+### نسخه آماده Windows
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. بسته‌ی **`blood-office-windows-x86_64.zip`** را از [آخرین انتشار](https://github.com/saboorsarem/Blood-Office/releases/latest) دانلود کنید.
+2. در صورت صلاحدید، آن را با `SHA256SUMS.txt` از همان انتشار تأیید کنید:
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. آرشیو را استخراج کنید و `blood-office.exe` را اجرا کنید. این بسته شامل `README.md`، `LICENSE`، `CHANGELOG.md` و اسناد نمونه است.
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**متطلبات:** Windows 10/11 x86-64 با Direct3D 12 — هم GPU سخت‌افزاری کار می‌کند و هم آداپتور نرم‌افزاری داخلی WARP.
 
 ---
 
-## رابط خط فرمان
+## واسط خط فرمان
 
 ```text
 blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| استودیو | ورودی‌های تبدیل | خروجی‌های تبدیل |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+کودهای خروج: `0` موفقیت، `1` شکست تبدیل یا ورودی/خروجی، `2` استعمال نادرست. برای مثال‌ها و سیرهای کار [راهنمای کاربر](../USER_GUIDE.md) را ببینید.
 
 ---
 
-## ساخت از کد منبع
+## ساخت از کود منبع
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+مدیر بسته‌ی Blood بسته‌های `ui`، `ui.app`، `ui.desktop`، `zip` و `xml` را از `anomalyco/blood` در تگ `v0.0.22` (`source: .Blood`، قفل‌شده در `package.lock`) می‌گیرد. `pdf` وابستگی مخصوص آزمایش است که برای تطبیق متقاطع PDFهای صادرشده به کار می‌رود.
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools (روش معیاری)
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+**x64 Native Tools Command Prompt for VS 2022** را با Clang 16+ و `lld-link.exe` روی `PATH` باز کنید:
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — LLVM مستقل + Windows SDK (بدون CRT ویژه Visual Studio)
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+اگر کمپیوتر شما Clang/LLVM و Windows 10/11 SDK را دارد اما هدرفایل‌های CRT مربوط MSVC یا کتابخانه‌های ایمپورت را ندارد، از بوت‌استرپ خوداتکای موجود در `build-support/win/` و `scripts/windows_toolchain.py` استفاده کنید:
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+این بوت‌استرپ شیم‌های هدرفایل CRT را فراهم می‌کند (شامل `intrin.h` که به `immintrin.h` خود Clang ارجاع می‌دهد تا `wchar.h` مربوط SDK 26100 نوع‌های AVX2 را بدون هدرفایل‌های اسمبلی درون‌خطی MSVC ببیند)، `mainCRTStartup`ای که مبتدیل‌کننده‌های `.CRT$XCA`…`.CRT$XCZ` را اجرا می‌کند، `__chkstk` واقعی که صفحات را آزمایش می‌کند، لنگرگاه‌های TLS، `wmemchr` بدلی برای سایت‌های فراخوانی `dllimport` در ucrt 26100، کتابخانه‌های ایمپورت پاک که از ایکسپورت‌های DLLهای سیستم تولید شده‌اند، و اصلاح PE پس از لینک که `_tls_used` را به حدود `.tls` لینک‌شده اشاره می‌دهد. اسکریپت هم‌چنین شیم‌های هدرفایل را داخل درخت include منابع Clang نصب می‌کند و لانچر کوچک بدون CRT (`scripts/cc_include_shim.c`) را می‌سازد که پیش از اسکن C بسته‌های بیرونی Blood آنها را با `-I` در آغاز می‌افزاید. CI روی `windows-latest` همین مسیر `python scripts/windows_toolchain.py build -o blood-office.exe` را استفاده می‌کند. رپرهای PowerShell به‌شکل `scripts/build-windows.ps1` و `scripts/test-windows.ps1` موجودند. برای توجیه فنی [docs/ARCHITECTURE.md](../ARCHITECTURE.md#5-windows-native-bootstrap) را ببینید.
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+آیکون فایل اجرایی و کمک‌کننده‌ی آیکون پنجره در زمان اجرا جزو خود بسته‌اند: `package.blood` به `assets/icon/blood-office.res.lib` (کمپایل‌شده از `blood-office.rc` + `blood-office.ico`) لینک می‌دهد و `build-support/icon/window_icon.c` را کمپایل می‌کند. پس از تغییر لوگو، ICO، فایل منابع و برندینگ وب را با `python scripts/build_icon_res.py --web` دوباره تولید کنید.
 
-### macOS and Linux
+### macOS و Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+روش معیاری Blood (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) را با متطلبات `pkg/ui` منبع اصلی به کار ببرید:
 
-- **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **macOS 15+ روی Apple Silicon:** Xcode Command Line Tools 16.3+.
+- **Linux x86-64:** Clang 19+، درایور Vulkan، `wgpu-native` v29 و بسته‌های انکشافی برای Wayland، XCB، xkbcommon، FreeType، HarfBuzz و Fontconfig.
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+دیالوگ‌های اصلی فایل از طریق `ui.desktop` در ویندوز و macOS پیاده‌سازی شده‌اند. در لینوکس، `ui.desktop` منبع اصلی برای دیالوگ‌ها `Unsupported` برمی‌گرداند، پس آنجا از `--convert` و `--write-samples` استفاده کنید.
 
 ---
 
-## Testing and verification
+## آزمایش و تصدیق
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+آنچه در هر پوش و هر درخواست ادغام آزمایش و تصدیق می‌شود ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **تحلیل ساکن:** `blood pkg lock`، `blood check` و `blood lint src/`.
+2. **مجموعه آزمون‌های VM زبان Blood (30 آزمون):** مدل‌های اسناد، رفت‌وبرگشت‌های Markdown/CSV/JSON، انتقال‌های حالت واگرد/ازنو و حالت‌های خالص GUI، اولویت/فنکشن‌ها/حلقه‌ها/مدیریت خطای فورمولاها، و رفت‌وبرگشت‌های رمزگذاری و رمزگشایی برای `.docx`/`.xlsx`/`.pptx`. بایت‌های PDF صادرشده توسط بسته‌ی مستقل `pdf` زبان Blood تجزیه می‌شوند.
+3. **ساخت اصلی ویندوز:** روی `windows-latest` از طریق استک واقعی `ui` زبان Blood کمپایل می‌شود، برای وجود منبع آیکون جاسازی‌شده بررسی می‌شود و با آزمون دود CLI (`--version`، `--help`، `--write-samples`، تبدیل‌ها و کودهای خروج خطا) آزموده می‌شود.
+4. **بررسی‌های مستقل توافق‌پذیری:** `scripts/validate_samples.py` فایل‌های تولیدشده و تبدیل‌شده‌ی `.docx`، `.xlsx`، `.pptx`، `.pdf`، `.csv`، `.md` و JSON بومی را با `python-docx`، `openpyxl`، `python-pptx` و `pypdf` باز می‌کند و ستیل‌ها، شماره‌گذاری، فورمولاها، ارزش‌های کش‌شده، فورمت‌های عدد، هندسه‌ی اسلایدها و متن استخراج‌شده را تصدیق می‌کند.
+5. **بررسی‌های بصری و پنجره:** تصاویر گرفته‌شده به‌واسطه‌ی `--headless-render` بیرون از صفحه (تصویرهای صفحه بالا) و آزمون چرخه‌ی حیات Win32 که ایجاد پنجره، گرفتن `PrintWindow` و خروج تمیز با `WM_CLOSE` را پوشش می‌دهد.
 
 ---
 
-## Architecture
+## معماری
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+منطق خالص، انکودرها و انتقال‌های حالت هیچ `needs` میزبانی را اعلان نمی‌کنند، پس روی انجن VM زبان Blood اجرا می‌شوند؛ ورودی/خروجی به پوسته (`gui.blood`, `app_files.blood`) و CLI محدود است. برای نمودارهای لایه‌ها، تفصیل پایپ‌لاین‌های OOXML/PDF، بوت‌استرپ TLS ویندوز و جانب‌داری‌های طراحی [docs/ARCHITECTURE.md](../ARCHITECTURE.md) را بخوانید.
 
 ---
 
-## Format support
+## پشتیبانی از فورمت‌ها
 
-| Format | Studio | Import | Export | Notes |
+| فورمت | استودیو | امپورت | ایکسپورت | یادداشت‌ها |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | آری | آری | ستیل‌ها، شماره‌گذاری، هم‌ترازی، خاصیت‌های ران، خاصیت‌های اصلی، جدول‌ها |
+| `.pdf` | Writer | — | آری | PDF 1.4، A4، فونت‌های Helvetica/Courier از نوع Type1، متن قابل استخراج، شبکه‌های جدول |
+| `.md`, `.txt` | Writer | آری | آری | سرفصل‌ها، اقتباس‌ها، بلاک‌های کود، فهرست‌ها، نشان‌های تأکید، جدول‌های pipe |
+| `.html`, `.htm` | Writer | آری | — | سرفصل‌ها، پاراگراف‌ها، فهرست‌ها، اقتباس‌ها، انتیتی‌ها و جدول‌ها به محتوای Writer تبدیل می‌شوند |
+| `.bdoc` | Writer | آری | آری | JSON بومی بدون افت |
+| `.xlsx` | Calc | آری | آری | رشته‌های مشترک، فورمولاها با ارزش‌های کش‌شده، ستیل‌ها، ورق‌های متعدد |
+| `.csv`, `.tsv` | Calc | آری | آری | نقل‌قول RFC 4180؛ ایکسپورت ارزش‌های محاسبه‌شده‌ی ورق فعال را می‌نویسد |
+| `.bsheet` | Calc | آری | آری | JSON بومی بدون افت |
+| `.pptx` | Slides | آری | آری | اسلاید اصلی، لای‌اوت، تم، 16:9، شکل‌های متنی DrawingML |
+| `.bslides` | Slides | آری | آری | JSON بومی بدون افت |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+فورمت‌های باینری قدیمی (`.doc`، `.xls`، `.ppt`) و آرشیوهای مشفّر پشتیبانی نمی‌شوند. ماتریکس کامل ویژگی‌به‌ویژگی در [docs/COMPATIBILITY.md](../COMPATIBILITY.md) قرار دارد.
 
 ---
 
-## Documentation
+## مستندات
 
-| Document | Contents |
+| سند | محتویات |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [راهنمای کاربر](../USER_GUIDE.md) | گشتن در استودیوها، مرجع فورمولاها، کلیدهای میان‌بر، مثال‌های CLI، حل مشکلات |
+| [معماری](../ARCHITECTURE.md) | لایه‌ها، نقشه‌ی ماژول‌ها، پایپ‌لاین‌های OOXML/PDF، بوت‌استرپ ویندوز، نقاط توسعه |
+| [ماتریکس توافق‌پذیری](../COMPATIBILITY.md) | وضعیت امپورت/ایکسپورت/حفظ برای هر فورمت و ویژگی |
+| [مشارکت](../../CONTRIBUTING.md) | آماده‌سازی محیط انکشاف، قواعد کودنویسی، دروازه‌های کیفیت، روند انتشار |
+| [تاریخ تغییرات](../../CHANGELOG.md) | تاریخ انتشارها به‌شکل Keep a Changelog |
+| [سیاست امنیتی](../../SECURITY.md) | نسخه‌های پشتیبانی‌شده و گزارش‌دهی خصوصی نقطه‌ضعف‌ها |
+| [حمایت](../../SUPPORT.md) | کجا پرسش مطرح کنید و مشکل گزارش کنید |
+| [کد اخلاقی](../../CODE_OF_CONDUCT.md) | انتظارات جامعه (Contributor Covenant 2.1) |
 
 ---
 
-## Scope and limitations
+## ساحه و محدودیت‌ها
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office یک برنامه‌ی اصلی و قابل‌اعتنا است، نه کلون کامل‌الویژگی Microsoft Office. حدود تعمدی مدل‌ها و انکودرهای کنونی:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer:** فورمت‌بندی به‌ازای هر پاراگراف ذخیره می‌شود (یک ستایل، فلیگ توپر/مورب/خط‌زیر، اندازه و رنگ)؛ جدول‌ها به‌ازای هر خانه یک فلیگ توپر/هم‌ترازی ذخیره می‌کنند. عکس‌های شناور، سرصفحه‌ها/پاصفحه‌ها، حاشیه‌های پایین صفحه، تغییرات پیگیری‌شده و فونت‌های جاسازی‌شده رفت‌وبرگشت نمی‌شوند؛ ران‌های درون‌خطی از فایل‌های `.docx` بیرونی در زمان امپورت ساده می‌شوند.
+- **Calc:** فورمولاها به‌ازای هر خانه بر اساس نیاز ارزیابی می‌شوند با محافظ عمق حلقه؛ قواعد فورمت‌بندی شرطی در فورمت بومی `.bsheet` حفظ می‌شوند، اما هنوز نه در ایکسپورت‌های `.xlsx`. ارجاع‌های بین‌ورقی، نام‌های تعریف‌شده، جدول‌های محوری، چارت‌ها و ماکروها پیاده‌سازی نشده‌اند. عرض کالم‌ها روی صفحه ثابت است.
+- **Slides:** اسلایدها پیرامون جای‌نماهای متنی، یادداشت‌های سخنران، پس‌زمینه‌ها و رنگ‌های تأکیدی سازمان‌یافته‌اند؛ شکل‌های آزاد، رسانه‌های جاسازی‌شده و انیمیشن‌ها بیرون از ساحه‌اند و یادداشت‌های سخنران در `.pptx` نوشته نمی‌شوند.
+- **پلتفرم:** خود زبان Blood هنوز pre-alpha است و `ui` روی ویندوز در منبع اصلی آزمایشی است (D3D12 + DirectWrite).
 
 ---
 
-## مجوز
+## مشارکت
 
-[MIT License](../../LICENSE).
+ثبت ایسوها و درخواست‌های ادغام خوش‌آمد است. با [CONTRIBUTING.md](../../CONTRIBUTING.md) آغاز کنید، برای گزارش باگ‌ها و درخواست ویژگی‌ها از فورم‌های ایسو استفاده کنید و پیش از باز کردن درخواست ادغام، دروازه‌های کیفیت ذکرشده در آن را اجرا کنید. مسائل امنیتی باید طبق [SECURITY.md](../../SECURITY.md) پیگیری شوند.
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## لایسنس و قدردانی‌ها
+
+[لایسنس MIT](../../LICENSE).
+
+برای اکوسیستم زبان [Blood](https://github.com/anomalyco/blood) ساخته شده است (Blood تحت لایسنس MIT است، `anomalyco/blood`، کمپایلر و بسته‌ها `v0.0.22`). از بسته‌های رسمی رن‌تایم Blood یعنی `ui`، `ui.app`، `ui.desktop`، `zip` و `xml`، و از بسته‌ی `pdf` برای تصدیق آزمایش‌ها استفاده می‌کند.

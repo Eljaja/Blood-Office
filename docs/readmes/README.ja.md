@@ -1,102 +1,110 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office アイコン">
 
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![リリース](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![ダウンロード数](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
+[![ライセンス: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![プロジェクトサイト](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**[Blood](https://github.com/anomalyco/blood) プログラミング言語で書かれたネイティブデスクトップオフィススイート — Writer、Calc、Slides。**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**[Blood](https://github.com/anomalyco/blood) プログラミング言語で書かれたネイティブデスクトップオフィススイート —— Writer、Calc、Slides。**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## 言語切替
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [**日本語**](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Xでフォローする"></a>
+</p>
 
----
+Blood Office は、Blood 独自の `ui` / `ui.app` / `ui.desktop` パッケージの上で、3 つのフルドキュメントスタジオを GPU アクセラレーション対応の 1 つのウィンドウで実行します（Windows では Win32 + Direct3D 12 + DirectWrite）。ドキュメントモデル、表計算の数式エンジン、OpenXML コーデック、CSV/Markdown サポート、PDF 1.4 書き出し機能はすべて純粋な Blood ソースファイルです。Electron もブラウザエンジンも使わず、アプリ内に C# や Python のランタイムもありません。
 
-## Table of contents
+> **言語ステータス:** Blood はプレアルファ段階です。Blood Office は `package.blood` と `package.lock` で、コンパイラとパッケージを **`0.0.22`** に固定しています。
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## 目次
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [スクリーンショット](#スクリーンショット)
+- [スタジオ](#スタジオ)
+- [ダウンロードとクイックスタート](#ダウンロードとクイックスタート)
+- [コマンドラインインターフェース](#コマンドラインインターフェース)
+- [ソースからのビルド](#ソースからのビルド)
+- [テストと検証](#テストと検証)
+- [アーキテクチャ](#アーキテクチャ)
+- [対応フォーマット](#対応フォーマット)
+- [ドキュメント](#ドキュメント)
+- [範囲と制限事項](#範囲と制限事項)
+- [コントリビューション](#コントリビューション)
+- [ライセンスとクレジット](#ライセンスとクレジット)
+
+---
+
+## スクリーンショット
+
+以下のスクリーンショットは、Blood Office のネイティブな Direct3D 12 + DirectWrite パイプラインによるものです（1440×900 のウィンドウ、2× スケール）:
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | Present モード |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office Present モード](../screenshots/present.png) |
 
 ---
 
-## Studios
+## スタジオ
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- 段落スタイル（Normal、Title、Subtitle、Heading 1–3、Quote、Code）、配置（左揃え、中央揃え、右揃え、両端揃え）、太字、斜体、下線、フォントサイズ、文字色、箇条書きと番号付きリスト。
+- ページ上で直接編集できるインライン編集、ドキュメントアウトラインナビゲーター、検索と置換、単語数/文字数/段落数/ページ数のライブ統計。
+- 行と列を編集できる表、ヘッダー行の切り替え、セルごとの太字と配置、セル選択に対応します。表は実際の Word 表として書き出され、PDF ではグリッドとして描画され、Markdown のパイプテーブルを通じてラウンドトリップします。
+- 名前付きスタイル、番号付け定義、run プロパティ、ドキュメントプロパティを備えた **`.docx`（WordprocessingML）** の読み書きに対応。ほかに **Markdown**、プレーンテキスト、ネイティブの **`.bdoc`**、複数ページの **PDF 1.4** 書き出し（Helvetica/Courier の Type1 フォント、WinAnsi エンコーディング、xref テーブル、ページ番号）にも対応します。
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- シートタブ（追加、名前変更、削除、切り替え）付きの複数シートワークブック、行の挿入/削除、数値を考慮した並べ替え、オートSUM、太字、塗りつぶし、配置、5 種類の表示形式。
+- 計算結果をリアルタイムに表示する数式バー、矢印キーによる移動、クリック選択に対応し、再帰下降型の数式エンジンが参照（`A1`、`$B$2`）、範囲、算術演算、`%`、比較演算、`&` による文字列連結、さらに 30 以上の関数（`SUM`、`AVERAGE`、`IF`、`IFERROR`、`AND`、`OR`、`NOT`、`MIN`、`MAX`、`COUNT`、`COUNTA`、`ROUND`、`MOD`、`POWER`、`SQRT`、`CONCAT`、`LEFT`、`RIGHT`、`MID`、`FIND`、`SEARCH`、`SUBSTITUTE`、`VALUE`、`ISNUMBER`、`ISTEXT` など）をカバーし、`#DIV/0!`、`#NAME?`、`#REF!`、`#CYCLE!`、`#NUM!`、`#VALUE!` の各エラーを処理します。
+- 列ごとの条件付き書式ルール（数値より上/より下/等しい、カラーピッカー付き）で、計算後の値に基づいて一致するセルを強調表示します。ルールはネイティブの `.bsheet` 形式に保存されます。
+- 共有文字列、キャッシュされた結果を持つ数式セル、複数シートのパーツ、スタイルのラウンドトリップ（`numFmt`、配置、太字）を備えた **`.xlsx`（SpreadsheetML）** の読み書きに対応。ほかに **CSV/TSV**（RFC 4180 の引用符処理、複数行フィールド、BOM 処理）とネイティブの **`.bsheet`** にも対応します。
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- 6 種類のレイアウト（Title Slide、Title + Content、Two Column、Section、Quote、Blank）、5 種類のテーマプリセット、スピーカーノート、挿入/複製/削除/並べ替えができるスライドレール、16:9 キャンバス上でのインライン編集。
+- キーボード操作（`←` `→` `Enter` `PageUp` `PageDown` `Esc`）に対応したフルスクリーンの **Present** モード。
+- スライドマスター、レイアウト、テーマ、16:9 のスライドサイズ、DrawingML のテキスト図形と箇条書き、コントラストを考慮した配色、単色の背景を備えた **`.pptx`（PresentationML）** の読み書きに対応。ほかにネイティブの **`.bslides`** にも対応します。
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### 共通シェル — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- 3 つのドキュメントをすべて同時に開いたままにでき、Writer / Calc / Slides を切り替えても作業内容は失われません。
+- 上部バーの元に戻す/やり直しボタン、スタジオごとに独立した元に戻す/やり直し履歴、`ui.desktop` 経由のネイティブ Win32 開く/保存ダイアログ、ショートカット（`Ctrl+S`、`Ctrl+Shift+S`、`Ctrl+O`、`Ctrl+N`、`Ctrl+Z`、`Ctrl+Y`、`Esc`）、ステータスバー、モーダルダイアログ、スターターテンプレート、CLI による一括変換。
+- ネイティブアプリケーションアイコン（透明な角の丸い正方形の Blood Office ロゴ）を Windows アイコンリソースとして埋め込み、実行時にウィンドウ、タスクバー、Alt+Tab 切り替えへ適用します。
 
 ---
 
 ## ダウンロードとクイックスタート
 
-### Prebuilt Windows build
+### ビルド済み Windows 版
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. [最新リリース](https://github.com/saboorsarem/Blood-Office/releases/latest)から **`blood-office-windows-x86_64.zip`** をダウンロードします。
+2. 必要に応じて、同じリリースに含まれる `SHA256SUMS.txt` と照合して検証します:
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. アーカイブを展開して `blood-office.exe` を実行します。パッケージには `README.md`、`LICENSE`、`CHANGELOG.md`、サンプルドキュメントが同梱されています。
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**必要要件:** Direct3D 12 対応の Windows 10/11 x86-64 —— ハードウェア GPU でも内蔵の WARP ソフトウェアアダプターでも動作します。
 
 ---
 
@@ -107,28 +115,30 @@ blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| スタジオ | 変換入力 | 変換出力 |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+終了コード: `0` は成功、`1` は変換または I/O の失敗、`2` は使用方法の誤りです。例やワークフローについては[ユーザーガイド](../USER_GUIDE.md)を参照してください。
 
 ---
 
 ## ソースからのビルド
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+Blood のパッケージマネージャーは、`anomalyco/blood` のタグ `v0.0.22` から `ui`、`ui.app`、`ui.desktop`、`zip`、`xml` を取得します（`source: .Blood`、`package.lock` にロック）。`pdf` は、書き出した PDF を相互検証するためのテスト専用の依存パッケージです。
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools（標準フロー）
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+Clang 16+ と `lld-link.exe` が `PATH` 上にある **x64 Native Tools Command Prompt for VS 2022** を開きます:
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — スタンドアロンの LLVM + Windows SDK（Visual Studio CRT なし）
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+お使いのマシンに Clang/LLVM と Windows 10/11 SDK はあるものの、MSVC CRT のヘッダーやインポートライブラリがない場合は、`build-support/win/` のセルフコンテインドなブートストラップと `scripts/windows_toolchain.py` を使用してください:
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+このブートストラップは、CRT ヘッダーシム（Clang 独自の `immintrin.h` へ転送する `intrin.h` を含み、MSVC のインラインアセンブリヘッダーがなくても SDK 26100 の `wchar.h` が AVX2 型を認識できるようにします）、`.CRT$XCA`…`.CRT$XCZ` の初期化子を実行する `mainCRTStartup`、実際にページをプローブする `__chkstk`、TLS アンカー、ucrt 26100 の `dllimport` 呼び出し箇所向けの `wmemchr` スタブ、システム DLL のエクスポートから生成したクリーンなインポートライブラリ、そして `_tls_used` をリンク済み `.tls` の境界へ向けるリンク後の PE 修正を提供します。このスクリプトはさらに、ヘッダーシムを Clang のリソース include ツリー内にインストールし、Blood が外部パッケージの C スキャンを行う前に `-I` でそれらを先頭に追加する小さな CRT フリーのランチャー（`scripts/cc_include_shim.c`）をビルドします。`windows-latest` の CI は、まったく同じ `python scripts/windows_toolchain.py build -o blood-office.exe` の経路を使用します。PowerShell ラッパーは `scripts/build-windows.ps1` と `scripts/test-windows.ps1` として利用できます。技術的な背景は [docs/ARCHITECTURE.md](../ARCHITECTURE.md#5-windows-native-bootstrap) を参照してください。
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+実行ファイルのアイコンと実行時のウィンドウアイコンヘルパーは、パッケージ自体の一部です: `package.blood` は `assets/icon/blood-office.res.lib`（`blood-office.rc` + `blood-office.ico` からコンパイル）をリンクし、`build-support/icon/window_icon.c` をコンパイルします。ロゴを変更した後は、`python scripts/build_icon_res.py --web` で ICO、リソースファイル、Web ブランディングを再生成してください。
 
-### macOS and Linux
+### macOS と Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+標準的な Blood のフロー（`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`）に、上流 `pkg/ui` の要件を併せて使用します:
 
-- **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+。
+- **Linux x86-64:** Clang 19+、Vulkan ドライバー、`wgpu-native` v29、および Wayland、XCB、xkbcommon、FreeType、HarfBuzz、Fontconfig の開発パッケージ。
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+`ui.desktop` によるネイティブのファイルダイアログは、Windows と macOS で実装されています。Linux では上流の `ui.desktop` がダイアログに対して `Unsupported` を返すため、そちらでは `--convert` と `--write-samples` を使用してください。
 
 ---
 
-## Testing and verification
+## テストと検証
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+プッシュおよびプルリクエストのたびに、以下を検証します（[`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)）:
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **静的解析:** `blood pkg lock`、`blood check`、`blood lint src/`。
+2. **Blood VM テストスイート（30 テスト）:** ドキュメントモデル、Markdown/CSV/JSON のラウンドトリップ、元に戻す/やり直しと純粋な GUI 状態遷移、数式の優先順位/関数/循環参照/エラー処理、`.docx`/`.xlsx`/`.pptx` のエンコード→デコード ラウンドトリップ。書き出された PDF バイトは、Blood の独立した `pdf` パッケージで解析されます。
+3. **ネイティブ Windows ビルド:** `windows-latest` 上で Blood の実際の `ui` スタックを通じてコンパイルし、アイコンリソースの埋め込みを確認したうえで、CLI スモークテスト（`--version`、`--help`、`--write-samples`、変換、エラー終了コード）を実行します。
+4. **独立した相互運用性チェック:** `scripts/validate_samples.py` が、生成・変換された `.docx`、`.xlsx`、`.pptx`、`.pdf`、`.csv`、`.md`、ネイティブ JSON の各ファイルを `python-docx`、`openpyxl`、`python-pptx`、`pypdf` で開き、スタイル、番号付け、数式、キャッシュ値、表示形式、スライドのジオメトリ、抽出テキストを検証します。
+5. **ビジュアルとウィンドウのチェック:** オフスクリーンの `--headless-render` キャプチャ（上のスクリーンショット）と、ウィンドウ作成、`PrintWindow` キャプチャ、クリーンな `WM_CLOSE` 終了をカバーする Win32 ライフサイクルテスト。
 
 ---
 
-## Architecture
+## アーキテクチャ
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+純粋なロジック、コーデック、状態遷移はホストの `needs` を宣言しないため、Blood の VM エンジンで実行されます。I/O はシェル（`gui.blood`、`app_files.blood`）と CLI に限定されます。レイヤー図、OOXML/PDF パイプラインの詳細、Windows TLS ブートストラップ、設計上のトレードオフについては、[docs/ARCHITECTURE.md](../ARCHITECTURE.md) を参照してください。
 
 ---
 
-## Format support
+## 対応フォーマット
 
-| Format | Studio | Import | Export | Notes |
+| フォーマット | スタジオ | インポート | エクスポート | 備考 |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | はい | はい | スタイル、番号付け、配置、run プロパティ、コア プロパティ、表 |
+| `.pdf` | Writer | — | はい | PDF 1.4、A4、Helvetica/Courier Type1 フォント、テキスト抽出可能、表グリッド |
+| `.md`, `.txt` | Writer | はい | はい | 見出し、引用、コードフェンス、リスト、強調マーカー、パイプテーブル |
+| `.html`, `.htm` | Writer | はい | — | 見出し、段落、リスト、引用、エンティティ、表が Writer のコンテンツになります |
+| `.bdoc` | Writer | はい | はい | 可逆なネイティブ JSON |
+| `.xlsx` | Calc | はい | はい | 共有文字列、キャッシュ値付きの数式、スタイル、複数シート |
+| `.csv`, `.tsv` | Calc | はい | はい | RFC 4180 の引用符処理。エクスポートはアクティブシートの計算後の値を書き出します |
+| `.bsheet` | Calc | はい | はい | 可逆なネイティブ JSON |
+| `.pptx` | Slides | はい | はい | マスター、レイアウト、テーマ、16:9、DrawingML テキスト図形 |
+| `.bslides` | Slides | はい | はい | 可逆なネイティブ JSON |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+旧式のバイナリ形式（`.doc`、`.xls`、`.ppt`）と暗号化されたアーカイブはサポートしていません。機能ごとの完全な対応表は [docs/COMPATIBILITY.md](../COMPATIBILITY.md) にあります。
 
 ---
 
-## Documentation
+## ドキュメント
 
-| Document | Contents |
+| ドキュメント | 内容 |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [ユーザーガイド](../USER_GUIDE.md) | スタジオツアー、数式リファレンス、ショートカット、CLI の例、トラブルシューティング |
+| [アーキテクチャ](../ARCHITECTURE.md) | レイヤー、モジュールマップ、OOXML/PDF パイプライン、Windows ブートストラップ、拡張ポイント |
+| [互換性マトリクス](../COMPATIBILITY.md) | すべての形式と機能のインポート/エクスポート/保持状況 |
+| [コントリビューションガイド](../../CONTRIBUTING.md) | 開発環境のセットアップ、コーディング規約、品質ゲート、リリースプロセス |
+| [変更履歴](../../CHANGELOG.md) | Keep a Changelog 形式のリリース履歴 |
+| [セキュリティポリシー](../../SECURITY.md) | サポート対象バージョンと非公開の脆弱性報告 |
+| [サポート](../../SUPPORT.md) | 質問や問題の報告先 |
+| [行動規範](../../CODE_OF_CONDUCT.md) | コミュニティの期待（Contributor Covenant 2.1） |
 
 ---
 
-## Scope and limitations
+## 範囲と制限事項
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office は本格的なネイティブアプリケーションであり、機能面で完全な Microsoft Office のクローンではありません。現在のモデルとコーデックが意図的に設けている境界は以下のとおりです:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer:** 書式設定は段落ごとに保存されます（スタイル 1 つ、太字/斜体/下線フラグ、サイズ、色）。表ではセルごとに太字/配置フラグが 1 つ保存されます。フローティング画像、ヘッダー/フッター、脚注、変更履歴、埋め込みフォントはラウンドトリップされず、外部 `.docx` ファイルのインライン run はインポート時にフラット化されます。
+- **Calc:** 数式はセルごとに必要に応じて評価され、循環参照の深さガードが付いています。条件付き書式ルールはネイティブの `.bsheet` 形式には保存されますが、`.xlsx` の書き出しにはまだ保存されません。シート間参照、定義名、ピボットテーブル、チャート、マクロは未実装です。列幅は画面上で固定です。
+- **Slides:** スライドはテキストプレースホルダー、スピーカーノート、背景、アクセントを中心に構成されます。自由形式の図形、埋め込みメディア、アニメーションは対象外で、スピーカーノートは `.pptx` には書き込まれません。
+- **プラットフォーム:** Blood 自体がプレアルファであり、Windows 上の `ui` は上流でも実験的です（D3D12 + DirectWrite）。
 
 ---
 
-## ライセンス
+## コントリビューション
 
-[MIT License](../../LICENSE).
+Issue やプルリクエストを歓迎します。まず [CONTRIBUTING.md](../../CONTRIBUTING.md) に目を通し、バグ報告や機能リクエストには issue フォームを使用し、プルリクエストを作成する前にそこに記載された品質ゲートを実行してください。セキュリティ上の問題は [SECURITY.md](../../SECURITY.md) に従ってください。
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## ライセンスとクレジット
+
+[MIT ライセンス](../../LICENSE)。
+
+[Blood](https://github.com/anomalyco/blood) 言語エコシステム向けに構築されています（Blood は MIT ライセンス、`anomalyco/blood`、コンパイラとパッケージは `v0.0.22`）。Blood の公式 `ui`、`ui.app`、`ui.desktop`、`zip`、`xml` ランタイムパッケージと、テスト検証のための `pdf` パッケージを使用しています。

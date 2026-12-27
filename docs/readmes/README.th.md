@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="ไอคอน Blood Office">
 
 # Blood Office
 
@@ -11,92 +11,100 @@
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
 [![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**ชุดโปรแกรมสำนักงานเดสก์ท็อปแบบเนทีฟ — Writer, Calc และ Slides — เขียนด้วยภาษาโปรแกรม [Blood](https://github.com/anomalyco/blood)**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**ชุดโปรแกรมสำนักงานบนเดสก์ท็อปแบบเนทีฟ — Writer, Calc และ Slides — เขียนด้วยภาษาโปรแกรม [Blood](https://github.com/anomalyco/blood)**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## ภาษา
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [**ไทย**](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="ติดตามเราบน X"></a>
+</p>
 
----
+Blood Office รันสตูดิโอเอกสารครบวงจรสามแห่งไว้ภายในหน้าต่างเดียวที่เร่งด้วย GPU บนแพ็กเกจ `ui` / `ui.app` / `ui.desktop` ของ Blood เอง (Win32 + Direct3D 12 + DirectWrite บน Windows) โมเดลเอกสาร เอนจินสูตรของสเปรดชีต ตัวแปลงรหัส OpenXML การรองรับ CSV/Markdown และตัวเขียน PDF 1.4 เป็นไฟล์ซอร์สโค้ด Blood ล้วน ๆ — ไม่มี Electron ไม่มีเอนจินเบราว์เซอร์ และไม่มีรันไทม์ C# หรือ Python ในตัวแอป
 
-## Table of contents
+> **สถานะภาษา:** Blood ยังอยู่ในช่วง pre-alpha Blood Office ล็อกคอมไพเลอร์และแพ็กเกจไว้ที่เวอร์ชัน **`0.0.22`** ใน `package.blood` และ `package.lock`
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## สารบัญ
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [ภาพหน้าจอ](#ภาพหน้าจอ)
+- [สตูดิโอ](#สตูดิโอ)
+- [ดาวน์โหลดและเริ่มต้นอย่างรวดเร็ว](#ดาวน์โหลดและเริ่มต้นอย่างรวดเร็ว)
+- [อินเทอร์เฟซบรรทัดคำสั่ง](#อินเทอร์เฟซบรรทัดคำสั่ง)
+- [การคอมไพล์จากซอร์สโค้ด](#การคอมไพล์จากซอร์สโค้ด)
+- [การทดสอบและการตรวจสอบ](#การทดสอบและการตรวจสอบ)
+- [สถาปัตยกรรม](#สถาปัตยกรรม)
+- [การรองรับรูปแบบไฟล์](#การรองรับรูปแบบไฟล์)
+- [เอกสารประกอบ](#เอกสารประกอบ)
+- [ขอบเขตและข้อจำกัด](#ขอบเขตและข้อจำกัด)
+- [การมีส่วนร่วม](#การมีส่วนร่วม)
+- [สัญญาอนุญาตและเครดิต](#สัญญาอนุญาตและเครดิต)
+
+---
+
+## ภาพหน้าจอ
+
+เรนเดอร์ด้วยไปป์ไลน์ Direct3D 12 + DirectWrite แบบเนทีฟของ Blood Office (หน้าต่าง 1440×900, สเกล 2×):
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | โหมดนำเสนอ |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office โหมดนำเสนอ](../screenshots/present.png) |
 
 ---
 
-## Studios
+## สตูดิโอ
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- สไตล์ย่อหน้า (ปกติ, ชื่อเรื่อง, ชื่อเรื่องรอง, หัวเรื่อง 1–3, คำอ้างอิง, โค้ด), การจัดวาง (ชิดซ้าย, กึ่งกลาง, ชิดขวา, ชิดขอบสองด้าน), ตัวหนา, ตัวเอียง, ขีดเส้นใต้, ขนาดฟอนต์, สีข้อความ และรายการแบบหัวข้อย่อยและแบบมีหมายเลข
+- การแก้ไขบนหน้ากระดาษโดยตรง, ตัวนำทางโครงร่างเอกสาร, ค้นหาและแทนที่ และสถิติคำ/อักขระ/ย่อหน้า/หน้าแบบเรียลไทม์
+- ตารางที่มีแถวและคอลัมน์แก้ไขได้, ตัวสลับแถวหัวตาราง, ตัวหนาและการจัดวางรายเซลล์ และการเลือกเซลล์, ส่งออกเป็นตาราง Word จริง, เรนเดร์เป็นกริดใน PDF และไปกลับผ่านตารางไปป์ของ Markdown
+- อ่านและเขียน **`.docx` (WordprocessingML)** พร้อมสไตล์ที่มีชื่อ, นิยามการใส่หมายเลข, คุณสมบัติ run และคุณสมบัติเอกสาร; รวมถึง **Markdown**, ข้อความล้วน, **`.bdoc`** แบบเนทีฟ และการส่งออก **PDF 1.4** หลายหน้า (ฟอนต์ Helvetica/Courier Type1, การเข้ารหัส WinAnsi, ตาราง xref, เลขหน้า)
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- สมุดงานหลายแผ่นงานพร้อมแท็บแผ่นงาน (เพิ่ม, เปลี่ยนชื่อ, ลบ, สลับ), การแทรก/ลบแถว, การเรียงลำดับที่คำนึงถึงค่าตัวเลข, ผลรวมอัตโนมัติ, ตัวหนา, สีเติม, การจัดวาง และรูปแบบตัวเลข 5 แบบ
+- แถบสูตรที่แสดงผลลัพธ์แบบเรียลไทม์, การนำทางด้วยปุ่มลูกศร, การเลือกด้วยการคลิก และเอนจินสูตรแบบ recursive-descent ที่ครอบคลุมการอ้างอิง (`A1`, `$B$2`), ช่วงข้อมูล, การคำนวณเลขคณิต, `%`, การเปรียบเทียบ, การเชื่อมสตริงด้วย `&` และฟังก์ชันมากกว่า 30 ตัว (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) พร้อมการจัดการข้อผิดพลาด `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!` และ `#VALUE!`
+- กฎการจัดรูปแบบเงื่อนไขรายคอลัมน์ (มากกว่า / น้อยกว่า / เท่ากับตัวเลข พร้อมตัวเลือกสี) ที่ไฮไลต์เซลล์ที่ตรงกันจากค่าที่ประเมินแล้ว, กฎถูกเก็บไว้ในรูปแบบ `.bsheet` แบบเนทีฟ
+- อ่านและเขียน **`.xlsx` (SpreadsheetML)** พร้อม shared strings, เซลล์สูตรที่มีผลลัพธ์แบบแคช, ส่วนประกอบหลายแผ่นงาน และการไปกลับของสไตล์ (`numFmt`, การจัดวาง, ตัวหนา); รวมถึง **CSV/TSV** (การใส่เครื่องหมายอัญประกาศแบบ RFC 4180, ฟิลด์หลายบรรทัด, การจัดการ BOM) และ **`.bsheet`** แบบเนทีฟ
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- เลย์เอาต์ 6 แบบ (สไลด์ชื่อเรื่อง, ชื่อเรื่อง + เนื้อหา, สองคอลัมน์, ส่วน, คำอ้างอิง, ว่าง), ชุดธีมสำเร็จ 5 แบบ, โน้ตผู้บรรยาย, รางสไลด์ที่แทรก/ทำซ้ำ/ลบ/จัดลำดับใหม่ได้ และการแก้ไขแบบอินไลน์บนผืนผ้าใบ 16:9
+- โหมด**นำเสนอ**แบบเต็มหน้าจอพร้อมการนำทางด้วยคีย์บอร์ด (`←` `→` `Enter` `PageUp` `PageDown` `Esc`)
+- อ่านและเขียน **`.pptx` (PresentationML)** พร้อมสไลด์มาสเตอร์, เลย์เอาต์, ธีม, ขนาดสไลด์ 16:9, รูปทรงข้อความและหัวข้อย่อยแบบ DrawingML, สีที่คำนึงถึงคอนทราสต์ และพื้นหลังสีทึบ; รวมถึง **`.bslides`** แบบเนทีฟ
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### เชลล์ที่ใช้ร่วมกัน — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- เอกสารทั้งสามเปิดค้างไว้พร้อมกันได้ การสลับระหว่าง Writer / Calc / Slides จะไม่ทำให้งานที่ทำไว้สูญหาย
+- ปุ่มเลิกทำ / ทำซ้ำในแถบด้านบน, ประวัติเลิกทำ/ทำซ้ำแยกกันตามสตูดิโอ, กล่องโต้ตอบเปิด/บันทึกแบบเนทีฟของ Win32 ผ่าน `ui.desktop`, ปุ่มลัด (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), แถบสถานะ, กล่องโต้ตอบแบบโมดัล, เทมเพลตเริ่มต้น และการแปลงไฟล์แบบกลุ่มผ่าน CLI
+- ไอคอนแอปพลิเคชันแบบเนทีฟ (โลโก้ Blood Office สี่เหลี่ยมมุมมนโปร่งแสง) ถูกฝังเป็นทรัพยากรไอคอนของ Windows และนำไปใช้กับหน้าต่าง, แถบงาน และตัวสลับ Alt+Tab ขณะรันไทม์
 
 ---
 
 ## ดาวน์โหลดและเริ่มต้นอย่างรวดเร็ว
 
-### Prebuilt Windows build
+### บิลด์ Windows สำเร็จรูป
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. ดาวน์โหลด **`blood-office-windows-x86_64.zip`** จาก [รีลีสล่าสุด](https://github.com/saboorsarem/Blood-Office/releases/latest)
+2. ถ้าต้องการ ให้ตรวจสอบความถูกต้องกับ `SHA256SUMS.txt` จากรีลิสเดียวกัน:
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. แตกไฟล์เก็บถาวรแล้วรัน `blood-office.exe` แพ็กเกจมาพร้อม `README.md`, `LICENSE`, `CHANGELOG.md` และเอกสารตัวอย่าง
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**ข้อกำหนด:** Windows 10/11 x86-64 ที่มี Direct3D 12 — ใช้ได้ทั้ง GPU แบบฮาร์ดแวร์และตัวปรับซอฟต์แวร์ WARP ที่มีในตัว
 
 ---
 
@@ -107,28 +115,30 @@ blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| สตูดิโอ | อินพุตการแปลง | เอาต์พุตการแปลง |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+รหัสการออก: `0` สำเร็จ, `1` การแปลงหรือ I/O ล้มเหลว, `2` การใช้งานไม่ถูกต้อง ดูตัวอย่างและเวิร์กโฟลว์ได้ที่ [คู่มือผู้ใช้](../USER_GUIDE.md)
 
 ---
 
-## การสร้างจากซอร์สโค้ด
+## การคอมไพล์จากซอร์สโค้ด
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+ตัวจัดการแพ็กเกจของ Blood จะดึง `ui`, `ui.app`, `ui.desktop`, `zip` และ `xml` จาก `anomalyco/blood` ที่แท็ก `v0.0.22` (`source: .Blood`, ล็อกไว้ใน `package.lock`) ส่วน `pdf` เป็น dependency สำหรับการทดสอบเท่านั้น ใช้สำหรับตรวจสอบไฟล์ PDF ที่ส่งออกแบบข้ามเครื่องมือ
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools (วิธีมาตรฐาน)
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+เปิด **x64 Native Tools Command Prompt for VS 2022** ที่มี Clang 16+ และ `lld-link.exe` อยู่บน `PATH`:
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — LLVM แบบแยกอิสระ + Windows SDK (ไม่มี CRT ของ Visual Studio)
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+หากเครื่องของคุณมี Clang/LLVM และ Windows 10/11 SDK แต่ไม่มีเฮดเดอร์หรือไลบรารีการนำเข้าของ MSVC CRT ให้ใช้บูตสแตรปแบบพึ่งตัวเองได้ใน `build-support/win/` ร่วมกับ `scripts/windows_toolchain.py`:
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+บูตสแตรปนี้จัดเตรียมเฮดเดอร์ชิมของ CRT ให้ (รวมถึง `intrin.h` ที่ส่งต่อไปยัง `immintrin.h` ของ Clang เอง เพื่อให้ `wchar.h` ของ SDK 26100 เห็นประเภท AVX2 ได้โดยไม่ต้องมีเฮดเดอร์ inline-asm ของ MSVC), `mainCRTStartup` ที่รันตัวเริ่มต้น `.CRT$XCA`…`.CRT$XCZ`, `__chkstk` แบบตรวจสอบหน้าเมมโมรีจริง, จุดยึด TLS, สตับ `wmemchr` สำหรับจุดเรียก `dllimport` ของ ucrt 26100, ไลบรารีการนำเข้าที่สะอาดซึ่งสร้างจากเอกซ์พอร์ตของ DLL ระบบ และการแก้ไข PE หลังลิงก์ที่ชี้ `_tls_used` ไปยังขอบเขต `.tls` ที่ลิงก์ไว้ สคริปต์ยังติดตั้งเฮดเดอร์ชิมไว้ในโครงสร้าง resource include ของ Clang และบิลด์ตัวเรียกขนาดเล็กที่ปราศจาก CRT (`scripts/cc_include_shim.c`) ซึ่งเติมชิมเหล่านี้ไว้หน้ารายการผ่าน `-I` ก่อนการสแกน C ของแพ็กเกจภายนอกของ Blood โดย CI บน `windows-latest` ใช้เส้นทาง `python scripts/windows_toolchain.py build -o blood-office.exe` เดียวกันนี้ มีตัวห่อ PowerShell เป็น `scripts/build-windows.ps1` และ `scripts/test-windows.ps1` ดูเหตุผลเชิงเทคนิคได้ที่ [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap)
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+ไอคอนของไฟล์ปฏิบัติการและตัวช่วยตั้งไอคอนหน้าต่างขณะรันไทม์เป็นส่วนหนึ่งของแพ็กเกจเอง: `package.blood` ลิงก์ `assets/icon/blood-office.res.lib` (คอมไพล์จาก `blood-office.rc` + `blood-office.ico`) และคอมไพล์ `build-support/icon/window_icon.c` หลังจากเปลี่ยนโลโก้ ให้สร้าง ICO, ไฟล์รีซอร์ส และแบรนดิ้งบนเว็บใหม่ด้วย `python scripts/build_icon_res.py --web`
 
-### macOS and Linux
+### macOS และ Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+ใช้ขั้นตอนมาตรฐานของ Blood (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) พร้อมข้อกำหนดของ `pkg/ui` ต้นทาง:
 
 - **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **Linux x86-64:** Clang 19+, ไดรเวอร์ Vulkan, `wgpu-native` v29 และแพ็กเกจพัฒนาสำหรับ Wayland, XCB, xkbcommon, FreeType, HarfBuzz และ Fontconfig
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+กล่องโต้ตอบไฟล์แบบเนทีฟผ่าน `ui.desktop` ถูกนำไปใช้บน Windows และ macOS แล้ว บน Linux `ui.desktop` ต้นทางจะคืนค่า `Unsupported` สำหรับกล่องโต้ตอบ จึงต้องใช้ `--convert` และ `--write-samples` ที่นั่น
 
 ---
 
-## Testing and verification
+## การทดสอบและการตรวจสอบ
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+สิ่งที่ได้รับการตรวจสอบทุกครั้งที่มีการ push และ pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **การวิเคราะห์แบบ static:** `blood pkg lock`, `blood check` และ `blood lint src/`
+2. **ชุดทดสอบ Blood VM (30 การทดสอบ):** โมเดลเอกสาร, การไปกลับ Markdown/CSV/JSON, การเลิกทำ/ทำซ้ำและการเปลี่ยนสถานะ GUI แบบบริสุทธิ์, ลำดับความสำคัญ/ฟังก์ชัน/วงรอบ/การจัดการข้อผิดพลาดของสูตร และการไปกลับ encode→decode ของ `.docx`/`.xlsx`/`.pptx` ไบต์ PDF ที่ส่งออกจะถูกแยกวิเคราะห์ด้วยแพ็กเกจ `pdf` อิสระของ Blood
+3. **บิลด์ Windows แบบเนทีฟ:** คอมไพล์บน `windows-latest` ผ่านสแตก `ui` จริงของ Blood, ตรวจว่ามีทรัพยากรไอคอนฝังอยู่ และทดสอบด้วย CLI smoke test (`--version`, `--help`, `--write-samples`, การแปลงไฟล์ และรหัสการออกเมื่อผิดพลาด)
+4. **การตรวจสอบการใช้ร่วมกันได้แบบอิสระ:** `scripts/validate_samples.py` เปิดไฟล์ `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md` และ JSON แบบเนทีฟที่สร้างและแปลงแล้วด้วย `python-docx`, `openpyxl`, `python-pptx` และ `pypdf` เพื่อยืนยันสไตล์, การใส่หมายเลข, สูตร, ค่าแคช, รูปแบบตัวเลข, เรขาคณิตของสไลด์ และข้อความที่ดึงได้
+5. **การตรวจสอบภาพและหน้าต่าง:** การจับภาพ `--headless-render` นอกหน้าจอ (ภาพหน้าจอด้านบน) และการทดสอบวงจรชีวิต Win32 ที่ครอบคลุมการสร้างหน้าต่าง, การจับภาพด้วย `PrintWindow` และการออกอย่างสะอาดด้วย `WM_CLOSE`
 
 ---
 
-## Architecture
+## สถาปัตยกรรม
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+ตรรกะล้วน, ตัวแปลงรหัส และการเปลี่ยนสถานะไม่ประกาศ `needs` ของโฮสต์เลย จึงทำงานบนเอนจิน VM ของ Blood ส่วน I/O ถูกจำกัดอยู่ที่เชลล์ (`gui.blood`, `app_files.blood`) และ CLI อ่าน [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) เพื่อดูไดอะแกรมเลเยอร์, รายละเอียดไปป์ไลน์ OOXML/PDF, บูตสแตรป TLS ของ Windows และการถ่วงดุลการออกแบบ
 
 ---
 
-## Format support
+## การรองรับรูปแบบไฟล์
 
-| Format | Studio | Import | Export | Notes |
+| รูปแบบ | สตูดิโอ | นำเข้า | ส่งออก | หมายเหตุ |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | ใช่ | ใช่ | สไตล์, การใส่หมายเลข, การจัดวาง, คุณสมบัติ run, คุณสมบัติแกนหลัก, ตาราง |
+| `.pdf` | Writer | — | ใช่ | PDF 1.4, A4, ฟอนต์ Helvetica/Courier Type1, ข้อความที่ดึงออกได้, กริดตาราง |
+| `.md`, `.txt` | Writer | ใช่ | ใช่ | หัวเรื่อง, คำอ้างอิง, โค้ดบล็อก, รายการ, เครื่องหมายเน้นข้อความ, ตารางไปป์ |
+| `.html`, `.htm` | Writer | ใช่ | — | หัวเรื่อง, ย่อหน้า, รายการ, คำอ้างอิง, เอนทิตี และตาราง กลายเป็นเนื้อหา Writer |
+| `.bdoc` | Writer | ใช่ | ใช่ | JSON เนทีฟแบบไม่สูญเสียข้อมูล |
+| `.xlsx` | Calc | ใช่ | ใช่ | shared strings, สูตรพร้อมค่าแคช, สไตล์, หลายแผ่นงาน |
+| `.csv`, `.tsv` | Calc | ใช่ | ใช่ | การใส่เครื่องหมายอัญประกาศแบบ RFC 4180; การส่งออกจะเขียนค่าที่ประเมินแล้วของแผ่นงานที่ใช้งานอยู่ |
+| `.bsheet` | Calc | ใช่ | ใช่ | JSON เนทีฟแบบไม่สูญเสียข้อมูล |
+| `.pptx` | Slides | ใช่ | ใช่ | มาสเตอร์, เลย์เอาต์, ธีม, 16:9, รูปทรงข้อความ DrawingML |
+| `.bslides` | Slides | ใช่ | ใช่ | JSON เนทีฟแบบไม่สูญเสียข้อมูล |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+รูปแบบไบนารีดั้งเดิม (`.doc`, `.xls`, `.ppt`) และไฟล์เก็บถาวรที่เข้ารหัสยังไม่ได้รับการรองรับ ตารางเปรียบเทียบรายฟีเจอร์ฉบับเต็มอยู่ที่ [docs/COMPATIBILITY.md](../COMPATIBILITY.md)
 
 ---
 
-## Documentation
+## เอกสารประกอบ
 
-| Document | Contents |
+| เอกสาร | เนื้อหา |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [คู่มือผู้ใช้](../USER_GUIDE.md) | ทัวร์สตูดิโอ, ข้อมูลอ้างอิงสูตร, ปุ่มลัด, ตัวอย่าง CLI, การแก้ปัญหา |
+| [สถาปัตยกรรม](../ARCHITECTURE.md) | เลเยอร์, แผนผังโมดูล, ไปป์ไลน์ OOXML/PDF, บูตสแตรป Windows, จุดต่อยอด |
+| [ตารางความเข้ากันได้](../COMPATIBILITY.md) | สถานะการนำเข้า/ส่งออก/การเก็บรักษาของทุกรูปแบบและฟีเจอร์ |
+| [แนวทางการมีส่วนร่วม](../../CONTRIBUTING.md) | การตั้งค่าสำหรับพัฒนา, ข้อตกลงการเขียนโค้ด, ด่านคุณภาพ, กระบวนการออกรีลิส |
+| [บันทึกการเปลี่ยนแปลง](../../CHANGELOG.md) | ประวัติรีลิสในรูปแบบ Keep a Changelog |
+| [นโยบายความปลอดภัย](../../SECURITY.md) | เวอร์ชันที่รองรับและการรายงานช่องโหว่แบบส่วนตัว |
+| [การสนับสนุน](../../SUPPORT.md) | ช่องทางสำหรับถามคำถามและรายงานปัญหา |
+| [จรรยาบรรณ](../../CODE_OF_CONDUCT.md) | ความคาดหวังของชุมชน (Contributor Covenant 2.1) |
 
 ---
 
-## Scope and limitations
+## ขอบเขตและข้อจำกัด
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office เป็นแอปแบบเนทีฟที่มีขนาดใหญ่พอสมควร ไม่ใช่โคลน Microsoft Office ที่ครบทุกฟีเจอร์ ขอบเขตที่ตั้งใจไว้ของโมเดลและตัวแปลงรหัสปัจจุบันมีดังนี้:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer:** การจัดรูปแบบถูกเก็บที่ระดับย่อหน้า (หนึ่งสไตล์, แฟล็กตัวหนา/ตัวเอียง/ขีดเส้นใต้, ขนาด และสี), ตารางเก็บแฟล็กตัวหนา/การจัดวางหนึ่งชุดต่อเซลล์, รูปภาพลอยตัว, ส่วนหัว/ส่วนท้าย, เชิงอรรถ, การติดตามการเปลี่ยนแปลง และฟอนต์ฝังตัวจะไม่ถูกเก็บแบบไปกลับ, run แบบอินไลน์จากไฟล์ `.docx` ภายนอกจะถูกทำให้แบนราบขณะนำเข้า
+- **Calc:** สูตรจะถูกประเมินรายเซลล์เมื่อต้องการพร้อมตัวป้องกันความลึกของวงรอบ, กฎการจัดรูปแบบเงื่อนไขถูกเก็บในรูปแบบ `.bsheet` แบบเนทีฟ ยังไม่รวมในการส่งออก `.xlsx`, การอ้างอิงข้ามแผ่นงาน, ชื่อที่นิยามไว้, ตารางหมุน, แผนภูมิ และมาโครยังไม่ถูกนำไปใช้ ความกว้างคอลัมน์คงที่บนหน้าจอ
+- **Slides:** สไลด์ถูกจัดโครงสร้างรอบตัวยึดตำแหน่งข้อความ, โน้ตผู้บรรยาย, พื้นหลัง และสีเน้น, รูปทรงอิสระ, สื่อฝังตัว และแอนิเมชันอยู่นอกขอบเขต และโน้ตผู้บรรยายจะไม่ถูกเขียนลง `.pptx`
+- **Platform:** ตัว Blood เองยังเป็น pre-alpha และ `ui` บน Windows ยังเป็นของต้นทางในเชิงทดลอง (D3D12 + DirectWrite)
 
 ---
 
-## ใบอนุญาต
+## การมีส่วนร่วม
 
-[MIT License](../../LICENSE).
+ยินดีรับ issue และ pull request เริ่มต้นที่ [CONTRIBUTING.md](../../CONTRIBUTING.md), ใช้ฟอร์ม issue สำหรับรายงานบั๊กและคำขอฟีเจอร์ และรันด่านคุณภาพที่ระบุไว้ที่นั่นก่อนเปิด pull request ประเด็นด้านความปลอดภัยควรปฏิบัติตาม [SECURITY.md](../../SECURITY.md)
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## สัญญาอนุญาตและเครดิต
+
+[สัญญาอนุญาต MIT](../../LICENSE).
+
+สร้างขึ้นเพื่อระบบนิเวศของภาษา [Blood](https://github.com/anomalyco/blood) (Blood อยู่ภายใต้สัญญาอนุญาต MIT, `anomalyco/blood`, คอมไพเลอร์และแพ็กเกจ `v0.0.22`) ใช้แพ็กเกจรันไทม์อย่างเป็นทางการของ Blood ได้แก่ `ui`, `ui.app`, `ui.desktop`, `zip` และ `xml` และใช้แพ็กเกจ `pdf` สำหรับการตรวจสอบการทดสอบ

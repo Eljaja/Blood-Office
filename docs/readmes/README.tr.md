@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office simgesi">
 
 # Blood Office
 
@@ -11,92 +11,100 @@
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
 [![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**[Blood](https://github.com/anomalyco/blood) programlama dilinde yazılmış yerel masaüstü ofis paketi — Writer, Calc ve Slides.**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**[Blood](https://github.com/anomalyco/blood) programlama diliyle yazılmış, yerel bir masaüstü ofis paketi — Writer, Calc ve Slides.**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## Dil
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [**Türkçe**](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Bizi X'te takip edin"></a>
+</p>
 
----
+Blood Office, Blood'un kendi `ui` / `ui.app` / `ui.desktop` paketleri üzerinde (Windows'ta Win32 + Direct3D 12 + DirectWrite), tek bir GPU hızlandırmalı pencerenin içinde üç eksiksiz belge stüdyosunu çalıştırır. Belge modelleri, hesap tablosu formül motoru, OpenXML kodekleri, CSV/Markdown desteği ve PDF 1.4 yazıcısı saf Blood kaynak dosyalarıdır — uygulamada Electron yok, tarayıcı motoru yok, C# ya da Python çalışma zamanı yok.
 
-## Table of contents
+> **Dil durumu:** Blood pre-alpha aşamasındadır. Blood Office, derleyiciyi ve paketleri `package.blood` ve `package.lock` içinde **`0.0.22`** olarak sabitler.
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## İçindekiler
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [Ekran görüntüleri](#ekran-görüntüleri)
+- [Stüdyolar](#stüdyolar)
+- [İndirme ve hızlı başlangıç](#i̇ndirme-ve-hızlı-başlangıç)
+- [Komut satırı arayüzü](#komut-satırı-arayüzü)
+- [Kaynaktan derleme](#kaynaktan-derleme)
+- [Test ve doğrulama](#test-ve-doğrulama)
+- [Mimari](#mimari)
+- [Biçim desteği](#biçim-desteği)
+- [Belgelendirme](#belgelendirme)
+- [Kapsam ve sınırlamalar](#kapsam-ve-sınırlamalar)
+- [Katkıda bulunma](#katkıda-bulunma)
+- [Lisans ve teşekkürler](#lisans-ve-teşekkürler)
+
+---
+
+## Ekran görüntüleri
+
+Blood Office'in yerel Direct3D 12 + DirectWrite işlem hattıyla oluşturulmuştur (1440×900 pencere, 2× ölçek):
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | Sunum modu |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office Sunum modu](../screenshots/present.png) |
 
 ---
 
-## Studios
+## Stüdyolar
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- Paragraf stilleri (Normal, Başlık, Alt Başlık, Başlık 1–3, Alıntı, Kod), hizalama (sol, orta, sağ, iki yana yay), kalın, italik, altı çizili, yazı tipi boyutu, metin renkleri, madde işaretli ve numaralı listeler.
+- Doğrudan sayfa üzerinde düzenleme, belge ana hatları gezgini, bul ve değiştir, canlı kelime/karakter/paragraf/sayfa istatistikleri.
+- Düzenlenebilir satır ve sütunları olan tablolar, bir başlık satırı anahtarı, hücre başına kalın ve hizalama ve hücre seçimi; gerçek Word tabloları olarak dışa aktarılır, PDF'te ızgaralar olarak işlenir ve Markdown boru tablolarıyla gidiş-dönüş yapar.
+- Adlandırılmış stiller, numaralandırma tanımları, run özellikleri ve belge özellikleriyle **`.docx` (WordprocessingML)** okur ve yazar; ayrıca **Markdown**, düz metin, yerel **`.bdoc`** ve çok sayfalı **PDF 1.4** dışa aktarma (Helvetica/Courier Type1 yazı tipleri, WinAnsi kodlaması, xref tablosu, sayfa numaraları) sunar.
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- Sayfa sekmeleriyle çok sayfalı çalışma kitapları (ekleme, yeniden adlandırma, kaldırma, geçiş), satır ekleme/silme, sayıya duyarlı sıralama, Otomatik Toplam, kalın, dolgular, hizalama ve beş sayı biçimi.
+- Canlı sonuçlar sunan formül çubuğu, ok tuşlarıyla gezinme, tıklamayla seçim ve başvuruları (`A1`, `$B$2`), aralıkları, aritmetiği, `%`, karşılaştırmaları, `&` birleştirmeyi ve 30'dan fazla işlevi (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) kapsayan özyinelemeli inişli bir formül motoru; `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!` ve `#VALUE!` hata işlemeyle birlikte.
+- Sütun başına koşullu biçimlendirme kuralları (bir sayıdan büyük / küçük / eşit, renk seçiciyle) değerlendirilmiş değerlerine göre eşleşen hücreleri vurgular; kurallar yerel `.bsheet` biçiminde saklanır.
+- Paylaşılan dizeler, önbelleğe alınmış sonuçlu formül hücreleri, çok sayfalı parçalar ve stil gidiş-dönüşü (`numFmt`, hizalama, kalın) ile **`.xlsx` (SpreadsheetML)** okur ve yazar; ayrıca **CSV/TSV** (RFC 4180 tırnaklama, çok satırlı alanlar, BOM işleme) ve yerel **`.bsheet`**.
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- Altı düzen (Başlık Slaydı, Başlık + İçerik, İki Sütun, Bölüm, Alıntı, Boş), beş tema ön ayarı, konuşmacı notları, ekleme/çoğaltma/silme/yeniden sıralama içeren slayt rayı ve 16:9 tuval üzerinde satır içi düzenleme.
+- Klavyeyle gezinmeyi destekleyen tam ekran **Sunum** modu (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
+- Slayt ana sayfası, düzen, tema, 16:9 slayt boyutu, DrawingML metin şekilleri ve madde işaretleri, kontrasta duyarlı renkler ve düz arka planlarla **`.pptx` (PresentationML)** okur ve yazar; ayrıca yerel **`.bslides`**.
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### Ortak kabuk — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- Üç belge de aynı anda açık kalır; Writer / Calc / Slides arasında geçiş, çalışmayı asla kaybetmez.
+- Üst çubukta Geri Al / Yinele düğmeleri, stüdyo başına ayrı geri al/yinele geçmişi, `ui.desktop` üzerinden yerel Win32 Aç/Kaydet pencereleri, kısayollar (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), durum çubuğu, modal pencereler, başlangıç şablonları ve toplu CLI dönüşümü.
+- Yerel uygulama simgesi (şeffaf, yuvarlatılmış köşeli Blood Office logosu), Windows simge kaynağı olarak gömülür ve çalışma zamanında pencereye, görev çubuğuna ve Alt+Tab değiştiricisine uygulanır.
 
 ---
 
 ## İndirme ve hızlı başlangıç
 
-### Prebuilt Windows build
+### Hazır Windows derlemesi
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. [En son sürümden](https://github.com/saboorsarem/Blood-Office/releases/latest) **`blood-office-windows-x86_64.zip`** dosyasını indirin.
+2. İsterseniz bütünlüğünü aynı sürümdeki `SHA256SUMS.txt` dosyasıyla doğrulayın:
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. Arşivi çıkarın ve `blood-office.exe` dosyasını çalıştırın. Paket; `README.md`, `LICENSE`, `CHANGELOG.md` ve örnek belgeleri içerir.
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**Gereksinimler:** Direct3D 12 içeren Windows 10/11 x86-64 — donanımsal bir GPU ya da yerleşik WARP yazılım bağdaştırıcısı; her ikisi de çalışır.
 
 ---
 
@@ -107,28 +115,30 @@ blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| Stüdyo | Dönüştürme girdileri | Dönüştürme çıktıları |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+Çıkış kodları: `0` başarı, `1` dönüşüm ya da G/Ç hatası, `2` geçersiz kullanım. Örnekler ve iş akışları için [Kullanıcı Kılavuzu](../USER_GUIDE.md) belgesine bakın.
 
 ---
 
 ## Kaynaktan derleme
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+Blood'un paket yöneticisi; `ui`, `ui.app`, `ui.desktop`, `zip` ve `xml` paketlerini `anomalyco/blood` deposundan `v0.0.22` etiketiyle çeker (`source: .Blood`, `package.lock` içinde kilitli). `pdf`, dışa aktarılan PDF'lerin çapraz kontrolü için kullanılan, yalnızca test amaçlı bir bağımlılıktır.
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools (standart akış)
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+Clang 16+ ve `lld-link.exe` `PATH` üzerinde olacak şekilde bir **x64 Native Tools Command Prompt for VS 2022** açın:
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — bağımsız LLVM + Windows SDK (Visual Studio CRT'siz)
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+Makinenizde Clang/LLVM ve Windows 10/11 SDK var ancak MSVC CRT başlıkları ya da içe aktarma kitaplıkları yoksa, `build-support/win/` içindeki kendi kendine yeten önyükleyiciyi ve `scripts/windows_toolchain.py` dosyasını kullanın:
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+Önyükleyici; CRT başlık shim'leri (MSVC'nin satır içi asm başlıkları olmadan SDK 26100'un `wchar.h`'ının AVX2 türlerini görmesi için Clang'ın kendi `immintrin.h`'ine yönlendiren bir `intrin.h` dahil), `.CRT$XCA`…`.CRT$XCZ` başlatıcılarını çalıştıran bir `mainCRTStartup`, gerçek sayfa yoklaması yapan bir `__chkstk`, TLS çıtaları, ucrt 26100 `dllimport` çağrı noktaları için bir `wmemchr` taslağı, sistem DLL dışa aktarımlarından üretilen temiz içe aktarma kitaplıkları ve `_tls_used`'ı bağlanan `.tls` sınırlarına yönlendiren bağlama sonrası bir PE düzeltmesi sağlar. Betik ayrıca başlık shim'lerini Clang'ın resource include ağacının içine kurar ve Blood'un harici paket C taramasından önce bunları `-I` ile öne ekleyen küçük, CRT'siz bir başlatıcı (`scripts/cc_include_shim.c`) derler. `windows-latest` üzerindeki CI da aynı `python scripts/windows_toolchain.py build -o blood-office.exe` yolunu kullanır. PowerShell sarmalayıcıları `scripts/build-windows.ps1` ve `scripts/test-windows.ps1` olarak mevcuttur. Teknik gerekçe için [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) belgesine bakın.
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+Çalıştırılabilir dosyanın simgesi ve çalışma zamanı pencere simgesi yardımcısı paketin kendisinin parçasıdır: `package.blood`, `assets/icon/blood-office.res.lib` dosyasını bağlar (`blood-office.rc` + `blood-office.ico` kaynaklarından derlenir) ve `build-support/icon/window_icon.c` dosyasını derler. Logoyu değiştirdikten sonra ICO'yu, kaynak dosyasını ve web markasını `python scripts/build_icon_res.py --web` ile yeniden üretin.
 
-### macOS and Linux
+### macOS ve Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+Standart Blood akışını (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) upstream `pkg/ui` gereksinimleriyle kullanın:
 
 - **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **Linux x86-64:** Clang 19+, bir Vulkan sürücüsü, `wgpu-native` v29 ve Wayland, XCB, xkbcommon, FreeType, HarfBuzz ile Fontconfig için geliştirme paketleri.
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+`ui.desktop` üzerinden açılan yerel dosya pencereleri Windows ve macOS üzerinde uygulanmıştır. Linux'ta upstream `ui.desktop`, pencereler için `Unsupported` döndürür; bu nedenle orada `--convert` ve `--write-samples` kullanın.
 
 ---
 
-## Testing and verification
+## Test ve doğrulama
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+Her push ve pull request'te doğrulananlar ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **Statik analiz:** `blood pkg lock`, `blood check` ve `blood lint src/`.
+2. **Blood VM test paketi (30 test):** belge modelleri, Markdown/CSV/JSON gidiş-dönüşleri, geri al/yinele ve saf GUI durum geçişleri, formül önceliği/işlevler/döngüler/hata işleme ile `.docx`/`.xlsx`/`.pptx` kodla→kod çöz gidiş-dönüşleri. Dışa aktarılan PDF baytları, Blood'un bağımsız `pdf` paketiyle ayrıştırılır.
+3. **Yerel Windows derlemesi:** Blood'un gerçek `ui` yığını üzerinden `windows-latest` üzerinde derlenir, gömülü simge kaynağı açısından denetlenir ve CLI duman testiyle (`--version`, `--help`, `--write-samples`, dönüşümler ve hata çıkış kodları) denenir.
+4. **Bağımsız birlikte çalışabilirlik kontrolleri:** `scripts/validate_samples.py`; üretilen ve dönüştürülen `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md` ve yerel JSON dosyalarını `python-docx`, `openpyxl`, `python-pptx` ve `pypdf` ile açar; stilleri, numaralandırmayı, formülleri, önbelleğe alınmış değerleri, sayı biçimlerini, slayt geometrisini ve ayıklanan metni doğrular.
+5. **Görsel ve pencere kontrolleri:** ekran dışı `--headless-render` yakalamaları (yukarıdaki ekran görüntüleri) ile pencere oluşturma, `PrintWindow` yakalama ve temiz `WM_CLOSE` çıkışını kapsayan bir Win32 yaşam döngüsü testi.
 
 ---
 
-## Architecture
+## Mimari
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+Saf mantık, kodekler ve durum geçişleri herhangi bir host `needs` bildirmez; bu nedenle Blood'un VM motorunda çalışır. G/Ç, kabuğa (`gui.blood`, `app_files.blood`) ve CLI'a sınırlıdır. Katman diyagramları, OOXML/PDF işlem hattı ayrıntıları, Windows TLS önyükleyicisi ve tasarım dengeleri için [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) belgesini okuyun.
 
 ---
 
-## Format support
+## Biçim desteği
 
-| Format | Studio | Import | Export | Notes |
+| Biçim | Stüdyo | İçe aktarma | Dışa aktarma | Notlar |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | Evet | Evet | Stiller, numaralandırma, hizalama, run özellikleri, çekirdek özellikler, tablolar |
+| `.pdf` | Writer | — | Evet | PDF 1.4, A4, Helvetica/Courier Type1 yazı tipleri, ayıklanabilir metin, tablo ızgaraları |
+| `.md`, `.txt` | Writer | Evet | Evet | Başlıklar, alıntılar, kod blokları, listeler, vurgu işaretleri, boru tabloları |
+| `.html`, `.htm` | Writer | Evet | — | Başlıklar, paragraflar, listeler, alıntılar, varlıklar ve tablolar Writer içeriğine dönüşür |
+| `.bdoc` | Writer | Evet | Evet | Kayıpsız yerel JSON |
+| `.xlsx` | Calc | Evet | Evet | Paylaşılan dizeler, önbelleğe alınmış değerli formüller, stiller, birden çok sayfa |
+| `.csv`, `.tsv` | Calc | Evet | Evet | RFC 4180 tırnaklama; dışa aktarma, etkin sayfanın hesaplanmış değerlerini yazar |
+| `.bsheet` | Calc | Evet | Evet | Kayıpsız yerel JSON |
+| `.pptx` | Slides | Evet | Evet | Ana slayt, düzen, tema, 16:9, DrawingML metin şekilleri |
+| `.bslides` | Slides | Evet | Evet | Kayıpsız yerel JSON |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+Eski ikili biçimler (`.doc`, `.xls`, `.ppt`) ve şifreli arşivler desteklenmez. Özellik özellik tam matris [docs/COMPATIBILITY.md](../COMPATIBILITY.md) belgesinde yer alır.
 
 ---
 
-## Documentation
+## Belgelendirme
 
-| Document | Contents |
+| Belge | İçerik |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [Kullanıcı Kılavuzu](../USER_GUIDE.md) | Stüdyo turları, formül başvurusu, kısayollar, CLI örnekleri, sorun giderme |
+| [Mimari](../ARCHITECTURE.md) | Katmanlar, modül haritası, OOXML/PDF işlem hatları, Windows önyükleyicisi, genişletme noktaları |
+| [Uyumluluk Matrisi](../COMPATIBILITY.md) | Her biçim ve özellik için içe/dışa aktarma ve koruma durumu |
+| [Katkı Rehberi](../../CONTRIBUTING.md) | Geliştirme kurulumu, kodlama ilkeleri, kalite kapıları, sürüm süreci |
+| [Değişiklik Günlüğü](../../CHANGELOG.md) | Keep a Changelog biçiminde sürüm geçmişi |
+| [Güvenlik Politikası](../../SECURITY.md) | Desteklenen sürümler ve gizli güvenlik açığı bildirimi |
+| [Destek](../../SUPPORT.md) | Soru sorulabilecek ve sorun bildirilebilecek yerler |
+| [Davranış Kuralları](../../CODE_OF_CONDUCT.md) | Topluluk beklentileri (Contributor Covenant 2.1) |
 
 ---
 
-## Scope and limitations
+## Kapsam ve sınırlamalar
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office, özellik bakımından eksiksiz bir Microsoft Office klonu değil, kapsamlı bir yerel uygulamadır. Mevcut modellerin ve kodeklerin bilinçli sınırları:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer:** biçimlendirme paragraf başına saklanır (tek stil, kalın/italik/altı çizili bayrağı, boyut ve renk); tablolar hücre başına tek kalın/hizalama bayrağı saklar. Yüzen görseller, üstbilgiler/altbilgiler, dipnotlar, değişiklik izleme ve gömülü yazı tipleri gidiş-dönüş olarak korunmaz; harici `.docx` dosyalarındaki satır içi run'lar içe aktarım sırasında düzleştirilir.
+- **Calc:** formüller hücre başına, döngü derinliği korumasıyla talep üzerine değerlendirilir; koşullu biçimlendirme kuralları yerel `.bsheet` biçiminde saklanır, henüz `.xlsx` dışa aktarmalarında değil. Sayfalar arası başvurular, tanımlı adlar, özet tablolar, grafikler ve makrolar uygulanmamıştır. Sütun genişlikleri ekranda sabittir.
+- **Slides:** slaytlar metin yer tutucuları, konuşmacı notları, arka planlar ve vurgular çevresinde yapılandırılır; serbest biçimli şekiller, gömülü medya ve animasyonlar kapsam dışıdır ve konuşmacı notları `.pptx` içine yazılmaz.
+- **Platform:** Blood'un kendisi pre-alpha'dır ve Windows'ta `ui`, upstream tarafında deneyseldir (D3D12 + DirectWrite).
 
 ---
 
-## Lisans
+## Katkıda bulunma
 
-[MIT License](../../LICENSE).
+Issue'lar ve pull request'ler memnuniyetle karşılanır. [CONTRIBUTING.md](../../CONTRIBUTING.md) ile başlayın; hata raporları ve özellik istekleri için issue formlarını kullanın ve bir pull request açmadan önce orada listelenen kalite kapılarını çalıştırın. Güvenlik konuları [SECURITY.md](../../SECURITY.md) belgesini izlemelidir.
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## Lisans ve teşekkürler
+
+[MIT Lisansı](../../LICENSE).
+
+[Blood](https://github.com/anomalyco/blood) dil ekosistemi için geliştirilmiştir (Blood MIT lisanslıdır, `anomalyco/blood`, derleyici ve paketler `v0.0.22`). Blood'un resmi `ui`, `ui.app`, `ui.desktop`, `zip` ve `xml` çalışma zamanı paketlerini ve test doğrulaması için `pdf` paketini kullanır.

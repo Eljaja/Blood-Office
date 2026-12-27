@@ -1,134 +1,144 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="סמל Blood Office">
 
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![רישיון: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![אתר הפרויקט](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**חבילת אופיס שולחנית מקורית — Writer, Calc ו-Slides — שנכתבה בשפת התכנות [Blood](https://github.com/anomalyco/blood).**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**חבילת תוכנה משרדית נייטיבית לשולחן העבודה — Writer, Calc ו-Slides — הכתובה בשפת התכנות [Blood](https://github.com/anomalyco/blood).**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## בחירת שפה
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [**עברית**](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="עקבו אחרינו ברשת X"></a>
+</p>
 
----
+Blood Office מריץ שלושה סטודיואים מלאים למסמכים בתוך חלון אחד עם האצת GPU, על גבי החבילות `ui` / `ui.app` / `ui.desktop` של Blood עצמה (Win32 + Direct3D 12 + DirectWrite ב-Windows). מודלי המסמכים, מנוע הנוסחאות של הגיליונות, מקודדי OpenXML, תמיכת CSV/Markdown וכותב ה-PDF 1.4 הם קובצי מקור Blood טהורים — בלי Electron, בלי מנוע דפדפן ובלי סביבת ריצה של C#‎ או Python ביישום.
 
-## Table of contents
+> **מצב השפה:** Blood עדיין בשלב pre-alpha. Blood Office מקבע את הקומפיילר והחבילות לגרסה **`0.0.22`** ב-`package.blood` וב-`package.lock`.
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## תוכן העניינים
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [צילומי מסך](#צילומי-מסך)
+- [סטודיואים](#סטודיואים)
+- [הורדה והתחלה מהירה](#הורדה-והתחלה-מהירה)
+- [ממשק שורת הפקודה](#ממשק-שורת-הפקודה)
+- [בנייה מקוד המקור](#בנייה-מקוד-המקור)
+- [בדיקות ואימות](#בדיקות-ואימות)
+- [ארכיטקטורה](#ארכיטקטורה)
+- [תמיכה בפורמטים](#תמיכה-בפורמטים)
+- [תיעוד](#תיעוד)
+- [היקף ומגבלות](#היקף-ומגבלות)
+- [תרומה לקוד](#תרומה-לקוד)
+- [רישיון ותודות](#רישיון-ותודות)
+
+---
+
+## צילומי מסך
+
+מוצגים באמצעות צינור העיבוד הנייטיבי Direct3D 12 + DirectWrite של Blood Office (חלון ‎1440×900‎ בקנה מידה ‎2×‎):
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | מצב Present |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office במצב Present](../screenshots/present.png) |
 
 ---
 
-## Studios
+## סטודיואים
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- סגנונות פסקה (Normal, Title, Subtitle, Heading 1–3, Quote, Code), יישור (שמאל, מרכז, ימין, מוצדק), הדגשה, נטוי, קו תחתון, התאמת גודל גופן, צבעי טקסט, ורשימות תבליטים וממוספרות.
+- עריכה ישירה בדף, נווט מתאר המסמך, חיפוש והחלפה, וסטטיסטיקות חיות של מילים/תווים/פסקאות/עמודים.
+- טבלאות עם שורות ועמודות ניתנות לעריכה, מתג לשורת כותרת, הדגשה ויישור לכל תא, ובחירת תאים; הן מיוצאות כטבלאות Word אמיתיות, מוצגות כרשתות ב-PDF, ועוברות השבה דרך טבלאות pipe של Markdown.
+- קורא וכותב **`.docx` (WordprocessingML)** עם סגנונות בשמות, הגדרות מספור, מאפייני קטעי טקסט (runs) ומאפייני מסמך; כמו כן **Markdown**, טקסט פשוט, **`.bdoc`** המקורי, וייצוא **PDF 1.4** מרובה עמודים (גופני Helvetica/Courier מסוג Type1, קידוד WinAnsi, טבלת xref, מספרי עמודים).
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- חוברות עם גיליונות מרובים ולשוניות גיליון (הוספה, שינוי שם, הסרה, מעבר), הוספה/מחיקת שורות, מיון שמתחשב בערכים מספריים, AutoSum, הדגשה, מילויים, יישור, וחמש תבניות מספר.
+- סרגל נוסחאות עם תוצאות חיות, ניווט בחצי מקלדת, בחירה בלחיצה, ומנוע נוסחאות מסוג ירידה רקורסיבי שתומך בהפניות (`A1`, `$B$2`), טווחים, חשבון, `%`, השוואות, שרשור `&`, ויותר מ-30 פונקציות (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) עם טיפול בשגיאות `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!` ו-`#VALUE!`.
+- כללי עיצוב מותנה לכל עמודה (מעל / מתחת / שווה למספר, עם בורר צבעים) שמדגישים תאים תואמים על בסיס הערך המחושב שלהם; הכללים נשמרים בפורמט `.bsheet` המקורי.
+- קורא וכותב **`.xlsx` (SpreadsheetML)** עם מחרוזות משותפות, תאי נוסחה וערכים שמורים (cached), חלקים מרובי גיליונות, והשבה של עיצובים (`numFmt`, יישור, הדגשה); כמו כן **CSV/TSV** (ציטוט לפי RFC 4180, שדות מרובי שורות, טיפול ב-BOM) ואת **`.bsheet`** המקורי.
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- שישה פריסות (Title Slide, Title + Content, Two Column, Section, Quote, Blank), חמש ערכות נושא מוכנות, הערות מרצה, מסילת שקופיות עם הוספה/שכפול/מחיקה/סידור מחדש, ועריכה ישירה על בד 16:9.
+- מצב **Present** במסך מלא עם ניווט במקלדת (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
+- קורא וכותב **`.pptx` (PresentationML)** עם שקופית אם (master), פריסה, ערכת נושא, גודל שקופית 16:9, צורות טקסט ותבליטים של DrawingML, צבעים מותאמי ניגודיות, ורקעים אחידים; כמו כן את **`.bslides`** המקורי.
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### מעטפת משותפת — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- שלושת המסמכים נשארים פתוחים בו-זמנית; מעבר בין Writer / Calc / Slides לעולם לא משליך עבודה.
+- כפתורי ביטול / ביצוע חזרה (Undo / Redo) בסרגל העליון, היסטוריית ביטול/ביצוע חזרה נפרדת לכל סטודיו, דיאלוגי פתיחה/שמירה מקוריים של Win32 באמצעות `ui.desktop`, קיצורי מקלדת (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), סרגל מצב, דיאלוגים מודאליים, תבניות פתיחה, והמרה אצווה דרך שורת הפקודה.
+- סמל יישום מקורי (לוגו Blood Office המרובע-מעוגל השקוף) המוטמע כמשאב סמל של Windows ומוחל על החלון, שורת המשימות ומחליף ה-Alt+Tab בזמן ריצה.
 
 ---
 
 ## הורדה והתחלה מהירה
 
-### Prebuilt Windows build
+### מהדורת Windows מוכנה מראש
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. הורידו את **`blood-office-windows-x86_64.zip`** מתוך [המהדורה האחרונה](https://github.com/saboorsarem/Blood-Office/releases/latest).
+2. אפשר לאמת אותו מול `SHA256SUMS.txt` מאותה מהדורה:
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. חלצו את הארכיון והריצו את `blood-office.exe`. החבילה כוללת את `README.md`, `LICENSE`, `CHANGELOG.md` ומסמכים לדוגמה.
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**דרישות:** Windows 10/11 x86-64 עם Direct3D 12 — גם מעבד גרפי חומרתי וגם מתאם התוכנה המובנה WARP עובדים.
 
 ---
 
-## ממשק שורת פקודה
+## ממשק שורת הפקודה
 
 ```text
 blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| סטודיו | קלטים להמרה | פלטים להמרה |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+קודי יציאה: `0` הצלחה, `1` כשל המרה או קלט/פלט, `2` שימוש לא תקין. ראו [מדריך המשתמש](../USER_GUIDE.md) לדוגמאות ולתהליכי עבודה.
 
 ---
 
 ## בנייה מקוד המקור
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+מנהל החבילות של Blood מוריד את `ui`, `ui.app`, `ui.desktop`, `zip` ו-`xml` מ-`anomalyco/blood` בתג `v0.0.22` (`source: .Blood`, נעול ב-`package.lock`). `pdf` היא תלות לבדיקות בלבד, המשמשת לבדיקה צולבת של PDF שיוצאו.
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools (התהליך הרגיל)
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+פתחו **x64 Native Tools Command Prompt for VS 2022** עם Clang 16+ ו-`lld-link.exe` ב-`PATH`:
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — LLVM עצמאי + Windows SDK (בלי CRT של Visual Studio)
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+אם במכונה שלכם יש Clang/LLVM ואת ה-Windows 10/11 SDK אבל אין כותרות CRT של MSVC או ספריות ייבוא, השתמשו באתחול העצמאי שב-`build-support/win/` וב-`scripts/windows_toolchain.py`:
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+אתחול עצמאי זה מספק מעטפות כותרות CRT (כולל `intrin.h` שמפנה אל ה-`immintrin.h` של Clang עצמו, כך שה-`wchar.h` של SDK 26100 רואה את טיפוסי AVX2 בלי כותרות האסמבלי המוטבע של MSVC), `mainCRTStartup` שמריץ את האתחולים `.CRT$XCA`…`.CRT$XCZ`, `__chkstk` אמיתי שבודק עמודי זיכרון, עוגני TLS, `wmemchr` חלופי עבור אתרי קריאה מסוג `dllimport` ב-ucrt 26100, ספריות ייבוא נקיות שנוצרו מהייצוא של ה-DLL של המערכת, ותיקון PE אחרי קישור שמכוון את `_tls_used` אל גבולות ה-`.tls` המקושרים. הסקריפט גם מתקין את מעטפות הכותרות בתוך עץ ה-include של משאבי Clang ובונה משגר קטן נטול CRT (`scripts/cc_include_shim.c`) שמקדים אותן באמצעות `-I` לפני סריקת ה-C של חבילות החוץ של Blood. ה-CI ב-`windows-latest` משתמש בדיוק בנתיב `python scripts/windows_toolchain.py build -o blood-office.exe` הזה. עוטפי PowerShell זמינים בקבצים `scripts/build-windows.ps1` ו-`scripts/test-windows.ps1`. ראו [docs/ARCHITECTURE.md](../ARCHITECTURE.md#5-windows-native-bootstrap) לנימוק הטכני.
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+את סמל קובץ ההרצה ואת מסייע סמל החלון בזמן ריצה מספקת החבילה עצמה: `package.blood` מקשר את `assets/icon/blood-office.res.lib` (מהודר מ-`blood-office.rc` + `blood-office.ico`) ומהדר את `build-support/icon/window_icon.c`. אחרי שינוי הלוגו, החישו מחדש את קובץ ה-ICO, את קובץ המשאבים ואת המיתוג לווב עם `python scripts/build_icon_res.py --web`.
 
-### macOS and Linux
+### macOS ו-Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+השתמשו בתהליך הרגיל של Blood (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) עם דרישות ה-`pkg/ui` מהמקור (upstream):
 
-- **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **macOS 15+ על Apple Silicon:** Xcode Command Line Tools 16.3+.
+- **Linux x86-64:** Clang 19+, דרייבר Vulkan, `wgpu-native` v29, וחבילות פיתוח עבור Wayland, XCB, xkbcommon, FreeType, HarfBuzz ו-Fontconfig.
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+דיאלוגי קבצים מקוריים באמצעות `ui.desktop` ממומשים ב-Windows וב-macOS. בלינוקס, `ui.desktop` מהמקור מחזיר `Unsupported` עבור דיאלוגים, ולכן השתמשו שם ב-`--convert` וב-`--write-samples`.
 
 ---
 
-## Testing and verification
+## בדיקות ואימות
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+מה נבדק בכל push ו-pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **ניתוח סטטי:** `blood pkg lock`, `blood check` ו-`blood lint src/`.
+2. **מאגר הבדיקות של ה-VM של Blood (30 בדיקות):** מודלי מסמכים, השבות (roundtrips) של Markdown/CSV/JSON, מעברי מצב של ביטול/ביצוע חזרה ומצבי GUI טהורים, קדימויות/פונקציות/מעגלים/טיפול בשגיאות בנוסחאות, והשבות של קידוד ופענוח עבור `.docx`/`.xlsx`/`.pptx`. את בתי ה-PDF שיוצאו מנתחת חבילת ה-`pdf` העצמאית של Blood.
+3. **בנייה נייטיבית ל-Windows:** מהודרת ב-`windows-latest` דרך מחסנית ה-`ui` האמיתית של Blood, נבדקת לקיום משאב סמל מוטמע, ומנוסית בבדיקת עשן של ה-CLI (`--version`, `--help`, `--write-samples`, המרות, וקודי יציאה של שגיאות).
+4. **בדיקות אינטראופרביליות עצמאיות:** `scripts/validate_samples.py` פותח את קובצי ה-`.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md` וה-JSON המקוריים שנוצרו ושהומרו עם `python-docx`, `openpyxl`, `python-pptx` ו-`pypdf`, ומאמת סגנונות, מספור, נוסחאות, ערכים שמורים, תבניות מספר, גאומטריית שקופיות וטקסט שחולץ.
+5. **בדיקות ויזואליות ושל חלונות:** לכידות `--headless-render` מחוץ למסך (צילומי המסך לעיל) ובדיקת מחזור חיים של Win32 שמכסה יצירת חלון, לכידת `PrintWindow` ויציאה נקייה ב-`WM_CLOSE`.
 
 ---
 
-## Architecture
+## ארכיטקטורה
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+לוגיקה טהורה, מקודדים ומעברי מצב לא מכריזים על `needs` של מארח, ולכן הם רצים על מנוע ה-VM של Blood; קלט/פלט מוגבל למעטפת (`gui.blood`, `app_files.blood`) ול-CLI. קראו [docs/ARCHITECTURE.md](../ARCHITECTURE.md) לדיאגרמות שכבות, לפרטי צינורות OOXML/PDF, לאתחול ה-TLS של Windows ולהתפשרויות העיצוב.
 
 ---
 
-## Format support
+## תמיכה בפורמטים
 
-| Format | Studio | Import | Export | Notes |
+| פורמט | סטודיו | ייבוא | ייצוא | הערות |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | כן | כן | סגנונות, מספור, יישור, מאפייני קטעי טקסט, מאפייני ליבה, טבלאות |
+| `.pdf` | Writer | — | כן | PDF 1.4, A4, גופני Helvetica/Courier מסוג Type1, טקסט ניתן לחילוץ, רשתות טבלאות |
+| `.md`, `.txt` | Writer | כן | כן | כותרות, ציטוטים, גדרות קוד, רשימות, סימני הדגשה, טבלאות pipe |
+| `.html`, `.htm` | Writer | כן | — | כותרות, פסקאות, רשימות, ציטוטים, ישויות וטבלאות הופכים לתוכן Writer |
+| `.bdoc` | Writer | כן | כן | JSON מקורי ללא אובדן |
+| `.xlsx` | Calc | כן | כן | מחרוזות משותפות, נוסחאות עם ערכים שמורים, סגנונות, גיליונות מרובים |
+| `.csv`, `.tsv` | Calc | כן | כן | ציטוט לפי RFC 4180; הייצוא כותב את הערכים המחושבים של הגיליון הפעיל |
+| `.bsheet` | Calc | כן | כן | JSON מקורי ללא אובדן |
+| `.pptx` | Slides | כן | כן | שקופית אם, פריסה, ערכת נושא, 16:9, צורות טקסט של DrawingML |
+| `.bslides` | Slides | כן | כן | JSON מקורי ללא אובדן |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+פורמטים בינאריים ישנים (`.doc`, `.xls`, `.ppt`) וארכיונים מוצפנים אינם נתמכים. המטריצה המלאה תכונה-אחר-תכונה נמצאת ב-[docs/COMPATIBILITY.md](../COMPATIBILITY.md).
 
 ---
 
-## Documentation
+## תיעוד
 
-| Document | Contents |
+| מסמך | תוכן |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [מדריך למשתמש](../USER_GUIDE.md) | סיורים בסטודיואים, חומר עזר לנוסחאות, קיצורי מקלדת, דוגמאות CLI, פתרון תקלות |
+| [ארכיטקטורה](../ARCHITECTURE.md) | שכבות, מפת מודולים, צינורות OOXML/PDF, אתחול Windows, נקודות הרחבה |
+| [מטריצת תאימות](../COMPATIBILITY.md) | מצב ייבוא/ייצוא/שימור לכל פורמט ותכונה |
+| [תרומה לקוד](../../CONTRIBUTING.md) | הקמת סביבת פיתוח, מוסכמות קידוד, שערי איכות, תהליך שחרור |
+| [יומן שינויים](../../CHANGELOG.md) | היסטוריית מהדורות בפורמט Keep a Changelog |
+| [מדיניות אבטחה](../../SECURITY.md) | גרסאות נתמכות ודיווח פרטי על פגיעויות |
+| [תמיכה](../../SUPPORT.md) | היכן לשאול שאלות ולדווח על בעיות |
+| [קוד התנהגות](../../CODE_OF_CONDUCT.md) | הציפיות מהקהילה (Contributor Covenant 2.1) |
 
 ---
 
-## Scope and limitations
+## היקף ומגבלות
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office הוא יישום נייטיבי משמעותי, לא שיבוט של Microsoft Office עם כל התכונות. גבולות מכוונים של המודלים והמקודדים הנוכחיים:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer:** העיצוב נשמר לכל פסקה (סגנון אחד, דגל מודגש/נטוי/קו תחתון, גודל וצבע); טבלאות שומרות דגל אחד של מודגש/יישור לכל תא. תמונות צפות, כותרות עליונות/תחתונות, הערות שוליים, מעקב שינויים וגופנים מוטמעים אינם נשמרים בהשבה; קטעי טקסט מוטמעים מקובצי `.docx` חיצוניים ממוטחים בייבוא.
+- **Calc:** נוסחאות מחושבות לכל תא לפי דרישה עם שומר עומק מעגלים; כללי עיצוב מותנה נשמרים בפורמט `.bsheet` המקורי, ועדיין לא בייצוא של `.xlsx`. הפניות בין גיליונות, שמות מוגדרים, טבלאות צירים, תרשימים ומאקרואים אינם ממומשים. רוחב העמודות קבוע על המסך.
+- **Slides:** השקופיות בנויות סביב מצייני מקום לטקסט, הערות מרצה, רקעים והדגשות; צורות חופשיות, מדיה מוטמעת ואנימציות מחוץ להיקף, והערות המרצה אינן נכתבות אל `.pptx`.
+- **פלטפורמה:** Blood עצמה עדיין בשלב pre-alpha, וה-`ui` ב-Windows ניסיוני במקור (D3D12 + DirectWrite).
 
 ---
 
-## רישיון
+## תרומה לקוד
 
-[MIT License](../../LICENSE).
+Issues ו-pull requests מתקבלים בברכה. התחילו מ-[CONTRIBUTING.md](../../CONTRIBUTING.md), השתמשו בטפסי ה-Issue לדיווחי באגים ולבקשות תכונות, והריצו את שערי האיכות המפורטים שם לפני פתיחת pull request. סוגיות אבטחה יטופלו לפי [SECURITY.md](../../SECURITY.md).
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## רישיון ותודות
+
+[רישיון MIT](../../LICENSE).
+
+נבנה עבור האקוסיסטם של שפת [Blood](https://github.com/anomalyco/blood) (Blood תחת רישיון MIT, `anomalyco/blood`, הקומפיילר והחבילות `v0.0.22`). משתמש בחבילות הריצה הרשמיות של Blood — `ui`, `ui.app`, `ui.desktop`, `zip` ו-`xml` — ובחבילת ה-`pdf` לאימות בבדיקות.

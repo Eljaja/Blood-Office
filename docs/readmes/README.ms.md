@@ -1,102 +1,110 @@
 <div align="center">
 
-<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Blood Office icon">
+<img src="../../assets/icon/blood-office.png" width="120" height="120" alt="Ikon Blood Office">
 
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
+[![Keluaran](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Muat turun](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Lesen: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
 [![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Laman projek](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
 
-**Suit pejabat desktop asli — Writer, Calc, dan Slides — ditulis dalam bahasa pengaturcaraan [Blood](https://github.com/anomalyco/blood).**
-
-[English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
+**Sebuah suite pejabat desktop asli — Writer, Calc, dan Slides — yang ditulis dalam bahasa pengaturcaraan [Blood](https://github.com/anomalyco/blood).**
 
 </div>
 
-Blood Office runs three full document studios inside one GPU-accelerated window on Blood's own `ui` / `ui.app` / `ui.desktop` packages (Win32 + Direct3D 12 + DirectWrite on Windows). Document models, the spreadsheet formula engine, OpenXML codecs, CSV/Markdown support, and the PDF 1.4 writer are pure Blood source files — no Electron, no browser engine, no C# or Python runtime in the app.
+## Bahasa
 
-> **Language status:** Blood is pre-alpha. Blood Office pins compiler and packages to **`0.0.22`** in `package.blood` and `package.lock`.
+[**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [**Bahasa Melayu**](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
+<p align="center">
+  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Ikuti kami di X"></a>
+</p>
 
----
+Blood Office menjalankan tiga studio dokumen lengkap di dalam satu tetingkap yang dipercepatkan GPU, di atas pakej `ui` / `ui.app` / `ui.desktop` Blood sendiri (Win32 + Direct3D 12 + DirectWrite pada Windows). Model dokumen, enjin formula hamparan, kodek OpenXML, sokongan CSV/Markdown dan penulis PDF 1.4 ialah fail sumber Blood tulen — tiada Electron, tiada enjin pelayar, tiada runtime C# atau Python dalam aplikasi.
 
-## Table of contents
+> **Status bahasa:** Blood masih pra-alfa. Blood Office menetapkan pengkompil dan pakej pada **`0.0.22`** dalam `package.blood` dan `package.lock`.
 
-- [Screenshots](#screenshots)
-- [Studios](#studios)
-- [Download and quick start](#download-and-quick-start)
-- [Command-line interface](#command-line-interface)
-- [Building from source](#building-from-source)
-- [Testing and verification](#testing-and-verification)
-- [Architecture](#architecture)
-- [Format support](#format-support)
-- [Documentation](#documentation)
-- [Scope and limitations](#scope-and-limitations)
-- [Contributing](#contributing)
-- [License and credits](#license-and-credits)
 
 ---
 
-## Screenshots
+## Isi kandungan
 
-Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 window, 2× scale):
+- [Tangkapan skrin](#tangkapan-skrin)
+- [Studio](#studio)
+- [Muat turun dan mula pantas](#muat-turun-dan-mula-pantas)
+- [Antara muka baris perintah](#antara-muka-baris-perintah)
+- [Membina daripada kod sumber](#membina-daripada-kod-sumber)
+- [Pengujian dan pengesahan](#pengujian-dan-pengesahan)
+- [Seni bina](#seni-bina)
+- [Sokongan format](#sokongan-format)
+- [Dokumentasi](#dokumentasi)
+- [Skop dan batasan](#skop-dan-batasan)
+- [Menyumbang](#menyumbang)
+- [Lesen dan penghargaan](#lesen-dan-penghargaan)
+
+---
+
+## Tangkapan skrin
+
+Dirender oleh pipeline native Direct3D 12 + DirectWrite Blood Office (tetingkap 1440×900, skala 2×):
 
 | Writer | Calc |
 |---|---|
-| ![Blood Office Writer](../../docs/screenshots/writer.png) | ![Blood Office Calc](../../docs/screenshots/calc.png) |
+| ![Blood Office Writer](../screenshots/writer.png) | ![Blood Office Calc](../screenshots/calc.png) |
 
-| Slides | Present mode |
+| Slides | Mod Present |
 |---|---|
-| ![Blood Office Slides](../../docs/screenshots/slides.png) | ![Blood Office Present mode](../../docs/screenshots/present.png) |
+| ![Blood Office Slides](../screenshots/slides.png) | ![Blood Office Present mode](../screenshots/present.png) |
 
 ---
 
-## Studios
+## Studio
 
 ### Writer — `src/model.blood`, `src/docx.blood`, `src/pdfout.blood`
 
-- Paragraph styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code), alignment (left, center, right, justify), bold, italic, underline, font sizing, text colors, bullet and numbered lists.
-- Direct on-page editing, document outline navigator, find and replace, live word/character/paragraph/page statistics.
-- Reads and writes **`.docx` (WordprocessingML)** with named styles, numbering definitions, run properties, and document properties; also **Markdown**, plain text, native **`.bdoc`**, and multi-page **PDF 1.4** export (Helvetica/Courier Type1 fonts, WinAnsi encoding, xref table, page numbers).
+- Gaya perenggan (Normal, Tajuk, Subtajuk, Pengepala 1–3, Petikan, Kod), jajaran (kiri, tengah, kanan, jajar rata), tebal, condong, garis bawah, saiz fon, warna teks, serta senarai berpoin dan bernombor.
+- Penyuntingan terus pada halaman, navigasi rangka dokumen, cari dan ganti, serta statistik langsung perkataan/aksara/perenggan/halaman.
+- Jadual dengan baris dan lajur yang boleh disunting, suis untuk baris pengepala, tebal dan jajaran setiap sel, serta pemilihan sel; ia dieksport sebagai jadual Word sebenar, dirender sebagai grid dalam PDF dan membuat roundtrip melalui jadual paip Markdown.
+- Membaca dan menulis **`.docx` (WordprocessingML)** dengan gaya bernama, takrif penomboran, sifat run dan sifat dokumen; juga **Markdown**, teks biasa, **`.bdoc`** asli, dan eksport **PDF 1.4** berbilang halaman (fon Type1 Helvetica/Courier, pengekodan WinAnsi, jadual xref, nombor halaman).
 
 ### Calc — `src/calc_model.blood`, `src/formula.blood`, `src/xlsx.blood`, `src/csvcodec.blood`
 
-- Multi-sheet workbooks with sheet tabs (add, rename, remove, switch), row insert/delete, numeric-aware sorting, AutoSum, bold, fills, alignment, and five number formats.
-- Formula bar with live results, arrow-key navigation, click selection, and a recursive-descent formula engine covering references (`A1`, `$B$2`), ranges, arithmetic, `%`, comparisons, `&` concatenation, and 30+ functions (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) with `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!`, and `#VALUE!` error handling.
-- Reads and writes **`.xlsx` (SpreadsheetML)** with shared strings, formula cells plus cached results, multi-sheet parts, and style roundtrip (`numFmt`, alignment, bold); also **CSV/TSV** (RFC 4180 quoting, multiline fields, BOM handling) and native **`.bsheet`**.
+- Buku kerja berbilang helaian dengan tab helaian (tambah, nama semula, buang, tukar), sisip/padam baris, pengisihan sedar angka, AutoSum, tebal, isian, jajaran dan lima format nombor.
+- Bar formula dengan hasil langsung, navigasi kekunci anak panah, pemilihan dengan klik, dan enjin formula recursive-descent yang meliputi rujukan (`A1`, `$B$2`), julat, aritmetik, `%`, perbandingan, penyambungan `&` serta 30+ fungsi (`SUM`, `AVERAGE`, `IF`, `IFERROR`, `AND`, `OR`, `NOT`, `MIN`, `MAX`, `COUNT`, `COUNTA`, `ROUND`, `MOD`, `POWER`, `SQRT`, `CONCAT`, `LEFT`, `RIGHT`, `MID`, `FIND`, `SEARCH`, `SUBSTITUTE`, `VALUE`, `ISNUMBER`, `ISTEXT`, …) dengan pengendalian ralat `#DIV/0!`, `#NAME?`, `#REF!`, `#CYCLE!`, `#NUM!` dan `#VALUE!`.
+- Peraturan pemformatan bersyarat bagi setiap lajur (di atas / di bawah / sama dengan satu nombor, dengan pemilih warna) yang menyerlahkan sel yang sepadan berdasarkan nilai yang dinilai; peraturan dikekalkan dalam format `.bsheet` asli.
+- Membaca dan menulis **`.xlsx` (SpreadsheetML)** dengan shared strings, sel formula serta hasil cache, bahagian berbilang helaian dan roundtrip gaya (`numFmt`, jajaran, tebal); juga **CSV/TSV** (petikan RFC 4180, medan berbilang baris, pengendalian BOM) dan **`.bsheet`** asli.
 
 ### Slides — `src/slides_model.blood`, `src/pptx.blood`
 
-- Six layouts (Title Slide, Title + Content, Two Column, Section, Quote, Blank), five theme presets, speaker notes, slide rail with insert/duplicate/delete/reorder, and inline editing on a 16:9 canvas.
-- Full-screen **Present** mode with keyboard navigation (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
-- Reads and writes **`.pptx` (PresentationML)** with slide master, layout, theme, 16:9 slide size, DrawingML text shapes and bullets, contrast-aware colors, and solid backgrounds; also native **`.bslides`**.
+- Enam susun atur (Slide Tajuk, Tajuk + Kandungan, Dua Lajur, Seksyen, Petikan, Kosong), lima pratetap tema, nota penceramah, rel slaid dengan sisip/pendua/padam/susun semula dan penyuntingan sebaris di atas kanvas 16:9.
+- Mod **Present** skrin penuh dengan navigasi papan kekunci (`←` `→` `Enter` `PageUp` `PageDown` `Esc`).
+- Membaca dan menulis **`.pptx` (PresentationML)** dengan slide master, susun atur, tema, saiz slaid 16:9, bentuk teks DrawingML dan butir, warna sedar kontras dan latar pepejal; juga **`.bslides`** asli.
 
-### Shared shell — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
+### Shell kongsi — `src/gui.blood`, `src/app_state.blood`, `src/app_files.blood`, `src/cli.blood`
 
-- All three documents stay open at once; switching Writer / Calc / Slides never discards work.
-- Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
-- Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
+- Ketiga-tiga dokumen kekal terbuka serentak; bertukar-tukar antara Writer / Calc / Slides tidak pernah membuang kerja.
+- Butang Undo / Redo pada krom atas, sejarah undo/redo berasingan untuk setiap studio, dialog Buka/Simpan Win32 asli melalui `ui.desktop`, pintasan (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), bar status, dialog modal, templat pemula dan penukaran kelompok melalui CLI.
+- Ikon aplikasi asli (logo Blood Office berbentuk segi empat sama bersekat lut sinar) dibenamkan sebagai sumber ikon Windows dan diterapkan semasa runtime pada tetingkap, bar tugas dan penukar Alt+Tab.
 
 ---
 
 ## Muat turun dan mula pantas
 
-### Prebuilt Windows build
+### Binaan Windows pra-bina
 
-1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).
-2. Optionally verify it against `SHA256SUMS.txt` from the same release:
+1. Muat turun **`blood-office-windows-x86_64.zip`** daripada [keluaran terkini](https://github.com/saboorsarem/Blood-Office/releases/latest).
+2. Secara pilihan, sahkan ia terhadap `SHA256SUMS.txt` daripada keluaran yang sama:
 
    ```powershell
    certutil -hashfile blood-office-windows-x86_64.zip SHA256
    ```
 
-3. Extract the archive and run `blood-office.exe`. The package bundles `README.md`, `LICENSE`, `CHANGELOG.md`, and sample documents.
+3. Ekstrak arkib dan jalankan `blood-office.exe`. Pakej ini membundel `README.md`, `LICENSE`, `CHANGELOG.md` dan dokumen contoh.
 
-**Requirements:** Windows 10/11 x86-64 with Direct3D 12 — a hardware GPU or the built-in WARP software adapter both work.
+**Keperluan:** Windows 10/11 x86-64 dengan Direct3D 12 — GPU perkakasan mahupun penyesuai perisian WARP terbina dalam, kedua-duanya berfungsi.
 
 ---
 
@@ -107,28 +115,30 @@ blood-office                           Launch the GUI (Writer)
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
+blood-office --info <file>             Print a document summary (headings, sheets, slides)
+blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files
 blood-office --write-samples <dir>     Write sample files in every supported format
 blood-office --version                 Print version information
 blood-office --help                    Show help
 ```
 
-| Studio | Conversion inputs | Conversion outputs |
+| Studio | Input penukaran | Output penukaran |
 |---|---|---|
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc` | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.bslides` | `.pptx`, `.bslides` |
 
-Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](../../docs/USER_GUIDE.md) for examples and workflows.
+Kod keluar: `0` berjaya, `1` kegagalan penukaran atau I/O, `2` penggunaan tidak sah. Lihat [Panduan Pengguna](../USER_GUIDE.md) untuk contoh dan aliran kerja.
 
 ---
 
-## Membina daripada sumber
+## Membina daripada kod sumber
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.22` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+Pengurus pakej Blood mendapatkan `ui`, `ui.app`, `ui.desktop`, `zip` dan `xml` daripada `anomalyco/blood` pada tag `v0.0.22` (`source: .Blood`, terkunci dalam `package.lock`). `pdf` ialah kebergantungan khusus ujian yang digunakan untuk menyemak silang PDF yang dieksport.
 
-### Windows — Visual Studio C++ Build Tools (standard flow)
+### Windows — Visual Studio C++ Build Tools (aliran standard)
 
-Open an **x64 Native Tools Command Prompt for VS 2022** with Clang 16+ and `lld-link.exe` on `PATH`:
+Buka **x64 Native Tools Command Prompt untuk VS 2022** dengan Clang 16+ dan `lld-link.exe` pada `PATH`:
 
 ```bat
 blood pkg lock
@@ -139,9 +149,9 @@ blood build office.main -o blood-office.exe
 blood-office.exe
 ```
 
-### Windows — standalone LLVM + Windows SDK (no Visual Studio CRT)
+### Windows — LLVM kendiri + Windows SDK (tanpa CRT Visual Studio)
 
-If your machine has Clang/LLVM and the Windows 10/11 SDK but no MSVC CRT headers or import libraries, use the self-contained bootstrap in `build-support/win/` and `scripts/windows_toolchain.py`:
+Jika mesin anda mempunyai Clang/LLVM dan Windows 10/11 SDK tetapi tiada pengepala CRT MSVC atau pustaka import, gunakan bootstrap kendiri dalam `build-support/win/` dan `scripts/windows_toolchain.py`:
 
 ```sh
 python scripts/windows_toolchain.py setup     # build CRT import/startup libs into .blood-win/crt-libs
@@ -152,47 +162,47 @@ python scripts/windows_toolchain.py build     # native office.main -> .blood-win
 python scripts/windows_toolchain.py run -- --write-samples examples
 ```
 
-The bootstrap provides CRT header shims (including an `intrin.h` that forwards to Clang's own `immintrin.h` so SDK 26100's `wchar.h` sees AVX2 types without MSVC's inline-asm headers), a `mainCRTStartup` that runs `.CRT$XCA`…`.CRT$XCZ` initializers, a real page-probing `__chkstk`, TLS anchors, a `wmemchr` stub for ucrt 26100 `dllimport` call sites, clean import libraries generated from system DLL exports, and a post-link PE fixup that points `_tls_used` at the linked `.tls` bounds. The script also installs the header shims inside Clang's resource include tree and builds a small CRT-free launcher (`scripts/cc_include_shim.c`) that prepends them via `-I` before Blood's external-package C scan. CI on `windows-latest` uses this same `python scripts/windows_toolchain.py build -o blood-office.exe` path. PowerShell wrappers are available as `scripts/build-windows.ps1` and `scripts/test-windows.ps1`. See [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md#5-windows-native-bootstrap) for the technical rationale.
+Bootstrap ini menyediakan shim pengepala CRT (termasuk `intrin.h` yang meneruskan ke `immintrin.h` Clang sendiri supaya `wchar.h` SDK 26100 dapat melihat jenis AVX2 tanpa pengepala inline-asm MSVC), `mainCRTStartup` yang menjalankan pemula `.CRT$XCA`…`.CRT$XCZ`, `__chkstk` yang benar-benar mengesan halaman, sauh TLS, stub `wmemchr` untuk tapak panggilan `dllimport` ucrt 26100, pustaka import bersih yang dijana daripada eksport DLL sistem, dan pembaikan PE pasca pautan yang menghalakan `_tls_used` ke sempadan `.tls` yang dipautkan. Skrip juga memasang shim pengepala di dalam pokok include sumber Clang dan membina pelancar kecil tanpa CRT (`scripts/cc_include_shim.c`) yang meletakkannya di awal melalui `-I` sebelum imbasan C pakej luaran Blood. CI pada `windows-latest` menggunakan laluan `python scripts/windows_toolchain.py build -o blood-office.exe` yang sama. Pembalut PowerShell tersedia sebagai `scripts/build-windows.ps1` dan `scripts/test-windows.ps1`. Lihat [docs/ARCHITECTURE.md](../ARCHITECTURE.md#5-windows-native-bootstrap) untuk rasional teknikalnya.
 
-The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
+Ikon boleh laku dan pembantu ikon tetingkap masa jalan adalah sebahagian daripada pakej itu sendiri: `package.blood` memautkan `assets/icon/blood-office.res.lib` (dikompil daripada `blood-office.rc` + `blood-office.ico`) dan mengkompil `build-support/icon/window_icon.c`. Selepas menukar logo, jana semula ICO, fail sumber dan penjenamaan web dengan `python scripts/build_icon_res.py --web`.
 
-### macOS and Linux
+### macOS dan Linux
 
-Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
+Gunakan aliran Blood standard (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) dengan keperluan `pkg/ui` upstream:
 
 - **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **Linux x86-64:** Clang 19+, pemacu Vulkan, `wgpu-native` v29 dan pakej pembangunan untuk Wayland, XCB, xkbcommon, FreeType, HarfBuzz dan Fontconfig.
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+Dialog fail asli melalui `ui.desktop` dilaksanakan pada Windows dan macOS. Pada Linux, `ui.desktop` upstream memulangkan `Unsupported` untuk dialog, jadi gunakan `--convert` dan `--write-samples` di sana.
 
 ---
 
-## Testing and verification
+## Pengujian dan pengesahan
 
 ```sh
-blood test --engine vm --all-reaching     # 24 unit, roundtrip, formula, codec, and state tests
+blood test --engine vm --all-reaching     # 30 unit, roundtrip, formula, codec, and state tests
 blood lint src/                           # static lint (exit 0, no warnings)
 python scripts/validate_samples.py <dir>  # independent parser validation of generated files
 ```
 
-What is verified on every push and pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
+Apakah yang disahkan pada setiap push dan pull request ([`.github/workflows/windows.yml`](../../.github/workflows/windows.yml)):
 
-1. **Static analysis:** `blood pkg lock`, `blood check`, and `blood lint src/`.
-2. **Blood VM test suite (24 tests):** document models, Markdown/CSV/JSON roundtrips, undo/redo and pure GUI state transitions, formula precedence/functions/cycles/error handling, and `.docx`/`.xlsx`/`.pptx` encode→decode roundtrips. Exported PDF bytes are parsed by Blood's independent `pdf` package.
-3. **Native Windows build:** compiled on `windows-latest` through Blood's real `ui` stack, checked for an embedded icon resource, and exercised by the CLI smoke test (`--version`, `--help`, `--write-samples`, conversions, and error exit codes).
-4. **Independent interoperability checks:** `scripts/validate_samples.py` opens the generated and converted `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md`, and native JSON files with `python-docx`, `openpyxl`, `python-pptx`, and `pypdf`, asserting styles, numbering, formulas, cached values, number formats, slide geometry, and extracted text.
-5. **Visual and window checks:** offscreen `--headless-render` captures (the screenshots above) and a Win32 lifecycle test covering window creation, `PrintWindow` capture, and clean `WM_CLOSE` exit.
+1. **Analisis statik:** `blood pkg lock`, `blood check` dan `blood lint src/`.
+2. **Rangka ujian VM Blood (30 ujian):** model dokumen, roundtrip Markdown/CSV/JSON, undo/redo dan peralihan status GUI tulen, keutamaan/fungsi/kitaran/pengendalian ralat formula, serta roundtrip enkod→dekod `.docx`/`.xlsx`/`.pptx`. Bait PDF yang dieksport dihurai oleh pakej `pdf` Blood yang bebas.
+3. **Binaan Windows asli:** dikompil pada `windows-latest` melalui tindanan `ui` Blood yang sebenar, disemak untuk sumber ikon terbenam dan diuji melalui ujian asap CLI (`--version`, `--help`, `--write-samples`, penukaran dan kod keluar ralat).
+4. **Semakan antaraoperasi bebas:** `scripts/validate_samples.py` membuka fail `.docx`, `.xlsx`, `.pptx`, `.pdf`, `.csv`, `.md` dan JSON asli yang dijana dan ditukar dengan `python-docx`, `openpyxl`, `python-pptx` dan `pypdf`, dengan mengesahkan gaya, penomboran, formula, nilai cache, format nombor, geometri slaid dan teks yang diekstrak.
+5. **Semakan visual dan tetingkap:** tangkapan luar skrin `--headless-render` (tangkapan skrin di atas) dan ujian kitaran hayat Win32 yang meliputi penciptaan tetingkap, tangkapan `PrintWindow` dan keluar `WM_CLOSE` yang bersih.
 
 ---
 
-## Architecture
+## Seni bina
 
 ```text
 src/
   main.blood           Entry point: CLI dispatch vs native GUI, capability layers
-  cli.blood            --convert, --write-samples, --version, --help, tab/present flags
-  model.blood          Writer model, Markdown/plain-text helpers, hex colors
-  calc_model.blood     Calc workbooks, cells, A1 refs, properties, sorting
+  cli.blood            --convert, --info, --merge, --write-samples, --version, --help, tab/present flags
+  model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
+  calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters
   slides_model.blood   Deck/slide model, layouts, theme presets
   opc.blood            ZIP packaging, XML escaping, OPC metadata helpers
@@ -218,62 +228,63 @@ docs/                  Architecture, user guide, compatibility matrix, project s
 examples/              Sample files generated by Blood Office itself
 ```
 
-Pure logic, codecs, and state transitions declare no host `needs`, so they run on Blood's VM engine; I/O is confined to the shell (`gui.blood`, `app_files.blood`) and CLI. Read [docs/ARCHITECTURE.md](../../docs/ARCHITECTURE.md) for layer diagrams, OOXML/PDF pipeline details, the Windows TLS bootstrap, and design trade-offs.
+Logik tulen, kodek dan peralihan status tidak mengisytiharkan `needs` hos, jadi ia berjalan pada enjin VM Blood; I/O terhad pada shell (`gui.blood`, `app_files.blood`) dan CLI. Baca [docs/ARCHITECTURE.md](../ARCHITECTURE.md) untuk gambar rajah lapisan, butiran pipeline OOXML/PDF, bootstrap TLS Windows dan timbang tara reka bentuk.
 
 ---
 
-## Format support
+## Sokongan format
 
-| Format | Studio | Import | Export | Notes |
+| Format | Studio | Import | Eksport | Nota |
 |---|---|---|---|---|
-| `.docx` | Writer | Yes | Yes | Styles, numbering, alignment, run properties, core properties |
-| `.pdf` | Writer | — | Yes | PDF 1.4, A4, Helvetica/Courier Type1 fonts, extractable text |
-| `.md`, `.txt` | Writer | Yes | Yes | Headings, quotes, code fences, lists, emphasis markers |
-| `.bdoc` | Writer | Yes | Yes | Lossless native JSON |
-| `.xlsx` | Calc | Yes | Yes | Shared strings, formulas with cached values, styles, multiple sheets |
-| `.csv`, `.tsv` | Calc | Yes | Yes | RFC 4180 quoting; export writes evaluated values of the active sheet |
-| `.bsheet` | Calc | Yes | Yes | Lossless native JSON |
-| `.pptx` | Slides | Yes | Yes | Master, layout, theme, 16:9, DrawingML text shapes |
-| `.bslides` | Slides | Yes | Yes | Lossless native JSON |
+| `.docx` | Writer | Ya | Ya | Gaya, penomboran, jajaran, sifat run, sifat teras, jadual |
+| `.pdf` | Writer | — | Ya | PDF 1.4, A4, fon Type1 Helvetica/Courier, teks boleh diekstrak, grid jadual |
+| `.md`, `.txt` | Writer | Ya | Ya | Tajuk, petikan, pagar kod, senarai, penanda penekanan, jadual paip |
+| `.html`, `.htm` | Writer | Ya | — | Tajuk, perenggan, senarai, petikan, entiti dan jadual menjadi kandungan Writer |
+| `.bdoc` | Writer | Ya | Ya | JSON asli tanpa kehilangan |
+| `.xlsx` | Calc | Ya | Ya | Shared strings, formula dengan nilai cache, gaya, berbilang helaian |
+| `.csv`, `.tsv` | Calc | Ya | Ya | Petikan RFC 4180; eksport menulis nilai yang dinilai bagi helaian aktif |
+| `.bsheet` | Calc | Ya | Ya | JSON asli tanpa kehilangan |
+| `.pptx` | Slides | Ya | Ya | Master, susun atur, tema, 16:9, bentuk teks DrawingML |
+| `.bslides` | Slides | Ya | Ya | JSON asli tanpa kehilangan |
 
-Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not supported. The full feature-by-feature matrix lives in [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
+Format binari legasi (`.doc`, `.xls`, `.ppt`) dan arkib tersulit tidak disokong. Matriks penuh ciri demi ciri terdapat dalam [docs/COMPATIBILITY.md](../COMPATIBILITY.md).
 
 ---
 
-## Documentation
+## Dokumentasi
 
-| Document | Contents |
+| Dokumen | Kandungan |
 |---|---|
-| [User Guide](../../docs/USER_GUIDE.md) | Studio tours, formula reference, shortcuts, CLI examples, troubleshooting |
-| [Architecture](../../docs/ARCHITECTURE.md) | Layers, module map, OOXML/PDF pipelines, Windows bootstrap, extension points |
-| [Compatibility Matrix](../../docs/COMPATIBILITY.md) | Import/export/preservation status for every format and feature |
-| [Contributing](../../CONTRIBUTING.md) | Development setup, coding conventions, quality gates, release process |
-| [Changelog](../../CHANGELOG.md) | Release history in Keep a Changelog format |
-| [Security Policy](../../SECURITY.md) | Supported versions and private vulnerability reporting |
-| [Support](../../SUPPORT.md) | Where to ask questions and report problems |
-| [Code of Conduct](../../CODE_OF_CONDUCT.md) | Community expectations (Contributor Covenant 2.1) |
+| [Panduan Pengguna](../USER_GUIDE.md) | Lawatan studio, rujukan formula, pintasan, contoh CLI, penyelesaian masalah |
+| [Seni bina](../ARCHITECTURE.md) | Lapisan, peta modul, pipeline OOXML/PDF, bootstrap Windows, titik sambungan |
+| [Matriks Keserasian](../COMPATIBILITY.md) | Status import/eksport/pemeliharaan untuk setiap format dan ciri |
+| [Menyumbang](../../CONTRIBUTING.md) | Persediaan pembangunan, konvensyen pengekodan, gerbang kualiti, proses keluaran |
+| [Log Perubahan](../../CHANGELOG.md) | Sejarah keluaran dalam format Keep a Changelog |
+| [Polisi Keselamatan](../../SECURITY.md) | Versi yang disokong dan pelaporan kerentanan secara peribadi |
+| [Sokongan](../../SUPPORT.md) | Tempat untuk bertanya dan melaporkan masalah |
+| [Tatakelakuan](../../CODE_OF_CONDUCT.md) | Jangkaan komuniti (Contributor Covenant 2.1) |
 
 ---
 
-## Scope and limitations
+## Skop dan batasan
 
-Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
+Blood Office ialah aplikasi asli yang agak besar, bukan klon Microsoft Office yang lengkap cirinya. Sempadan yang disengajakan bagi model dan kodek semasa:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color). Tables, floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
-- **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
-- **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
-- **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).
-
----
-
-## Contributing
-
-Issues and pull requests are welcome. Start with [CONTRIBUTING.md](../../CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](../../SECURITY.md).
+- **Writer:** pemformatan disimpan setiap perenggan (satu gaya, bendera tebal/condong/garis bawah, saiz dan warna); jadual menyimpan satu bendera tebal/jajaran setiap sel. Imej terapung, pengepala/pengaki, nota kaki, perubahan yang disuri dan fon terbenam tidak dipulihkan semula (round-trip); run sebaris daripada fail `.docx` luar diratakan semasa diimport.
+- **Calc:** formula dinilai setiap sel atas permintaan dengan penjaga kedalaman kitaran; peraturan pemformatan bersyarat dikekalkan dalam format `.bsheet` asli, belum lagi dalam eksport `.xlsx`. Rujukan silang helaian, nama takrifan, jadual pangsi, carta dan makro tidak dilaksanakan. Lebar lajur tetap pada skrin.
+- **Slides:** slaid distrukturkan di sekitar pemegang tempat teks, nota penceramah, latar dan aksen; bentuk bebas, media terbenam dan animasi berada di luar skop, dan nota penceramah tidak ditulis ke dalam `.pptx`.
+- **Platform:** Blood itu sendiri masih pra-alfa, dan `ui` pada Windows masih eksperimental di upstream (D3D12 + DirectWrite).
 
 ---
 
-## Lesen
+## Menyumbang
 
-[MIT License](../../LICENSE).
+Isu dan pull request dialu-alukan. Mulakan dengan [CONTRIBUTING.md](../../CONTRIBUTING.md), gunakan borang isu untuk laporan pepijat dan permintaan ciri, dan jalankan gerbang kualiti yang tersenarai di sana sebelum membuka pull request. Isu keselamatan patut mengikuti [SECURITY.md](../../SECURITY.md).
 
-Built for the [Blood](https://github.com/anomalyco/blood) language ecosystem (Blood is MIT-licensed, `anomalyco/blood`, compiler and packages `v0.0.22`). Uses Blood's official `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` runtime packages, and the `pdf` package for test verification.
+---
+
+## Lesen dan penghargaan
+
+[Lesen MIT](../../LICENSE).
+
+Dibina untuk ekosistem bahasa [Blood](https://github.com/anomalyco/blood) (Blood dilesenkan MIT, `anomalyco/blood`, pengkompil dan pakej `v0.0.22`). Menggunakan pakej runtime rasmi Blood `ui`, `ui.app`, `ui.desktop`, `zip` dan `xml`, serta pakej `pdf` untuk pengesahan ujian.
