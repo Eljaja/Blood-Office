@@ -78,6 +78,9 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
         else if ext == "bdoc" {
             let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
             writer_from_json(t)?
+        } else if ext == "html" || ext == "htm" {
+            let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
+            writer_from_html(t, stem)
         } else {
             let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Invalid UTF-8" } }
             writer_from_markdown(t, stem)

@@ -127,3 +127,55 @@ test "writer markdown pipe table roundtrip" {
     assert table_cell_text(tb.table, 0, 0) == "Region"
     assert table_cell_text(tb.table, 1, 1) == "1,200"
 }
+
+test "conditional format rules match compare and clear" {
+    let sh = Sheet { name: "S", cells: [], rules: [CondRule { col: 1, op: "gt", value: 1000.0, color: "D62839" }] }
+    assert rule_color_for(sh, 1, "1200") == "D62839"
+    assert rule_color_for(sh, 1, "999") == ""
+    assert rule_color_for(sh, 0, "5000") == ""
+    assert rule_color_for(sh, 1, "not a number") == ""
+    assert rule_matches(CondRule { col: 0, op: "lt", value: 10.0 }, "9.5")
+    assert !rule_matches(CondRule { col: 0, op: "lt", value: 10.0 }, "10")
+    assert rule_matches(CondRule { col: 0, op: "eq", value: 42.0 }, " 42 ")
+    assert parse_rule_value("abc") == 9.0e300
+}
+
+test "html import maps headings lists tables and quotes" {
+    let html = "<html><body><h1>Report</h1><p>Intro text.</p><ul><li>One</li><li>Two</li></ul><table><tr><th>Name</th><th>Qty</th></tr><tr><td>Widget</td><td>7</td></tr></table><blockquote>Quoted line</blockquote><script>hide_me()</script></body></html>"
+    let d = writer_from_html(html, "H")
+    assert d.paragraphs.len() >= 6
+    assert d.paragraphs[0].style == "Title" && d.paragraphs[0].text == "Report"
+    assert d.paragraphs[1].text == "Intro text."
+    let has_table: bool = false
+    let bullets: u64 = 0
+    let quoted: bool = false
+    let script_leaked: bool = false
+    for p in d.paragraphs {
+        if para_is_table(p) {
+            has_table = true
+            assert p.table.rows == 2 && p.table.cols == 2
+            assert table_cell_text(p.table, 0, 0) == "Name" && table_cell_text(p.table, 1, 0) == "Widget"
+        }
+        if p.list_kind == "bullet" { bullets += 1 }
+        if p.style == "Quote" { quoted = true }
+        if p.text.contains("hide_me") { script_leaked = true }
+    }
+    assert has_table && bullets == 2 && quoted && !script_leaked
+}
+
+test "mail merge fills paragraph and table placeholders" {
+    let t = table_from_grid([
+        [WCell { text: "Item", bold: true }, WCell { text: "Amount", bold: true }],
+        [WCell { text: "{Product}" }, WCell { text: "{Total}" }],
+    ], true)
+    let doc = WriterDoc {
+        title: "Invoice {InvoiceNo}"
+        author: "Blood"
+        paragraphs: [WPara { text: "Invoice {InvoiceNo} for {Customer}" }, table_para(t)]
+    }
+    let merged = writer_merge_template(doc, ["InvoiceNo", "Customer", "Product", "Total"], ["2043", "Acme", "Widget", "$1,200"])
+    assert merged.paragraphs[0].text == "Invoice 2043 for Acme"
+    assert merged.title == "Invoice 2043"
+    assert table_cell_text(merged.paragraphs[1].table, 1, 0) == "Widget"
+    assert table_cell_text(merged.paragraphs[1].table, 1, 1) == "$1,200"
+}

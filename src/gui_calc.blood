@@ -42,6 +42,7 @@ fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
         v.button_styled("c-nofill", "□", nofill, .CalcClearFill)
         vsep(mut v, s.dark_mode, "cvs3")
         prim_btn(mut v, "c-sum", "Σ AutoSum", .CalcAutoSum)
+        tool_btn(mut v, s.dark_mode, "c-rule", "⚑ Rule", false, .OpenModal("rule"))
         sec_btn(mut v, s.dark_mode, "c-insr", "+ Row", .CalcInsertRow)
         sec_btn(mut v, s.dark_mode, "c-delr", "- Row", .CalcDeleteRow)
         sec_btn(mut v, s.dark_mode, "c-srt", "A→Z", .CalcSort(true))
@@ -106,7 +107,8 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                         let cell = get_cell(sheet, r, c)
                         let disp = cell_display(s.calc, s.calc.active, r, c)
                         let is_sel = s.c_row == r && s.c_col == c
-                        let bg_hex = if s.dark_mode { if cell.bg == "F3E6E8" { "2A1519" } else if cell.bg.is_empty() { "0B0B0E" } else { "1A1C24" } } else if cell.bg.is_empty() { "FFFFFF" } else { cell.bg }
+                        let rule_hex = rule_color_for(sheet, c, disp.clone())
+                        let bg_hex = if !rule_hex.is_empty() { rule_hex } else if s.dark_mode { if cell.bg == "F3E6E8" { "2A1519" } else if cell.bg.is_empty() { "0B0B0E" } else { "1A1C24" } } else if cell.bg.is_empty() { "FFFFFF" } else { cell.bg }
                         let fg_u32 = if cell.fg.is_empty() { if s.dark_mode { 0xF3F4F8u32 } else { 0x16171Fu32 } } else { parse_hex_color(cell.fg) }
                         let face = if cell.bold { ui.FACE_BOLD } else { ui.FACE_REGULAR }
                         let cstyle = ui.Style {

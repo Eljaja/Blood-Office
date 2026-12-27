@@ -13,9 +13,41 @@ pub struct Cell {
 }
 
 @derive(std.Json, Eq)
+pub struct CondRule {
+    pub col: u64 = 0
+    pub op: str = "gt"
+    pub value: f64 = 0.0
+    pub color: str = "D62839"
+}
+
+@derive(std.Json, Eq)
 pub struct Sheet {
     pub name: str = "Sheet1"
     pub cells: Vec<Cell> = []
+    pub rules: Vec<CondRule> = []
+}
+
+/// Parses a rule threshold; 9.0e300 marks "not a number" (rules never use it).
+pub fn parse_rule_value(raw: str) -> f64 {
+    std.num.parse_f64(raw.trim()) catch { std.Malformed { .. } => 9.0e300 }
+}
+
+/// True when a cell's raw value satisfies the rule (`gt`, `lt`, or `eq`).
+pub fn rule_matches(rule: CondRule, raw: str) -> bool {
+    let cleaned = raw.replace("$", "").replace(",", "")
+    let v = parse_rule_value(cleaned)
+    if v == 9.0e300 { return false }
+    if rule.op == "lt" { return v < rule.value }
+    if rule.op == "eq" { return v == rule.value }
+    v > rule.value
+}
+
+/// The highlight color for a cell from the first matching column rule, or "".
+pub fn rule_color_for(sheet: Sheet, col: u64, raw: str) -> str {
+    for rule in sheet.rules {
+        if rule.col == col && rule_matches(rule, raw) { return rule.color.clone() }
+    }
+    ""
 }
 
 @derive(std.Json, Eq)
@@ -148,7 +180,8 @@ pub fn calc_sample() -> CalcBook {
         Cell { row: 5, col: 2, raw: "=AVERAGE(C2:C4)", fmt: "currency", align: "right" }
         Cell { row: 5, col: 3, raw: "=IF(D5>5000,\"Above target\",\"Below target\")" }
     ]
-    CalcBook { title: "FY26 Revenue Plan", sheets: [Sheet { name: "Revenue", cells }], active: 0 }
+    let rules: Vec<CondRule> = [CondRule { col: 3, op: "gt", value: 2000.0, color: "B01E2E" }]
+    CalcBook { title: "FY26 Revenue Plan", sheets: [Sheet { name: "Revenue", cells, rules }], active: 0 }
 }
 
 pub fn calc_set_cell(book: CalcBook, sheet_ix: u64, row: u64, col: u64, raw: str) -> CalcBook {

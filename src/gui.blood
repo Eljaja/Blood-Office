@@ -136,6 +136,38 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                     sec_btn(mut v, s.dark_mode, "nb-sample", "Starter Template", .NewSample)
                     sec_btn(mut v, s.dark_mode, "nb-cancel", "Cancel", .CloseModal)
                 }
+            } else if s.modal == "rule" {
+                lbl_b(mut v, "Conditional Format — column ${col_letters(s.c_col)}", theme_text(s.dark_mode), 18.0)
+                lbl(mut v, "Highlight every cell in this column whose number matches.", theme_muted(s.dark_mode), 12.0)
+                v.row("rule-ops", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    tool_btn(mut v, s.dark_mode, "rop-gt", "> above", s.rule_op == "gt", .RuleOp("gt"))
+                    tool_btn(mut v, s.dark_mode, "rop-lt", "< below", s.rule_op == "lt", .RuleOp("lt"))
+                    tool_btn(mut v, s.dark_mode, "rop-eq", "= equal", s.rule_op == "eq", .RuleOp("eq"))
+                }
+                let rf2 = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+                let rsid2 = v.style(rf2)
+                let rspec2 = ui.FieldSpec { style: rsid2, font: .Some(rf2.font) }
+                v.field("rule-value", "Number", s.rule_buf, rspec2, { move t2 => .RuleValueInput(t2) })
+                lbl_b(mut v, "Fill color", theme_text(s.dark_mode), 12.0)
+                v.row("rule-colors", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    let rcols: [str; 4] = ["D62839", "2F855A", "2B6CB0", "B7791F"]
+                    for ci in 0..4u64 {
+                        let picked = s.rule_color == rcols[ci]
+                        let cs2 = v.style(ui.Style {
+                            bg: .Some(ucol(parse_hex_color(rcols[ci].clone())))
+                            border_w: if picked { 2.0 } else { 0.0 }
+                            border: .Some(ucol(0xFFFFFFu32))
+                            radius: 6.0
+                            pad: ui.Insets.xy(14.0, 7.0)
+                        })
+                        v.button_styled("rc-${ci}", " ", cs2, .RuleColor(rcols[ci].clone()))
+                    }
+                }
+                v.row("rule-btns", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "rule-ok", "Add Rule", .RuleCommit)
+                    sec_btn(mut v, s.dark_mode, "rule-clear", "Clear Column Rules", .RuleClear)
+                    sec_btn(mut v, s.dark_mode, "rule-cancel", "Cancel", .CloseModal)
+                }
             } else if s.modal == "rename_sheet" {
                 lbl_b(mut v, "Rename Sheet", theme_text(s.dark_mode), 18.0)
                 let rf = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))

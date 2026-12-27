@@ -63,6 +63,11 @@ pub enum Msg {
     WTableCols(i64)
     WTableHeader
     WTableDelete
+    RuleOp(str)
+    RuleValueInput(str)
+    RuleColor(str)
+    RuleCommit
+    RuleClear
 
     CalcSelect(u64, u64)
     CalcNav(u64)
@@ -136,6 +141,9 @@ pub struct State {
 
     pub modal: str = ""
     pub rename_buf: str = ""
+    pub rule_buf: str = ""
+    pub rule_op: str = "gt"
+    pub rule_color: str = "D62839"
     pub status: str = "Welcome to Blood Office — native Writer, Calc, and Slides in Blood."
     pub presenting: bool = false
     /// True while running the offscreen `--headless-render` smoke capture.
@@ -470,6 +478,36 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             }
         }
 
+        .RuleOp(op) => { s.rule_op = op }
+        .RuleValueInput(v) => { s.rule_buf = v }
+        .RuleColor(c) => { s.rule_color = c }
+        .RuleCommit => {
+            if s.calc.active < s.calc.sheets.len() {
+                let parsed = parse_rule_value(s.rule_buf)
+                if parsed == 9.0e300 { s.status = "Type a number for the rule first." }
+                else {
+                    c_snapshot(mut s)
+                    s.calc.sheets[s.calc.active].rules.push(CondRule { col: s.c_col, op: s.rule_op.clone(), value: parsed, color: s.rule_color.clone() })
+                    s.modal = ""
+                    s.c_dirty = true
+                    let word = if s.rule_op == "lt" { "below" } else if s.rule_op == "eq" { "equal to" } else { "above" }
+                    s.status = "Rule added: column ${col_letters(s.c_col)} ${word} ${s.rule_buf} is highlighted."
+                }
+            }
+        }
+        .RuleClear => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let kept: Vec<CondRule> = []
+                for rule in s.calc.sheets[s.calc.active].rules {
+                    if rule.col != s.c_col { kept.push(rule.clone()) }
+                }
+                s.calc.sheets[s.calc.active].rules = kept
+                s.modal = ""
+                s.c_dirty = true
+                s.status = "Rules cleared for column ${col_letters(s.c_col)}."
+            }
+        }
         .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
         .CalcNav(dir) => {
             if dir == 0 { if s.c_row > 0 { s.c_row -= 1 } }

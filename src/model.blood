@@ -501,3 +501,196 @@ pub fn writer_delete_para(d: WriterDoc, at: u64) -> WriterDoc {
     }
     WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }
 }
+
+fn html_entity_decode(text: str) -> str {
+    let a = text.replace("&amp;", "&")
+    let b = a.replace("&lt;", "<")
+    let c = b.replace("&gt;", ">")
+    let d = c.replace("&quot;", "\"")
+    let e = d.replace("&#39;", "'")
+    let f = e.replace("&nbsp;", " ")
+    f.clone()
+}
+
+fn html_tag_name(tag: str) -> str {
+    // tag includes the angle brackets; returns the lowercase element name
+    let inner = if tag.len() >= 2 { tag[1..tag.len() - 1].clone() } else { "" }
+    let body = if inner.starts_with("/") { inner[1..inner.len()].clone() } else { inner }
+    let name = std.text.ascii_lower_str(body.trim())
+    let end = name.len()
+    for i in 0..name.len() {
+        let b = name.byte(i)
+        if !((b >= 'a' && b <= 'z') || (b >= '0' && b <= '9')) { end = i }
+        if end != name.len() { break }
+    }
+    name[0..end].clone()
+}
+
+fn html_is_closing(tag: str) -> bool {
+    tag.len() >= 3 && tag.byte(1) == '/'
+}
+
+/// Import simple HTML (h1-h4, p, li, blockquote, pre, b/strong runs, and tables)
+/// into a Writer document. Unknown tags are skipped; their text still flows.
+pub fn writer_from_html(text: str, title: str) -> WriterDoc {
+    let paras: Vec<WPara> = []
+    let style = "Normal"
+    let list_kind = "none"
+    let bold_run = false
+    let buf = ""
+    let skip_depth: u64 = 0
+    let grid_rows: Vec<Vec<WCell>> = []
+    let in_table = false
+    let in_cell = false
+    let cell_bold = false
+
+    // Hand-rolled scan: split into tags and text runs.
+    let i: u64 = 0
+    let n = text.len()
+    let cell_buf = ""
+    loop {
+        if i >= n { break }
+        let ch = text.byte(i)
+        if ch == '<' {
+            // flush pending text as content of the current context
+            let txt = html_entity_decode(buf.clone())
+            buf = ""
+            if !txt.is_empty() && skip_depth == 0 {
+                if in_cell {
+                    cell_buf.push(txt)
+                } else if in_table {
+                    // stray text inside a table but outside cells is dropped
+                } else {
+                    paras.push(WPara {
+                        text: txt
+                        style: style.clone()
+                        list_kind: list_kind.clone()
+                        bold: bold_run
+                    })
+                }
+            }
+            // read the tag
+            let close_ix = text.find_from(">", i) ?? n
+            let tag = text[i..close_ix + 1].clone()
+            i = close_ix + 1
+            let name = html_tag_name(tag)
+            let closing = html_is_closing(tag)
+            if name == "script" || name == "style" {
+                if closing { if skip_depth > 0 { skip_depth -= 1 } } else { skip_depth += 1 }
+            } else if skip_depth > 0 {
+                continue
+            } else if name == "h1" && !closing {
+                style = "Title"; bold_run = true; list_kind = "none"
+            } else if name == "h2" && !closing {
+                style = "Heading 1"; bold_run = true; list_kind = "none"
+            } else if name == "h3" && !closing {
+                style = "Heading 2"; bold_run = true; list_kind = "none"
+            } else if name == "h4" && !closing {
+                style = "Heading 3"; bold_run = true; list_kind = "none"
+            } else if name == "blockquote" && !closing {
+                style = "Quote"; list_kind = "none"
+            } else if name == "pre" || name == "code" {
+                if !closing { style = "Code" }
+            } else if name == "li" && !closing {
+                list_kind = "bullet"
+            } else if name == "b" || name == "strong" {
+                bold_run = !closing
+            } else if name == "table" && !closing {
+                in_table = true
+                grid_rows = []
+            } else if name == "table" && closing {
+                if grid_rows.len() > 0 {
+                    let header = grid_rows.len() > 1
+                    for cell in grid_rows[0] {
+                        if !cell.bold { header = false }
+                    }
+                    paras.push(table_para(table_from_grid(grid_rows.clone(), header)))
+                }
+                in_table = false
+                grid_rows = []
+            } else if name == "tr" && !closing {
+                grid_rows.push([])
+            } else if (name == "td" || name == "th") && !closing {
+                in_cell = true
+                cell_buf = ""
+                cell_bold = name == "th"
+            } else if (name == "td" || name == "th") && closing {
+                if in_cell { grid_rows[grid_rows.len() - 1].push(WCell { text: cell_buf.clone(), bold: cell_bold }) }
+                in_cell = false
+                cell_buf = ""
+            } else if (name == "p" || name == "h1" || name == "h2" || name == "h3" || name == "h4" || name == "li" || name == "blockquote" || name == "pre") && closing {
+                let txt2 = html_entity_decode(buf.clone())
+                buf = ""
+                if !txt2.is_empty() {
+                    paras.push(WPara {
+                        text: txt2
+                        style: style.clone()
+                        list_kind: list_kind.clone()
+                        bold: bold_run
+                    })
+                }
+                style = "Normal"
+                list_kind = "none"
+                bold_run = false
+            }
+            continue
+        }
+        // accumulate text until the next tag
+        let start = i
+        loop {
+            if i >= n { break }
+            if text.byte(i) == '<' { break }
+            i += 1
+        }
+        let raw = text[start..i].clone()
+        if !raw.is_empty() {
+            let piece = raw.trim()
+            if !piece.is_empty() {
+                buf.push(if buf.is_empty() { piece } else { " ${piece}" })
+            } else if !buf.is_empty() {
+                buf.push(" ")
+            }
+        }
+    }
+    if !buf.is_empty() && skip_depth == 0 && !in_table {
+        paras.push(WPara { text: html_entity_decode(buf.clone()), style: style.clone(), list_kind: list_kind.clone(), bold: bold_run })
+    }
+    if paras.is_empty() {
+        for line in text.lines() {
+            let t = line.trim()
+            if !t.is_empty() { paras.push(WPara { text: html_entity_decode(t) }) }
+        }
+    }
+    if paras.is_empty() { paras.push(WPara {}) }
+    WriterDoc { title: title.clone(), author: "Blood Office", paragraphs: paras }
+}
+
+fn fill_fields(text: str, fields: Vec<str>, values: Vec<str>) -> str {
+    let out = text.clone()
+    for i in 0..fields.len() {
+        if i < values.len() {
+            out = out.replace("{${fields[i]}}", values[i].clone())
+        }
+    }
+    out
+}
+
+/// Replaces every `{Field}` placeholder with the matching value across
+/// paragraph text and table cells (mail-merge template fill).
+pub fn writer_merge_template(doc: WriterDoc, fields: Vec<str>, values: Vec<str>) -> WriterDoc {
+    let paras: Vec<WPara> = []
+    for p in doc.paragraphs {
+        if para_is_table(p) {
+            let cells: Vec<WCell> = []
+            for cell in p.table.cells {
+                cells.push(WCell { text: fill_fields(cell.text.clone(), fields, values), bold: cell.bold, align: cell.align.clone() })
+            }
+            let tb = p.table.clone()
+            let filled_table = WTable { rows: tb.rows, cols: tb.cols, header: tb.header, cells: cells }
+            paras.push(WPara { text: p.text.clone(), style: p.style.clone(), align: p.align.clone(), bold: p.bold, italic: p.italic, underline: p.underline, size_pt: p.size_pt, color: p.color.clone(), list_kind: p.list_kind.clone(), table: filled_table })
+        } else {
+            paras.push(WPara { text: fill_fields(p.text.clone(), fields, values), style: p.style.clone(), align: p.align.clone(), bold: p.bold, italic: p.italic, underline: p.underline, size_pt: p.size_pt, color: p.color.clone(), list_kind: p.list_kind.clone(), table: p.table.clone() })
+        }
+    }
+    WriterDoc { title: fill_fields(doc.title.clone(), fields, values), author: doc.author.clone(), paragraphs: paras }
+}
