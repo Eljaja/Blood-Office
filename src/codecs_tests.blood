@@ -284,3 +284,24 @@ test "docx roundtrip keeps strike vert highlight font indent and spacing" {
     assert p.indent_first == 360
     assert p.line == 360
 }
+
+test "docx revision roundtrip marks ins and del" {
+    let doc = WriterDoc { title: "R", author: "A", paragraphs: [
+        WPara { text: "Stay" },
+        WPara { text: "Added", rev: "ins" },
+        WPara { text: "Removed", rev: "del" },
+    ] }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    assert back.paragraphs.len() == 3
+    assert back.paragraphs[0].rev == ""
+    assert back.paragraphs[1].rev == "ins"
+    assert back.paragraphs[1].text == "Added"
+    assert back.paragraphs[2].rev == "del"
+    let acc = accept_revisions(back)
+    assert acc.paragraphs.len() == 2
+    assert acc.paragraphs[1].text == "Added"
+    let rej = reject_revisions(back)
+    assert rej.paragraphs.len() == 2
+    assert rej.paragraphs[1].text == "Removed"
+}

@@ -13,12 +13,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Writer formatting:** strikethrough, subscript/superscript, highlight colour, font family, left indent, and line spacing — modelled on `WPara` (`strike`, `vert`, `highlight`, `font`, `indent_left`, `indent_right`, `indent_first`, `line`), exported as `w:strike`/`w:vertAlign`/`w:shd`/`w:rFonts`/`w:ind`/`w:spacing`, imported back, and wired to ribbon/inspector controls plus a Clear Formatting action.
 
+- **Tracked changes accept/reject:** `WPara.rev` (`""` / `"ins"` / `"del"`) is exported as `<w:ins>`/`<w:del>` revisions, imported back from DOCX, and consolidated with `accept_revisions` / `reject_revisions`; the Review ribbon tab gains Accept All and Reject All.
 - **Writer UI shell (part 1):** tabbed ribbon (Home / Insert / Layout / Review / View), a Track Changes toggle in the Review tab, and an extended Writer status bar showing page X of Y, word/character counts, and track-changes state. `State` gains `ribbon_tab` and `track_changes`.
 - **GAP_ANALYSIS:** research-scale items (in-place PDF editing, PDF→OOXML layout analysis, OCR, `.glb` PowerPoint 3D, whiteboard/Visio import) marked BLOCKED with design notes.
 
 ### Tests
 
-- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (50 tests, up from 46).
+- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (52 tests, up from 46).
 
 ## [0.5.0] - 2026-12-27
 

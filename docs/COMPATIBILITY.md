@@ -50,7 +50,8 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 | Tables | Partial | Yes | Yes | Rows, columns, header and cell bold/alignment export as real `<w:tbl>`; imported tables keep cell text and bold/alignment (inline formatting inside cells is flattened) |
 | Images, shapes, charts | No | No | No | — |
 | Headers, footers, footnotes, fields | No | No | No | — |
-| Comments, tracked changes | No | No | No | — |
+| Tracked changes | Yes | Yes | No | `w:ins` / `w:del` revisions map to `WPara.rev`; accept/reject consolidates them |
+| Comments | No | No | No | — |
 | Hyperlinks | Partial | No | No | Link text is preserved; the link target is dropped |
 | Embedded fonts | No | No | No | PDF uses the standard Type1 fonts Helvetica, Helvetica-Bold, Helvetica-Oblique, and Courier |
 | Page size and margins | n/a | A4 | A4 | Export uses A4 with built-in margins |

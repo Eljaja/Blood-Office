@@ -196,12 +196,19 @@ fn docx_package_from_zip(src_zip: Vec<u8>, document_xml: str) -> Vec<u8> fails {
 
 pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
     let body = std.bytes.Bytes.new()
+    let rev_id: u64 = 0
     for p in doc.paragraphs {
         let reuse = p.orig_xml != "" && p.orig_key == para_fingerprint(p)
         if reuse {
             body.push_str(p.orig_xml)
         } else if para_is_table(p) {
             body.push_str(docx_table_xml(p.table))
+        } else if p.rev == "ins" {
+            rev_id += 1
+            body.push_str(docx_para_marked_xml(p, false, rev_id))
+        } else if p.rev == "del" {
+            rev_id += 1
+            body.push_str(docx_para_marked_xml(p, true, rev_id))
         } else {
             body.push_str(docx_para_xml(p))
         }
@@ -410,6 +417,14 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                     cur_text.clear()
                 } else if in_p && is_start && token.named(buf, "t") {
                     in_t = true
+                } else if in_p && is_start && token.named(buf, "delText") {
+                    in_t = true
+                } else if is_end && token.named(buf, "delText") {
+                    in_t = false
+                } else if in_p && is_start && token.named(buf, "ins") {
+                    cur.rev = "ins"
+                } else if in_p && is_start && token.named(buf, "del") {
+                    cur.rev = "del"
                 } else if is_end && token.named(buf, "t") {
                     in_t = false
                 } else if in_t && token.kind is .Text {

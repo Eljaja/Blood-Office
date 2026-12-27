@@ -57,6 +57,8 @@ pub enum Msg {
     WLineStep(i64)
     RibbonTab(str)
     WToggleTrackChanges
+    WAcceptRevisions
+    WRejectRevisions
     WInsertBelow
     WDelete
     WMoveUp
@@ -429,6 +431,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         }
         .RibbonTab(t) => { s.ribbon_tab = t }
         .WToggleTrackChanges => { s.track_changes = !s.track_changes }
+        .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
+        .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }
         .WInsertBelow => {
             w_snapshot(mut s)
             s.writer = writer_insert_para(s.writer, s.w_sel + 1, WPara {})

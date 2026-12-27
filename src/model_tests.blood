@@ -179,3 +179,20 @@ test "mail merge fills paragraph and table placeholders" {
     assert table_cell_text(merged.paragraphs[1].table, 1, 0) == "Widget"
     assert table_cell_text(merged.paragraphs[1].table, 1, 1) == "$1,200"
 }
+
+test "accept and reject tracked revisions" {
+    let doc = WriterDoc { title: "T", author: "A", paragraphs: [
+        WPara { text: "keep" },
+        WPara { text: "ins", rev: "ins" },
+        WPara { text: "del", rev: "del" },
+    ] }
+    let acc = accept_revisions(doc)
+    assert acc.paragraphs.len() == 2
+    assert acc.paragraphs[0].text == "keep"
+    assert acc.paragraphs[1].text == "ins"
+    assert acc.paragraphs[1].rev == ""
+    let rej = reject_revisions(doc)
+    assert rej.paragraphs.len() == 2
+    assert rej.paragraphs[1].text == "del"
+    assert rej.paragraphs[1].rev == ""
+}
