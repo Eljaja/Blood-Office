@@ -121,3 +121,19 @@ test "apply_ui_msg multi-document tabs keep independent documents" {
     assert s.w_tab_ix == 0
     assert s.writer.title == "Second Tab"
 }
+
+test "apply_ui_msg mail merge record navigation" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .MMPathInput("rec.csv"))
+    assert s.mm_path == "rec.csv"
+    s.mm_records = [["Name", "Total"], ["Acme", "10"], ["Globex", "20"]]
+    apply_ui_msg(mut s, .MMNext)
+    assert s.mm_rec == 1
+    apply_ui_msg(mut s, .MMNext)
+    assert s.mm_rec == 1
+    apply_ui_msg(mut s, .MMPrev)
+    assert s.mm_rec == 0
+    let merged = writer_merge_template(WriterDoc { title: "{Name}", paragraphs: [WPara { text: "Invoice {Name} — {Total}" }] }, s.mm_records[0], s.mm_records[1])
+    assert merged.paragraphs[0].text == "Invoice Acme — 10"
+    assert merged.title == "Acme"
+}

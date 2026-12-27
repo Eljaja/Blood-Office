@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Writer formatting:** strikethrough, subscript/superscript, highlight colour, font family, left indent, and line spacing — modelled on `WPara` (`strike`, `vert`, `highlight`, `font`, `indent_left`, `indent_right`, `indent_first`, `line`), exported as `w:strike`/`w:vertAlign`/`w:shd`/`w:rFonts`/`w:ind`/`w:spacing`, imported back, and wired to ribbon/inspector controls plus a Clear Formatting action.
 
+- **Writer mail-merge preview:** a new Mailings ribbon tab opens a modal that loads a recipients CSV, steps through records, and shows the merged document text per record via `writer_merge_template`; `State` gains `mm_path`, `mm_rec`, `mm_records`.
 - **Calc charts in XLSX:** native bar, line, and pie charts now export as real `xl/charts/chartN.xml` with a drawing anchor, drawing rels, and worksheet `<drawing>` reference (openpyxl loads the workbook), alongside the existing `.bsheet` persistence.
 - **Writer page layout + headers/footers:** `WriterDoc` gains `orientation` (portrait/landscape), `margin_top/right/bottom/left` (twips), and `header`/`footer` text. Export writes `w:pgSz`/`w:pgMar`, plus `word/header1.xml`/`word/footer1.xml` parts when set; import reads them back. Layout tab gains orientation and margin controls, the inspector gains header/footer fields.
 - **Writer multi-document tabs:** `DocTab` (`doc`, `path`, `dirty`, `sel`) on `State.w_tabs` with a tab strip above the ribbon — open up to N Writer documents, switch tabs without losing state, close tabs, and add a new blank tab. `open_active_impl` now carries the source-preservation fields and comments through a file open.
@@ -23,7 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Tests
 
-- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (56 tests, up from 46).
+- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (57 tests, up from 46).
 
 ## [0.5.0] - 2026-12-27
 

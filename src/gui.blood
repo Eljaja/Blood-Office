@@ -147,6 +147,39 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                 v.row("sk-close-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
                     sec_btn(mut v, s.dark_mode, "sk-close", "Close", .CloseModal)
                 }
+            } else if s.modal == "mailings" {
+                lbl_b(mut v, "Mail Merge Preview", theme_text(s.dark_mode), 20.0)
+                lbl(mut v, "Point at a recipients CSV; the document's {Field} placeholders are filled per record.", theme_muted(s.dark_mode), 12.0)
+                let mm_fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+                let mm_fsid = v.style(mm_fst)
+                let mm_spec = ui.FieldSpec { style: mm_fsid, font: .Some(mm_fst.font) }
+                v.field("mm-path", "CSV path", s.mm_path, mm_spec, { move t => .MMPathInput(t) })
+                v.row("mm-actions", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "mm-load", "Load CSV", .MMLoad)
+                }
+                if s.mm_records.len() >= 2 {
+                    let rec_n = s.mm_records.len() - 1
+                    lbl(mut v, "Record ${s.mm_rec + 1} of ${rec_n}", theme_muted(s.dark_mode), 11.5)
+                    v.row("mm-nav", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                        sec_btn(mut v, s.dark_mode, "mm-prev", "← Previous", .MMPrev)
+                        sec_btn(mut v, s.dark_mode, "mm-next", "Next →", .MMNext)
+                    }
+                    let mm_fields = s.mm_records[0].clone()
+                    let mm_values = s.mm_records[s.mm_rec + 1].clone()
+                    let mm_merged = writer_merge_template(s.writer, mm_fields, mm_values)
+                    let mm_shown: u64 = 0
+                    for pi in 0..mm_merged.paragraphs.len() {
+                        if mm_shown >= 6 { break }
+                        let pv = mm_merged.paragraphs[pi]
+                        if para_is_table(pv) { continue }
+                        if pv.text.trim().is_empty() { continue }
+                        lbl(mut v, pv.text, theme_text(s.dark_mode), 11.5)
+                        mm_shown += 1
+                    }
+                }
+                v.row("mm-close-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "mm-close", "Close", .CloseModal)
+                }
             } else if s.modal == "new" {
                 lbl_b(mut v, "Create New Document", theme_text(s.dark_mode), 20.0)
                 lbl(mut v, "Start fresh or load a rich starter template in the current studio.", theme_muted(s.dark_mode), 12.0)
@@ -283,6 +316,30 @@ pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.
             }
             s.help_open = false
             s.modal = ""
+        }
+        .MMLoad => {
+            let mm_path = s.mm_path.trim()
+            if mm_path.is_empty() {
+                s.status = "Enter the path to a recipients CSV first."
+            } else {
+                try {
+                    let raw_csv = std.sys.Fs.read(mm_path)?
+                    let bad_utf8 = false
+                    let txt = std.text.from_utf8(raw_csv) catch { std.Malformed { .. } => { bad_utf8 = true; "" } }
+                    let rows = parse_csv_rows(txt, ',')
+                    if bad_utf8 {
+                        s.status = "The CSV is not valid UTF-8."
+                    } else if rows.len() < 2 {
+                        s.status = "CSV needs a header row and at least one record."
+                    } else {
+                        s.mm_records = rows
+                        s.mm_rec = 0
+                        s.status = "Loaded ${s.mm_records.len() - 1} mail-merge record(s)."
+                    }
+                } catch {
+                    std.sys.IoError { .. } => { s.status = "Could not read the CSV — check the path and try again." }
+                }
+            }
         }
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }

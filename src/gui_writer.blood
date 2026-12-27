@@ -18,8 +18,8 @@ fn draw_doc_tabs(mut v: ui.View<Msg>, s: State) {
 fn draw_ribbon_tabs(mut v: ui.View<Msg>, s: State) {
     let st = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
     v.row("ribbon-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: st }) { mut v =>
-        let tabs: [str; 5] = ["Home", "Insert", "Layout", "Review", "View"]
-        for i in 0..5u64 {
+        let tabs: [str; 6] = ["Home", "Insert", "Layout", "Review", "View", "Mailings"]
+        for i in 0..6u64 {
             tool_btn(mut v, s.dark_mode, "rt-${i}", tabs[i].clone(), s.ribbon_tab == tabs[i], .RibbonTab(tabs[i].clone()))
         }
     }
@@ -60,6 +60,9 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
         } else if s.ribbon_tab == "View" {
             tool_btn(mut v, s.dark_mode, "vw-side", "Outline", s.sidebar_open, .ToggleSidebar)
             tool_btn(mut v, s.dark_mode, "vw-dark", "Dark Mode", s.dark_mode, .ToggleDarkMode)
+        } else if s.ribbon_tab == "Mailings" {
+            tool_btn(mut v, s.dark_mode, "mm-open", "Mail Merge…", s.modal == "mailings", .OpenModal("mailings"))
+            lbl(mut v, "Use {Field} placeholders in the document, then preview each CSV record here.", theme_muted(s.dark_mode), 11.0)
         } else {
         let styles: [str; 8] = ["Normal", "Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "Quote", "Code"]
         let labels: [str; 8] = ["Normal", "Title", "Subtitle", "H1", "H2", "H3", "Quote", "Code"]
