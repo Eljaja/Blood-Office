@@ -268,3 +268,19 @@ test "docx edited paragraph regenerates only its own block" {
     assert untouched.len() == 1
     assert xml2.contains("<w:tbl>")
 }
+
+test "docx roundtrip keeps strike vert highlight font indent and spacing" {
+    let doc = WriterDoc { title: "Fmt", author: "Blood", paragraphs: [
+        WPara { text: "Styled", strike: true, vert: "sup", highlight: "FFF59D", font: "Georgia", indent_left: 720, indent_first: 360, line: 360 }
+    ] }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    let p = back.paragraphs[0]
+    assert p.strike
+    assert p.vert == "sup"
+    assert p.highlight == "FFF59D"
+    assert p.font == "Georgia"
+    assert p.indent_left == 720
+    assert p.indent_first == 360
+    assert p.line == 360
+}

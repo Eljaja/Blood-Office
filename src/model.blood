@@ -51,6 +51,14 @@ pub struct WPara {
     pub color: str = "1E1E28"
     pub list_kind: str = "none"
     pub table: WTable = WTable {}
+    pub font: str = ""
+    pub strike: bool = false
+    pub vert: str = ""
+    pub highlight: str = ""
+    pub indent_left: i64 = 0
+    pub indent_right: i64 = 0
+    pub indent_first: i64 = 0
+    pub line: u64 = 0
     pub orig_xml: str = ""
     pub orig_key: str = ""
 }
@@ -73,6 +81,16 @@ pub fn para_fingerprint(p: WPara) -> str {
     out.push_str(p.color)
     out.push_str("\u{1}")
     out.push_str(p.list_kind)
+    out.push_str("\u{1}")
+    out.push_str(p.font)
+    out.push_str("\u{1}")
+    out.push_str(if p.strike { "1" } else { "0" })
+    out.push_str("\u{1}")
+    out.push_str(p.vert)
+    out.push_str("\u{1}")
+    out.push_str(p.highlight)
+    out.push_str("\u{1}")
+    out.push_str("${p.indent_left}/${p.indent_right}/${p.indent_first}/${p.line}")
     out.push_str("\u{1}")
     out.push_str(p.text)
     if para_is_table(p) {

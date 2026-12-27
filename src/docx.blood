@@ -39,13 +39,18 @@ fn docx_align_jc(align: str) -> str {
 fn docx_run_xml(p: WPara, deleted: bool) -> str {
     let out = std.bytes.Bytes.new()
     out.push_str("<w:r><w:rPr>")
+    if p.font != "" { out.push_str("<w:rFonts w:ascii=\"${xml_escape(p.font)}\" w:hAnsi=\"${xml_escape(p.font)}\"/>") }
+    else if p.style == "Code" { out.push_str("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>") }
     if p.bold { out.push_str("<w:b/>") }
     if p.italic { out.push_str("<w:i/>") }
-    if p.underline { out.push_str("<w:u w:val=\"single\"/>") }
-    if p.style == "Code" { out.push_str("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>") }
+    if p.strike { out.push_str("<w:strike/>") }
     if p.color != "1E1E28" && p.color != "" { out.push_str("<w:color w:val=\"${xml_escape(p.color)}\"/>") }
     let half = p.size_pt * 2
     out.push_str("<w:sz w:val=\"${half}\"/><w:szCs w:val=\"${half}\"/>")
+    if p.underline { out.push_str("<w:u w:val=\"single\"/>") }
+    if p.highlight != "" { out.push_str("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"${xml_escape(p.highlight)}\"/>") }
+    if p.vert == "sub" { out.push_str("<w:vertAlign w:val=\"subscript\"/>") }
+    else if p.vert == "sup" { out.push_str("<w:vertAlign w:val=\"superscript\"/>") }
     out.push_str("</w:rPr>")
     let tag = if deleted { "w:delText" } else { "w:t" }
     let segs = p.text.split("\n")
@@ -62,12 +67,16 @@ fn docx_para_props(p: WPara) -> str {
     out.push_str("<w:pPr>")
     let sid = docx_style_id(p.style)
     if !sid.is_empty() { out.push_str("<w:pStyle w:val=\"${sid}\"/>") }
-    if p.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(p.align)}\"/>") }
     if p.list_kind == "bullet" {
         out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>")
     } else if p.list_kind == "number" {
         out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr>")
     }
+    if p.line > 0 { out.push_str("<w:spacing w:line=\"${p.line}\" w:lineRule=\"auto\"/>") }
+    if p.indent_left != 0 || p.indent_right != 0 || p.indent_first != 0 {
+        out.push_str("<w:ind w:left=\"${p.indent_left}\" w:right=\"${p.indent_right}\" w:firstLine=\"${p.indent_first}\"/>")
+    }
+    if p.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(p.align)}\"/>") }
     out.push_str("</w:pPr>")
     out.to_str() ?? ""
 }
@@ -449,6 +458,27 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                 } else if in_p && (is_empty || is_start) && token.named(buf, "color") {
                     let cv = xml_attr(buf, token, "val")
                     if cv.len() == 6 { cur.color = cv }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "strike") {
+                    cur.strike = true
+                } else if in_p && (is_empty || is_start) && token.named(buf, "vertAlign") {
+                    let vv = std.text.ascii_lower_str(xml_attr(buf, token, "val"))
+                    cur.vert = if vv == "subscript" { "sub" } else if vv == "superscript" { "sup" } else { "" }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "shd") {
+                    let fv = xml_attr(buf, token, "fill")
+                    if fv.len() == 6 { cur.highlight = fv }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "rFonts") {
+                    let fv = xml_attr(buf, token, "ascii")
+                    if fv != "" { cur.font = fv }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "spacing") {
+                    let lv = xml_attr(buf, token, "line")
+                    if lv != "" { cur.line = std.num.parse_u64(lv) ?? 0 }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "ind") {
+                    let lv = xml_attr(buf, token, "left")
+                    let rv = xml_attr(buf, token, "right")
+                    let fv2 = xml_attr(buf, token, "firstLine")
+                    if lv != "" { cur.indent_left = std.num.parse_i64(lv) ?? 0 }
+                    if rv != "" { cur.indent_right = std.num.parse_i64(rv) ?? 0 }
+                    if fv2 != "" { cur.indent_first = std.num.parse_i64(fv2) ?? 0 }
                 }
             }
             .NeedMore => break

@@ -11,9 +11,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Byte-preserving DOCX re-save:** opening a `.docx` now anchors the document model to the source XML. Re-saving copies every untouched package part byte-for-byte (from the original ZIP compressed bytes) and reuses the original `word/document.xml` block for every paragraph whose modelled fields are unchanged; only edited or newly inserted blocks are regenerated. `WriterDoc` carries `src_zip` / `src_prefix` / `src_suffix` and each `WPara` carries `orig_xml` / `orig_key`.
 - **GenOffice feature-port gap analysis:** `GAP_ANALYSIS.md` maps the 11 GenOffice feature areas to the current `src/` modules.
 
+- **Writer formatting:** strikethrough, subscript/superscript, highlight colour, font family, left indent, and line spacing — modelled on `WPara` (`strike`, `vert`, `highlight`, `font`, `indent_left`, `indent_right`, `indent_first`, `line`), exported as `w:strike`/`w:vertAlign`/`w:shd`/`w:rFonts`/`w:ind`/`w:spacing`, imported back, and wired to ribbon/inspector controls plus a Clear Formatting action.
+
 ### Tests
 
-- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (48 tests, up from 46).
+- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (49 tests, up from 46).
 
 ## [0.5.0] - 2026-12-27
 

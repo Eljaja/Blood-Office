@@ -39,12 +39,15 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 | Paragraph text, line breaks | Yes | Yes | Yes | `<w:br/>` and multiline text are preserved |
 | Paragraph styles | Partial | Yes | Yes | Normal, Title, Subtitle, Heading 1–3, Quote, Code; unknown style names map to Normal |
 | Bold / italic / underline | Partial | Yes | Yes | Paragraph-level; mixed inline runs in external files are flattened on import |
+| Strikethrough, subscript/superscript, highlight | Yes | Yes | No | `w:strike`, `w:vertAlign`, `w:shd` fill; PDF renderer approximates sub/sup by a smaller size |
+| Font family | Yes | Yes | No | `w:rFonts` ascii/hAnsi; PDF uses the built-in Helvetica/Courier faces |
+| Indents and line spacing | Yes | Yes | No | `w:ind` left/right/firstLine in twips and `w:spacing` line (240 = single) in twips |
 | Font size | Yes | Yes | Yes | Stored in points |
 | Text color | Yes | Yes | Yes | Hex RGB; PDF writes exact RGB values via the `rg` operator |
 | Alignment | Yes | Yes | Yes | Left, center, right, justify |
 | Bullet and numbered lists | Yes | Yes | Partial | PDF renders list markers as text; OOXML uses `numbering.xml` (`numId` 1 = bullet, 2 = decimal) |
 | Document title / author | Yes | Yes | No | Written to `docProps/core.xml`; PDF output carries no document-info dictionary |
-| Tables | Partial | No | No | Cell paragraphs are imported as separate paragraphs; table structure is not reconstructed |
+| Tables | Partial | Yes | Yes | Rows, columns, header and cell bold/alignment export as real `<w:tbl>`; imported tables keep cell text and bold/alignment (inline formatting inside cells is flattened) |
 | Images, shapes, charts | No | No | No | — |
 | Headers, footers, footnotes, fields | No | No | No | — |
 | Comments, tracked changes | No | No | No | — |

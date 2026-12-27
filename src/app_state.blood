@@ -48,6 +48,13 @@ pub enum Msg {
     WAlign(str)
     WColor(str)
     WListToggle(str)
+    WToggleStrike
+    WToggleVertAlign(str)
+    WToggleHighlight
+    WClearFormat
+    WFontFamily(str)
+    WIndentStep(i64)
+    WLineStep(i64)
     WInsertBelow
     WDelete
     WMoveUp
@@ -363,6 +370,57 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 w_snapshot(mut s)
                 let cur = s.writer.paragraphs[s.w_sel].list_kind
                 s.writer.paragraphs[s.w_sel].list_kind = if cur == kind { "none" } else { kind }
+            }
+        }
+        .WToggleStrike => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].strike = !s.writer.paragraphs[s.w_sel].strike } }
+        .WToggleVertAlign(kind) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let cur_v = s.writer.paragraphs[s.w_sel].vert.clone()
+                s.writer.paragraphs[s.w_sel].vert = if cur_v == kind { "" } else { kind.clone() }
+            }
+        }
+        .WToggleHighlight => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let cur_h = s.writer.paragraphs[s.w_sel].highlight.clone()
+                s.writer.paragraphs[s.w_sel].highlight = if cur_h == "" { "FFF59D" } else { "" }
+            }
+        }
+        .WClearFormat => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let st = s.writer.paragraphs[s.w_sel].style.clone()
+                s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
+                s.writer.paragraphs[s.w_sel].italic = false
+                s.writer.paragraphs[s.w_sel].underline = false
+                s.writer.paragraphs[s.w_sel].strike = false
+                s.writer.paragraphs[s.w_sel].vert = ""
+                s.writer.paragraphs[s.w_sel].highlight = ""
+                s.writer.paragraphs[s.w_sel].size_pt = style_default_size(st)
+                s.writer.paragraphs[s.w_sel].color = "1E1E28"
+                s.writer.paragraphs[s.w_sel].font = ""
+                s.writer.paragraphs[s.w_sel].indent_left = 0
+                s.writer.paragraphs[s.w_sel].indent_right = 0
+                s.writer.paragraphs[s.w_sel].indent_first = 0
+                s.writer.paragraphs[s.w_sel].line = 0
+            }
+        }
+        .WFontFamily(f) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].font = f } }
+        .WIndentStep(delta) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let next = s.writer.paragraphs[s.w_sel].indent_left + delta
+                s.writer.paragraphs[s.w_sel].indent_left = if next < 0 { 0 } else { if next > 4320 { 4320 } else { next } }
+            }
+        }
+        .WLineStep(delta) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                let cur_l = s.writer.paragraphs[s.w_sel].line
+                let base = if cur_l == 0 { 276 } else { cur_l }
+                let next = if delta > 0 { base + 60 } else { base - 60 }
+                s.writer.paragraphs[s.w_sel].line = if next < 240 { 240 } else { if next > 720 { 720 } else { next } }
             }
         }
         .WInsertBelow => {
