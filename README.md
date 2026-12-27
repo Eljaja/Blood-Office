@@ -305,20 +305,12 @@ Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.
 ## Star history
 
 <p align="center">
-  <a href="https://github.com/saboorsarem/Blood-Office/stargazers"><img src="https://img.shields.io/github/stars/saboorsarem/Blood-Office?style=social" alt="GitHub stars"></a>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/star-history-light.png">
+    <img src="docs/assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
 </p>
-
-<p align="center">
-  <a href="https://star-history.com/#saboorsarem/blood-office&Date">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=saboorsarem/blood-office&type=Date&theme=dark">
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=saboorsarem/blood-office&type=Date">
-      <img src="https://api.star-history.com/svg?repos=saboorsarem/blood-office&type=Date" alt="Star History Chart for saboorsarem/blood-office">
-    </picture>
-  </a>
-</p>
-
-Track GitHub stars over time on [Star History](https://www.star-history.com/), or compare Blood Office with other repositories on [star-history.com](https://star-history.com/#saboorsarem/blood-office&Date).
 
 ---
 
