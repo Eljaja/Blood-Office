@@ -137,6 +137,46 @@ priv fn cli_out(msg: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
     std.sys.Stdio.write_out(std.bytes.of_str(msg))?
 }
 
+priv fn args_have_flag(args: Vec<str>, flag: str) -> bool {
+    for a in args {
+        if a == flag { return true }
+    }
+    false
+}
+
+priv fn args_first_path(args: Vec<str>) -> str {
+    for a in args {
+        if !a.starts_with("--") { return a.clone() }
+    }
+    ""
+}
+
+priv fn json_escape(s: str) -> str {
+    let hex = "0123456789abcdef"
+    let out = std.bytes.Bytes.new()
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        if b == 34u8 {
+            out.push_str("\\\"")
+        } else if b == 92u8 {
+            out.push_str("\\\\")
+        } else if b == 10u8 {
+            out.push_str("\\n")
+        } else if b == 13u8 {
+            out.push_str("\\r")
+        } else if b == 9u8 {
+            out.push_str("\\t")
+        } else if b < 32u8 {
+            let hi = (b >> 4).to_u64()
+            let lo = (b & 15u8).to_u64()
+            out.push_str("\\u00${hex[hi..hi + 1]}${hex[lo..lo + 1]}")
+        } else {
+            out.push_byte(b)
+        }
+    }
+    out.to_str() ?? ""
+}
+
 priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
     if args.is_empty() { return .None }
     let a0 = args[0]
@@ -145,7 +185,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file>             Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> Merge a template with CSV recipients into .docx files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc\n  Calc     .xlsx  .csv  .tsv  .bsheet\n  Slides   .pptx  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc\n  Calc     .xlsx  .csv  .tsv  .bsheet\n  Slides   .pptx  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
@@ -165,7 +205,12 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
             cli_out("--info requires a file path\n")?
             return .Some(2u8)
         }
-        let path = args[1]
+        let path = args_first_path(args)
+        if path.is_empty() {
+            cli_out("--info requires a file path\n")?
+            return .Some(2u8)
+        }
+        let as_json = args_have_flag(args, "--json")
         let ext = file_ext_lower(path)
         let raw = std.sys.Fs.read(path)?
         if ext == "docx" || ext == "bdoc" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "html" || ext == "htm" {
@@ -185,14 +230,28 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
             for p in doc.paragraphs {
                 if para_is_table(p) { mut_tables += 1 }
             }
-            cli_out("Blood Office info: ${path}\n")?
-            cli_out("  type: Writer document\n  title: ${doc.title}\n  author: ${doc.author}\n  paragraphs: ${doc.paragraphs.len()}\n  tables: ${mut_tables}\n  words: ${word_count(doc)}\n")?
-            let shown: u64 = 0
-            for p in doc.paragraphs {
-                if shown >= 8u64 { break }
-                if !para_is_table(p) && p.style != "Normal" && !p.text.is_empty() {
-                    cli_out("  ${p.style}: ${p.text}\n")?
-                    shown += 1
+            if as_json {
+                let heads = std.bytes.Bytes.new()
+                let shown: u64 = 0
+                for p in doc.paragraphs {
+                    if shown >= 8u64 { break }
+                    if !para_is_table(p) && p.style != "Normal" && !p.text.is_empty() {
+                        if shown > 0u64 { heads.push_str(",") }
+                        heads.push_str("{\"style\":\"${json_escape(p.style)}\",\"text\":\"${json_escape(p.text)}\"}")
+                        shown += 1
+                    }
+                }
+                cli_out("{\"type\":\"writer\",\"title\":\"${json_escape(doc.title)}\",\"author\":\"${json_escape(doc.author)}\",\"paragraphs\":${doc.paragraphs.len()},\"tables\":${mut_tables},\"words\":${word_count(doc)},\"headings\":[${heads.to_str() ?? ""}]}\n")?
+            } else {
+                cli_out("Blood Office info: ${path}\n")?
+                cli_out("  type: Writer document\n  title: ${doc.title}\n  author: ${doc.author}\n  paragraphs: ${doc.paragraphs.len()}\n  tables: ${mut_tables}\n  words: ${word_count(doc)}\n")?
+                let shown: u64 = 0
+                for p in doc.paragraphs {
+                    if shown >= 8u64 { break }
+                    if !para_is_table(p) && p.style != "Normal" && !p.text.is_empty() {
+                        cli_out("  ${p.style}: ${p.text}\n")?
+                        shown += 1
+                    }
                 }
             }
             return .Some(0u8)
@@ -208,15 +267,29 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
                 let ts = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8" } }
                 import_csv_book(ts, path_stem(path), delim)
             }
-            cli_out("Blood Office info: ${path}\n")?
-            cli_out("  type: Spreadsheet\n  title: ${book.title}\n  sheets: ${book.sheets.len()}\n")?
-            for i in 0..book.sheets.len() {
-                let sh = book.sheets[i]
-                let mut_rows: u64 = 0
-                for cell in sh.cells {
-                    if cell.row + 1 > mut_rows { mut_rows = cell.row + 1 }
+            if as_json {
+                let items = std.bytes.Bytes.new()
+                for i in 0..book.sheets.len() {
+                    let sh = book.sheets[i]
+                    let mut_rows: u64 = 0
+                    for cell in sh.cells {
+                        if cell.row + 1 > mut_rows { mut_rows = cell.row + 1 }
+                    }
+                    if i > 0 { items.push_str(",") }
+                    items.push_str("{\"name\":\"${json_escape(sh.name)}\",\"rows\":${mut_rows},\"rules\":${sh.rules.len()}}")
                 }
-                cli_out("  sheet ${i + 1}: ${sh.name} · ${mut_rows} row(s) · ${sh.rules.len()} rule(s)\n")?
+                cli_out("{\"type\":\"spreadsheet\",\"title\":\"${json_escape(book.title)}\",\"sheets\":[${items.to_str() ?? ""}]}\n")?
+            } else {
+                cli_out("Blood Office info: ${path}\n")?
+                cli_out("  type: Spreadsheet\n  title: ${book.title}\n  sheets: ${book.sheets.len()}\n")?
+                for i in 0..book.sheets.len() {
+                    let sh = book.sheets[i]
+                    let mut_rows: u64 = 0
+                    for cell in sh.cells {
+                        if cell.row + 1 > mut_rows { mut_rows = cell.row + 1 }
+                    }
+                    cli_out("  sheet ${i + 1}: ${sh.name} · ${mut_rows} row(s) · ${sh.rules.len()} rule(s)\n")?
+                }
             }
             return .Some(0u8)
         }
@@ -227,10 +300,19 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
                 let ts = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8" } }
                 deck_from_json(ts)?
             }
-            cli_out("Blood Office info: ${path}\n")?
-            cli_out("  type: Slide deck\n  title: ${deck.title}\n  slides: ${deck.slides.len()}\n")?
-            for i in 0..deck.slides.len() {
-                cli_out("  slide ${i + 1}: ${deck.slides[i].title}\n")?
+            if as_json {
+                let items = std.bytes.Bytes.new()
+                for i in 0..deck.slides.len() {
+                    if i > 0 { items.push_str(",") }
+                    items.push_str("\"${json_escape(deck.slides[i].title)}\"")
+                }
+                cli_out("{\"type\":\"slides\",\"title\":\"${json_escape(deck.title)}\",\"slides\":[${items.to_str() ?? ""}]}\n")?
+            } else {
+                cli_out("Blood Office info: ${path}\n")?
+                cli_out("  type: Slide deck\n  title: ${deck.title}\n  slides: ${deck.slides.len()}\n")?
+                for i in 0..deck.slides.len() {
+                    cli_out("  slide ${i + 1}: ${deck.slides[i].title}\n")?
+                }
             }
             return .Some(0u8)
         }
@@ -245,6 +327,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         let tpl_path = args[1]
         let csv_path = args[2]
         let out_dir = args[3]
+        let want_pdf = args_have_flag(args, "--pdf")
         let tpl_ext = file_ext_lower(tpl_path)
         let raw = std.sys.Fs.read(tpl_path)?
         let doc = if tpl_ext == "docx" {
@@ -270,8 +353,13 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
             let values = rows[r].clone()
             let merged = writer_merge_template(doc, fields, values)
             let num = "${r}"
-            let out_path = "${out_dir}/${path_stem(tpl_path)}-${num}.docx"
-            std.sys.Fs.write(out_path, export_docx(merged)?)?
+            let out_ext = if want_pdf { "pdf" } else { "docx" }
+            let out_path = "${out_dir}/${path_stem(tpl_path)}-${num}.${out_ext}"
+            if want_pdf {
+                std.sys.Fs.write(out_path, export_pdf(merged))?
+            } else {
+                std.sys.Fs.write(out_path, export_docx(merged)?)?
+            }
             made += 1
         }
         cli_out("Merged ${made} document(s) into ${out_dir}\n")?

@@ -42,6 +42,7 @@ pub struct XlsxStyles {
     pub fonts: Vec<str> = []
     pub fills: Vec<str> = []
     pub xfs: Vec<str> = []
+    pub dxfs: Vec<str> = []
 }
 
 pub fn xlsx_style_index(mut styles: XlsxStyles, cell: Cell) -> u64 {
@@ -72,7 +73,12 @@ fn render_xlsx_styles(styles: XlsxStyles) -> str {
     out.push_str("</fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>")
     out.push_str("<cellXfs count=\"${styles.xfs.len()}\">")
     for xf in styles.xfs { out.push_str(xf) }
-    out.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>")
+    out.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>")
+    out.push_str("<dxfs count=\"${styles.dxfs.len()}\">")
+    for dxf_color in styles.dxfs {
+        out.push_str("<dxf><font><color rgb=\"FF${dxf_color}\"/></font><fill><patternFill><bgColor rgb=\"FF${dxf_color}\"/></patternFill></fill></dxf>")
+    }
+    out.push_str("</dxfs></styleSheet>")
     out.to_str() ?? ""
 }
 
@@ -126,7 +132,25 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
         }
         out.push_str("</row>")
     }
-    out.push_str("</sheetData><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
+    out.push_str("</sheetData>")
+    if !sheet.rules.is_empty() && !rows.is_empty() {
+        let first_row = rows[0] + 1
+        let last_row = rows[rows.len() - 1] + 1
+        for ri in 0..sheet.rules.len() {
+            let rule = sheet.rules[ri]
+            if find_str_pos(styles.dxfs, rule.color) is .Some(dxf_id) {
+                let op_name = match rule.op {
+                    "lt" => "lessThan"
+                    "eq" => "equal"
+                    _ => "greaterThan"
+                }
+                let letter = col_letters(rule.col)
+                let vtxt = format_decimal(rule.value, 8, true)
+                out.push_str("<conditionalFormatting sqref=\"${letter}${first_row}:${letter}${last_row}\"><cfRule type=\"cellIs\" dxfId=\"${dxf_id}\" priority=\"${ri + 1}\" operator=\"${op_name}\"><formula>${vtxt}</formula></cfRule></conditionalFormatting>")
+            }
+        }
+    }
+    out.push_str("<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
     out.to_str() ?? ""
 }
 
@@ -145,6 +169,14 @@ pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
         fonts: [xlsx_font_xml(false, "")]
         fills: []
         xfs: ["<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"]
+    }
+    for si in 0..book.sheets.len() {
+        for ri in 0..book.sheets[si].rules.len() {
+            let color = book.sheets[si].rules[ri].color.clone()
+            if !color.is_empty() && find_str_pos(styles.dxfs, color) is .None {
+                styles.dxfs.push(color)
+            }
+        }
     }
     let sst: Vec<str> = []
     let sheet_parts: Vec<str> = []
@@ -497,6 +529,115 @@ fn parse_worksheet_cells(xml_bytes: Vec<u8>, sst: Vec<str>, xfs: Vec<XfInfo>, fo
     cells
 }
 
+priv fn sqref_first_cell(sqref: str) -> str {
+    let head = ""
+    let done = false
+    for i in 0..sqref.len() {
+        let b = sqref.byte(i)
+        if b == ':' { done = true }
+        if !done { head.push(sqref[i..i + 1]) }
+    }
+    head
+}
+
+fn parse_dxf_colors(xml_text: str) -> Vec<str> fails { xml.Error} {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_dxfs = false
+    let in_dxf = false
+    let cur = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "dxfs") { in_dxfs = true }
+                else if token.kind is .EndTag && token.named(buf, "dxfs") { in_dxfs = false }
+                else if in_dxfs && token.kind is .StartTag && token.named(buf, "dxf") {
+                    in_dxf = true
+                    cur = ""
+                } else if in_dxfs && token.kind is .EndTag && token.named(buf, "dxf") {
+                    in_dxf = false
+                    out.push(cur.clone())
+                } else if in_dxf && cur.is_empty() && (token.kind is .StartTag || token.kind is .EmptyTag) {
+                    let rgb = xml_attr(buf, token, "rgb")
+                    if rgb.len() > 6 {
+                        cur = rgb[rgb.len() - 6..rgb.len()].clone()
+                    } else if !rgb.is_empty() {
+                        cur = rgb.clone()
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_worksheet_rules(xml_bytes: Vec<u8>, dxf_colors: Vec<str>) -> Vec<CondRule> fails { xml.Error} {
+    let rules: Vec<CondRule> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    let sqref = ""
+    let in_cf = false
+    let in_rule = false
+    let in_formula = false
+    let op_raw = ""
+    let dxf_id: u64 = 0
+    let f_buf = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "conditionalFormatting") {
+                    in_cf = true
+                    sqref = xml_attr(buf, token, "sqref")
+                } else if en && token.named(buf, "conditionalFormatting") {
+                    in_cf = false
+                } else if in_cf && st && token.named(buf, "cfRule") {
+                    in_rule = true
+                    op_raw = xml_attr(buf, token, "operator")
+                    dxf_id = std.num.parse_u64(xml_attr(buf, token, "dxfId")) ?? 0
+                    f_buf = ""
+                } else if in_rule && st && token.named(buf, "formula") {
+                    in_formula = true
+                } else if en && token.named(buf, "formula") {
+                    in_formula = false
+                } else if in_formula && token.kind is .Text {
+                    f_buf.push(xml_text_content(buf, token))
+                } else if en && token.named(buf, "cfRule") {
+                    if in_rule {
+                        let op = match op_raw {
+                            "lessThan" => "lt"
+                            "equal" => "eq"
+                            "greaterThan" => "gt"
+                            _ => ""
+                        }
+                        let color = if dxf_id < dxf_colors.len() { dxf_colors[dxf_id].clone() } else { "" }
+                        if !op.is_empty() && !color.is_empty() {
+                            if parse_cell_ref(sqref_first_cell(sqref)) is .Some((_, cc)) {
+                                rules.push(CondRule { col: cc, op: op.clone(), value: parse_rule_value(f_buf.trim()), color })
+                            }
+                        }
+                    }
+                    in_rule = false
+                    in_formula = false
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    rules
+}
+
 pub fn import_xlsx(raw: [u8]) -> CalcBook fails { OError } {
     import_xlsx_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid XLSX package XML" } }
 }
@@ -522,6 +663,7 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
     let custom_fmts = if styles_xml.is_empty() { Map.new<u64, str>() } else { parse_custom_numfmts(styles_xml)? }
     let xfs = if styles_xml.is_empty() { [] } else { parse_cell_xfs(styles_xml)? }
     let font_bolds = if styles_xml.is_empty() { [] } else { parse_font_bold_flags(styles_xml)? }
+    let dxf_colors = if styles_xml.is_empty() { [] } else { parse_dxf_colors(styles_xml)? }
     let sheets: Vec<Sheet> = []
     for ref_item in refs {
         let (sheet_name, rid) = ref_item
@@ -533,7 +675,8 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
         let path = normalize_xl_target(target)
         if zip_read_bytes(arch, path) is .Some(data) {
             let cells = parse_worksheet_cells(data, sst, xfs, font_bolds, custom_fmts)?
-            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells })
+            let rules = parse_worksheet_rules(data, dxf_colors)?
+            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules })
         }
     }
     if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }

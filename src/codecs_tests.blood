@@ -35,6 +35,32 @@ test "xlsx export import roundtrip preserves sheets formulas and strings" {
     assert cell_display(back, 0, 4, 3) == "$6,600.00"
 }
 
+test "xlsx conditional formatting roundtrip preserves rules" {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Region" }
+        Cell { row: 1, col: 0, raw: "North" }
+        Cell { row: 1, col: 1, raw: "1200" }
+        Cell { row: 2, col: 1, raw: "480" }
+    ]
+    let rules: Vec<CondRule> = [
+        CondRule { col: 1, op: "gt", value: 1000.0, color: "B01E2E" }
+        CondRule { col: 1, op: "lt", value: 500.0, color: "1D6F42" }
+    ]
+    let b = CalcBook { title: "Rules", sheets: [Sheet { name: "Data", cells, rules }], active: 0 }
+    let bytes = export_xlsx(b)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("xl/styles.xml") is .Some(_)
+    let back = import_xlsx(bytes)?
+    assert back.sheets[0].rules.len() == 2
+    assert back.sheets[0].rules[0].col == 1
+    assert back.sheets[0].rules[0].op == "gt"
+    assert back.sheets[0].rules[0].value == 1000.0
+    assert back.sheets[0].rules[0].color == "B01E2E"
+    assert back.sheets[0].rules[1].op == "lt"
+    assert back.sheets[0].rules[1].value == 500.0
+    assert back.sheets[0].rules[1].color == "1D6F42"
+}
+
 test "pptx export import roundtrip preserves slides titles and backgrounds" {
     let d = deck_sample()
     let bytes = export_pptx(d)?
@@ -71,6 +97,27 @@ test "pdf export produces structurally valid pdf with extractable text" {
     pdf.extract_all_text(bytes, mut pdf_doc, pages.view_of(), mut out)?
     let text = out.to_str() ?? ""
     assert text.contains("Blood")
+}
+
+test "merged template exports to pdf with filled fields" {
+    let t = table_from_grid([
+        [WCell { text: "Item", bold: true }, WCell { text: "Amount", bold: true }],
+        [WCell { text: "{Product}" }, WCell { text: "{Total}" }],
+    ], true)
+    let doc = WriterDoc {
+        title: "Invoice {InvoiceNo}"
+        author: "Blood"
+        paragraphs: [WPara { text: "Invoice {InvoiceNo} for {Customer}" }, table_para(t)]
+    }
+    let merged = writer_merge_template(doc, ["InvoiceNo", "Customer", "Product", "Total"], ["2043", "Acme", "Widget", "$1,200"])
+    let bytes = export_pdf(merged)
+    let pdf_doc = pdf.parse_doc(bytes)?
+    let pages = pdf.collect_pages(bytes, mut pdf_doc)?
+    let out = std.bytes.Bytes.new()
+    pdf.extract_all_text(bytes, mut pdf_doc, pages.view_of(), mut out)?
+    let text = out.to_str() ?? ""
+    assert text.contains("Invoice 2043 for Acme")
+    assert text.contains("Widget")
 }
 
 
