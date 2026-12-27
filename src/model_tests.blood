@@ -91,3 +91,39 @@ test "slides operations and json roundtrip" {
     let d5 = deck_remove_slide(d4, 4)
     assert d5.slides.len() == 4
 }
+
+test "writer tables build edit and resize" {
+    let t = table_new(2, 3)
+    assert t.rows == 2 && t.cols == 3 && t.cells.len() == 6
+    assert t.header && table_cell_bold(t, 0, 0)
+    assert table_cell_text(t, 0, 2) == "Header 3"
+    let t2 = table_with_cell(t, 1, 1, "Revenue")
+    assert table_cell_text(t2, 1, 1) == "Revenue"
+    let t3 = table_with_rows(t2, 4)
+    assert t3.rows == 4 && t3.cells.len() == 12
+    let t4 = table_with_cols(t3, 2)
+    assert t4.cols == 2 && t4.cells.len() == 8
+    let tp = table_para(t2)
+    assert para_is_table(tp) && !para_is_table(WPara {})
+    let doc = writer_insert_para(writer_blank("T"), 0, tp)
+    assert word_count(doc) == 7
+}
+
+test "writer markdown pipe table roundtrip" {
+    let t = table_from_grid([
+        [WCell { text: "Region", bold: true }, WCell { text: "Sales", bold: true }],
+        [WCell { text: "North" }, WCell { text: "1,200" }],
+    ], true)
+    let doc = WriterDoc { title: "T", author: "A", paragraphs: [WPara { text: "Intro" }, table_para(t)] }
+    let md = writer_to_markdown(doc)
+    assert md.contains("| Region | Sales |")
+    assert md.contains("| --- | --- |")
+    assert md.contains("| North | 1,200 |")
+    let back = writer_from_markdown(md, "Back")
+    assert back.paragraphs.len() == 2
+    let tb = back.paragraphs[1]
+    assert para_is_table(tb)
+    assert tb.table.rows == 2 && tb.table.cols == 2
+    assert table_cell_text(tb.table, 0, 0) == "Region"
+    assert table_cell_text(tb.table, 1, 1) == "1,200"
+}

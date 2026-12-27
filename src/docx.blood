@@ -79,9 +79,53 @@ fn docx_numbering_xml() -> str {
 """
 }
 
+fn docx_cell_xml(cell: WCell, header: bool) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<w:tc><w:tcPr><w:tcW w:w=\"0\" w:type=\"auto\"/>")
+    if header { out.push_str("<w:shd w:val=\"clear\" w:fill=\"B01E2E\"/>") }
+    out.push_str("</w:tcPr><w:p><w:pPr>")
+    if cell.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(cell.align)}\"/>") }
+    out.push_str("</w:pPr><w:r><w:rPr>")
+    if header || cell.bold { out.push_str("<w:b/>") }
+    if header { out.push_str("<w:color w:val=\"FFFFFF\"/>") }
+    out.push_str("<w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>")
+    out.push_str("</w:rPr>")
+    let segs = cell.text.split("\n")
+    for i in 0..segs.len() {
+        if i > 0 { out.push_str("<w:br/>") }
+        out.push_str("<w:t xml:space=\"preserve\">${xml_escape(segs[i])}</w:t>")
+    }
+    out.push_str("</w:r></w:p></w:tc>")
+    out.to_str() ?? ""
+}
+
+fn docx_table_xml(t: WTable) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<w:tbl><w:tblPr><w:tblStyle w:val=\"TableGrid\"/><w:tblW w:w=\"0\" w:type=\"auto\"/><w:tblBorders>")
+    for b in ["top", "left", "bottom", "right", "insideH", "insideV"] {
+        out.push_str("<w:${b} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"C9CBD8\"/>")
+    }
+    out.push_str("</w:tblBorders></w:tblPr><w:tblGrid>")
+    for _c in 0..t.cols { out.push_str("<w:gridCol w:w=\"1700\"/>") }
+    out.push_str("</w:tblGrid>")
+    for r in 0..t.rows {
+        out.push_str("<w:tr>")
+        for c in 0..t.cols {
+            let ix = r * t.cols + c
+            let cell = if ix < t.cells.len() { t.cells[ix].clone() } else { WCell { text: "" } }
+            out.push_str(docx_cell_xml(cell, t.header && r == 0))
+        }
+        out.push_str("</w:tr>")
+    }
+    out.push_str("</w:tbl>")
+    out.to_str() ?? ""
+}
+
 pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
     let body = std.bytes.Bytes.new()
-    for p in doc.paragraphs { body.push_str(docx_para_xml(p)) }
+    for p in doc.paragraphs {
+        if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
+    }
     let body_text = body.to_str() ?? ""
     let document_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>"
     let content_types = """
@@ -121,6 +165,13 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let cur = WPara {}
     let cur_text = std.bytes.Bytes.new()
     let in_t = false
+    let in_tbl = false
+    let in_tr = false
+    let in_tc = false
+    let tbl_rows: Vec<Vec<WCell>> = []
+    let row_cells: Vec<WCell> = []
+    let cell_text = std.bytes.Bytes.new()
+    let cell_bold = false
 
     loop {
         let step = s.next() catch { _ => fail OError.Invalid { message: "Malformed XML in word/document.xml" } }
@@ -130,14 +181,48 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                 let is_start = token.kind is .StartTag
                 let is_empty = token.kind is .EmptyTag
                 let is_end = token.kind is .EndTag
-                if (is_start || is_empty) && token.named(buf, "p") {
+                if (is_start || is_empty) && token.named(buf, "tbl") {
+                    if is_start {
+                        in_tbl = true
+                        tbl_rows = []
+                        row_cells = []
+                    }
+                } else if is_end && token.named(buf, "tbl") {
+                    if in_tbl && tbl_rows.len() > 0 {
+                        let header = tbl_rows.len() > 1
+                        for cell in tbl_rows[0] {
+                            if !cell.bold { header = false }
+                        }
+                        paras.push(table_para(table_from_grid(tbl_rows.clone(), header)))
+                        tbl_rows = []
+                    }
+                    in_tbl = false
+                } else if in_tbl && (is_start || is_empty) && token.named(buf, "tr") {
+                    if is_start { in_tr = true; row_cells = [] }
+                } else if in_tbl && is_end && token.named(buf, "tr") {
+                    if in_tr && row_cells.len() > 0 { tbl_rows.push(row_cells.clone()) }
+                    in_tr = false
+                    row_cells = []
+                } else if in_tbl && in_tr && (is_start || is_empty) && token.named(buf, "tc") {
+                    if is_start {
+                        in_tc = true
+                        cell_text.clear()
+                        cell_bold = false
+                    }
+                } else if in_tbl && in_tr && is_end && token.named(buf, "tc") {
+                    if in_tc {
+                        row_cells.push(WCell { text: cell_text.to_str() ?? "", bold: cell_bold })
+                        cell_text.clear()
+                    }
+                    in_tc = false
+                } else if (is_start || is_empty) && token.named(buf, "p") {
                     if is_start {
                         in_p = true
                         cur = WPara {}
                         cur_text.clear()
                     }
                 } else if is_end && token.named(buf, "p") {
-                    if in_p {
+                    if in_p && !in_tbl {
                         cur.text = cur_text.to_str() ?? ""
                         paras.push(cur.clone())
                     }
@@ -148,14 +233,19 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                 } else if is_end && token.named(buf, "t") {
                     in_t = false
                 } else if in_t && token.kind is .Text {
-                    cur_text.push_str(xml_text_content(buf, token))
+                    let piece = xml_text_content(buf, token)
+                    cur_text.push_str(piece)
+                    if in_tc { cell_text.push_str(piece) }
                 } else if in_t && token.kind is .Cdata {
                     let raw_s = std.text.from_utf8_lossy(token.content(buf))
                     cur_text.push_str(raw_s)
+                    if in_tc { cell_text.push_str(raw_s) }
                 } else if in_p && is_empty && token.named(buf, "br") {
                     cur_text.push_str("\n")
+                    if in_tc { cell_text.push_str("\n") }
                 } else if in_p && is_empty && token.named(buf, "tab") {
                     cur_text.push_str("\t")
+                    if in_tc { cell_text.push_str("\t") }
                 } else if in_p && (is_empty || is_start) && token.named(buf, "pStyle") {
                     let sid = xml_attr(buf, token, "val")
                     let st = docx_style_from_id(sid)
@@ -176,6 +266,7 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                 } else if in_p && (is_empty || is_start) && token.named(buf, "b") {
                     let bv = xml_attr(buf, token, "val")
                     cur.bold = bv != "0" && bv != "false"
+                    if in_tc { cell_bold = cur.bold }
                 } else if in_p && (is_empty || is_start) && token.named(buf, "i") {
                     let iv = xml_attr(buf, token, "val")
                     cur.italic = iv != "0" && iv != "false"

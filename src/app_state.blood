@@ -15,6 +15,11 @@ pub enum FileAction { Open, SaveAs, Export }
 
 @derive(Eq)
 pub enum Msg {
+    ToggleDarkMode
+    ToggleSidebar
+    LogoHover(bool)
+    ToggleHelpMenu
+    CloseHelpMenu
     Noop
     SwitchApp(u64)
     OpenModal(str)
@@ -51,6 +56,13 @@ pub enum Msg {
     WFindNext
     WReplaceAll
     WReplaceOne
+    WInsertTable
+    WTableCell(u64, u64, u64)
+    WTableInput(str)
+    WTableRows(i64)
+    WTableCols(i64)
+    WTableHeader
+    WTableDelete
 
     CalcSelect(u64, u64)
     CalcNav(u64)
@@ -112,6 +124,7 @@ pub struct State {
     pub s_dirty: bool = false
 
     pub w_sel: u64 = 2
+    pub w_cell: u64 = 0
     pub w_find: str = ""
     pub w_repl: str = ""
 
@@ -127,6 +140,10 @@ pub struct State {
     pub presenting: bool = false
     /// True while running the offscreen `--headless-render` smoke capture.
     pub headless: bool = false
+    pub sidebar_open: bool = true
+    pub logo_hovered: bool = false
+    pub help_open: bool = false
+    pub dark_mode: bool = true
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
@@ -322,7 +339,15 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.writer.paragraphs[s.w_sel].size_pt = if up { if cur_sz >= 48 { 48 } else { cur_sz + 1 } } else { if cur_sz <= 8 { 8 } else { cur_sz - 1 } }
             }
         }
-        .WAlign(a) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].align = a } }
+        .WAlign(a) => {
+            if s.w_sel < s.writer.paragraphs.len() {
+                w_snapshot(mut s)
+                if para_is_table(s.writer.paragraphs[s.w_sel]) {
+                    let cols = s.writer.paragraphs[s.w_sel].table.cols
+                    s.writer.paragraphs[s.w_sel].table = table_with_cell_align(s.writer.paragraphs[s.w_sel].table.clone(), s.w_cell / cols, s.w_cell % cols, a)
+                } else { s.writer.paragraphs[s.w_sel].align = a }
+            }
+        }
         .WColor(c) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].color = c } }
         .WListToggle(kind) => {
             if s.w_sel < s.writer.paragraphs.len() {
@@ -375,6 +400,73 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 } else {
                     s.status = "No further match from here."
                 }
+            }
+        }
+
+        .WInsertTable => {
+            w_snapshot(mut s)
+            s.writer = writer_insert_para(s.writer, s.w_sel + 1, table_para(table_new(3, 3)))
+            s.w_sel = s.w_sel + 1
+            s.w_cell = 0
+            s.w_dirty = true
+            s.status = "Table inserted — click a cell to type in it."
+        }
+        .WTableCell(ix, r, c) => {
+            if ix < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[ix]) {
+                s.w_sel = ix
+                s.w_cell = r * s.writer.paragraphs[ix].table.cols + c
+            }
+        }
+        .WTableInput(txt) => {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
+                let cols = s.writer.paragraphs[s.w_sel].table.cols
+                let r = s.w_cell / cols
+                let c = s.w_cell % cols
+                s.writer.paragraphs[s.w_sel].table = table_with_cell(s.writer.paragraphs[s.w_sel].table.clone(), r, c, txt)
+                s.w_dirty = true
+            }
+        }
+        .WTableRows(delta) => {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
+                w_snapshot(mut s)
+                let rows = s.writer.paragraphs[s.w_sel].table.rows
+                let target = if delta < 0 { rows - 1 } else { rows + 1 }
+                s.writer.paragraphs[s.w_sel].table = table_with_rows(s.writer.paragraphs[s.w_sel].table.clone(), target)
+                s.w_dirty = true
+                s.status = "Table now ${target} row(s)."
+            }
+        }
+        .WTableCols(delta) => {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
+                w_snapshot(mut s)
+                let cols = s.writer.paragraphs[s.w_sel].table.cols
+                let target = if delta < 0 { cols - 1 } else { cols + 1 }
+                s.writer.paragraphs[s.w_sel].table = table_with_cols(s.writer.paragraphs[s.w_sel].table.clone(), target)
+                s.w_dirty = true
+                s.status = "Table now ${target} column(s)."
+            }
+        }
+        .WTableHeader => {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
+                w_snapshot(mut s)
+                let tb = s.writer.paragraphs[s.w_sel].table.clone()
+                let header = !tb.header
+                let mut_cells = tb.cells.clone()
+                for c in 0..tb.cols {
+                    if c < mut_cells.len() { mut_cells[c].bold = header }
+                }
+                s.writer.paragraphs[s.w_sel].table = WTable { rows: tb.rows, cols: tb.cols, header: header, cells: mut_cells }
+                s.w_dirty = true
+            }
+        }
+        .WTableDelete => {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
+                w_snapshot(mut s)
+                s.writer = writer_delete_para(s.writer, s.w_sel)
+                if s.w_sel >= s.writer.paragraphs.len() { s.w_sel = s.writer.paragraphs.len() - 1 }
+                s.w_cell = 0
+                s.w_dirty = true
+                s.status = "Table deleted."
             }
         }
 
@@ -573,6 +665,11 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .PresentToggle => { s.presenting = !s.presenting; s.modal = "" }
         .PresentNext => { if s.slides.active + 1 < s.slides.slides.len() { s.slides.active += 1 } else { s.presenting = false } }
         .PresentPrev => { if s.slides.active > 0 { s.slides.active -= 1 } }
+        .ToggleSidebar => { s.sidebar_open = !s.sidebar_open; s.help_open = false }
+        .LogoHover(h) => { s.logo_hovered = h }
+        .ToggleHelpMenu => { s.help_open = !s.help_open }
+        .CloseHelpMenu => { s.help_open = false }
+        .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
         .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) => {}
     }
 }

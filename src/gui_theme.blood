@@ -2,40 +2,40 @@ namespace office
 
 pub fn ucol(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
 
-pub fn theme_bg() -> u32 { 0x101117u32 }
-pub fn theme_panel() -> u32 { 0x171922u32 }
-pub fn theme_ribbon() -> u32 { 0x1D1F2Au32 }
-pub fn theme_card() -> u32 { 0x262939u32 }
-pub fn theme_hover() -> u32 { 0x323650u32 }
-pub fn theme_border() -> u32 { 0x383C58u32 }
-pub fn theme_text() -> u32 { 0xF3F4F8u32 }
-pub fn theme_muted() -> u32 { 0xAAB1C9u32 }
+pub fn theme_bg(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
+pub fn theme_panel(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
+pub fn theme_ribbon(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
+pub fn theme_card(dark: bool) -> u32 { if dark { 0x0D0D0Du32 } else { 0xFFFFFFu32 } }
+pub fn theme_hover(dark: bool) -> u32 { if dark { 0x1A1A1Au32 } else { 0xFFFFFFu32 } }
+pub fn theme_border(dark: bool) -> u32 { if dark { 0x222222u32 } else { 0xCBD5E1u32 } }
+pub fn theme_text(dark: bool) -> u32 { if dark { 0xF3F4F8u32 } else { 0x0F172Au32 } }
+pub fn theme_muted(dark: bool) -> u32 { if dark { 0x9CA3AFu32 } else { 0x475569u32 } }
 pub fn theme_accent() -> u32 { 0xD62839u32 }
 
-pub fn theme_chrome() -> u32 { 0x1A1A24u32 }
-pub fn theme_desk() -> u32 { 0x2B2C39u32 }
-pub fn theme_input() -> u32 { 0x282836u32 }
+pub fn theme_chrome(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
+pub fn theme_desk(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
+pub fn theme_input(dark: bool) -> u32 { if dark { 0x0D0D0Du32 } else { 0xFFFFFFu32 } }
 pub fn theme_present() -> u32 { 0x0B0B12u32 }
 pub fn app_version() -> str { "0.3.0" }
 
-pub fn st_tool(active: bool) -> ui.Style {
+pub fn st_tool(dark: bool, active: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(ucol(if active { theme_accent() } else { theme_ribbon() }))
-        hover_bg: .Some(ucol(if active { 0xE83849u32 } else { theme_hover() }))
-        color: .Some(ucol(if active { 0xFFFFFFu32 } else { theme_text() }))
+        bg: .Some(ucol(if active { theme_accent() } else { theme_ribbon(dark) }))
+        hover_bg: .Some(ucol(if active { 0xE83849u32 } else { theme_hover(dark) }))
+        color: .Some(ucol(if active { 0xFFFFFFu32 } else { theme_text(dark) }))
         pad: ui.Insets.xy(12.0, 6.0)
         radius: 8.0
         font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD)
     }
 }
 
-pub fn st_sec() -> ui.Style {
+pub fn st_sec(dark: bool) -> ui.Style {
     ui.Style {
-        bg: .Some(ucol(theme_card()))
-        hover_bg: .Some(ucol(theme_hover()))
+        bg: .Some(ucol(theme_card(dark)))
+        hover_bg: .Some(ucol(theme_hover(dark)))
         border_w: 1.0
-        border: .Some(ucol(theme_border()))
-        color: .Some(ucol(theme_text()))
+        border: .Some(ucol(theme_border(dark)))
+        color: .Some(ucol(theme_text(dark)))
         pad: ui.Insets.xy(9.0, 5.0)
         radius: 6.0
         font: ui.Font.sized(12.0, ui.FACE_REGULAR)
@@ -68,25 +68,25 @@ pub fn st_box(bg: u32, px: f32, py: f32, radius: f32) -> ui.Style {
     }
 }
 
-pub fn st_field(bg: u32, fg: u32) -> ui.Style {
+pub fn st_field(dark: bool, bg: u32, fg: u32) -> ui.Style {
     ui.Style {
         bg: .Some(ucol(bg))
         color: .Some(ucol(fg))
         border_w: 1.0
-        border: .Some(ucol(theme_border()))
+        border: .Some(ucol(theme_border(dark)))
         radius: 5.0
         pad: ui.Insets.xy(8.0, 4.0)
         font: ui.Font.sized(12.0, ui.FACE_REGULAR)
     }
 }
 
-pub fn tool_btn(mut v: ui.View<Msg>, key: str, label: str, active: bool, move msg: Msg) {
-    let st = v.style(st_tool(active))
+pub fn tool_btn(mut v: ui.View<Msg>, dark: bool, key: str, label: str, active: bool, move msg: Msg) {
+    let st = v.style(st_tool(dark, active))
     v.button_styled(key, label, st, move msg)
 }
 
-pub fn sec_btn(mut v: ui.View<Msg>, key: str, label: str, move msg: Msg) {
-    let st = v.style(st_sec())
+pub fn sec_btn(mut v: ui.View<Msg>, dark: bool, key: str, label: str, move msg: Msg) {
+    let st = v.style(st_sec(dark))
     v.button_styled(key, label, st, move msg)
 }
 
@@ -110,8 +110,8 @@ pub fn text_box_w(mut v: ui.View<Msg>, key: str, text: str, size: f32, color: u3
     v.text_box(key, text, .Fill, .Hug, st)
 }
 
-pub fn vsep(mut v: ui.View<Msg>, key: str) {
-    let st = v.style(ui.Style { bg: .Some(ucol(theme_border())) })
+pub fn vsep(mut v: ui.View<Msg>, dark: bool, key: str) {
+    let st = v.style(ui.Style { bg: .Some(ucol(theme_border(dark))) })
     v.rect(key, ui.Box { w: .Fixed(1.0), h: .Fixed(26.0), style: st })
 }
 
@@ -127,4 +127,3 @@ pub fn ui_text_align(a: str) -> ui.TextAlign {
         _ => ui.TextAlign.Left
     }
 }
-

@@ -291,7 +291,7 @@ def main() -> int:
         rc = blood_cmd(env, b_args)
         if rc != 0:
             return rc
-        actual_out = Path(b_args[b_args.index("-o") + 1]).resolve()
+        actual_out = Path(b_args[b_args.index("-o") + 1]).resolve() if "-o" in b_args else (WORK_DIR / "blood-office.exe").resolve()
         fix_pe_tls_bounds(actual_out)
         fix_pe_subsystem(actual_out)
         print(f"Built and TLS-verified: {actual_out}")

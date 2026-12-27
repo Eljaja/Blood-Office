@@ -46,6 +46,32 @@ priv struct PdfTextLine {
     gap_after: f64 = 4.0
 }
 
+fn pdf_table_stream(mut page_buf: std.bytes.Bytes, t: WTable, x0: f64, mut y: f64, width: f64, bottom: f64, start_row: u64) -> (f64, u64) {
+    let cols = if t.cols < 1 { 1u64 } else { t.cols }
+    let col_w = width / cols.to_f64()
+    let row_h = 20.0
+    let r = start_row
+    loop {
+        if r >= t.rows { return (y - 6.0, t.rows) }
+        if y - row_h < bottom { return (y, r) }
+        for c in 0..cols {
+            let ix = r * cols + c
+            let cell = if ix < t.cells.len() { t.cells[ix].clone() } else { WCell { text: "" } }
+            let cx = x0 + c.to_f64() * col_w
+            let is_head = t.header && r == 0
+            if is_head { page_buf.push_str("0.69 0.12 0.18 rg ${format_decimal(cx, 1, true)} ${format_decimal(y - row_h, 1, true)} ${format_decimal(col_w, 1, true)} ${format_decimal(row_h, 1, true)} re f\n") }
+            page_buf.push_str("0.79 0.8 0.86 RG 0.7 w ${format_decimal(cx, 1, true)} ${format_decimal(y - row_h, 1, true)} ${format_decimal(col_w, 1, true)} ${format_decimal(row_h, 1, true)} re S\n")
+            let budget = ((col_w - 10.0) / 4.6).to_u64()
+            let txt = if cell.text.len() > budget { cell.text[0..budget].clone() } else { cell.text.clone() }
+            let font = if is_head || cell.bold { 2u64 } else { 1u64 }
+            let col = if is_head { "1 1 1" } else { "0.12 0.12 0.16" }
+            page_buf.push_str("BT /F${font} 9 Tf ${col} rg 1 0 0 1 ${format_decimal(cx + 4.0, 1, true)} ${format_decimal(y - row_h + 6.0, 1, true)} Tm (${pdf_literal_text(txt)}) Tj ET\n")
+        }
+        y -= row_h
+        r += 1
+    }
+}
+
 fn estimate_char_w(size: u64, font: u64) -> f64 {
     let factor = if font == 4 { 0.60 } else if font == 2 { 0.54 } else { 0.50 }
     size.to_f64() * factor
@@ -101,6 +127,23 @@ pub fn export_pdf(doc: WriterDoc) -> Vec<u8> {
     let num_counter: u64 = 0
 
     for p in doc.paragraphs {
+        if para_is_table(p) {
+            let mut_row = 0u64
+            loop {
+                if mut_row >= p.table.rows { break }
+                if y - 20.0 < 62.0 {
+                    pages.push(page_buf.to_str() ?? "")
+                    page_buf = std.bytes.Bytes.new()
+                    y = page_h - margin_x
+                }
+                let (ny, nr) = pdf_table_stream(mut page_buf, p.table, margin_x, mut y, content_w, 62.0, mut_row)
+                y = ny
+                if nr == mut_row { break }
+                mut_row = nr
+            }
+            y -= 8.0
+            continue
+        }
         let font: u64 = if p.style == "Code" { 4 } else if p.bold { 2 } else if p.italic { 3 } else { 1 }
         let sz = if p.size_pt < 8 { 8u64 } else if p.size_pt > 48 { 48u64 } else { p.size_pt }
         let is_bullet = p.list_kind == "bullet"

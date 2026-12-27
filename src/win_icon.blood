@@ -2,8 +2,13 @@ namespace office
 
 extern service WindowIcon {
     fn install() = "blood_office_install_window_icon"
+    fn set_dark(dark: i32) = "blood_office_set_dark_titlebar"
 }
 
 pub fn install_window_icon() needs { WindowIcon } {
     WindowIcon.install()
+}
+
+pub fn set_window_dark_mode(dark: bool) needs { WindowIcon } {
+    WindowIcon.set_dark(if dark { 1 } else { 0 })
 }

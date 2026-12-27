@@ -1,21 +1,21 @@
 namespace office
 
 fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
-    let rb = v.style(st_box(theme_ribbon(), 10.0, 6.0, 0.0))
+    let rb = v.style(st_box(theme_ribbon(s.dark_mode), 10.0, 6.0, 0.0))
     let cur = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].clone() } else { WPara {} }
     v.row("w-ribbon", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 6.0, align: .Center, style: rb }) { mut v =>
         let styles: [str; 8] = ["Normal", "Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "Quote", "Code"]
         let labels: [str; 8] = ["Normal", "Title", "Subtitle", "H1", "H2", "H3", "Quote", "Code"]
         for i in 0..8u64 {
-            tool_btn(mut v, "st-${i}", labels[i].clone(), cur.style == styles[i], .WStyle(styles[i].clone()))
+            tool_btn(mut v, s.dark_mode, "st-${i}", labels[i].clone(), cur.style == styles[i], .WStyle(styles[i].clone()))
         }
-        vsep(mut v, "vs1")
-        tool_btn(mut v, "wb", "B", cur.bold, .WToggleBold)
-        tool_btn(mut v, "wi", "I", cur.italic, .WToggleItalic)
-        tool_btn(mut v, "wu", "U", cur.underline, .WToggleUnderline)
-        tool_btn(mut v, "sz-", "A-", false, .WFontSizeStep(false))
-        tool_btn(mut v, "sz+", "A+", false, .WFontSizeStep(true))
-        vsep(mut v, "vs2")
+        vsep(mut v, s.dark_mode, "vs1")
+        tool_btn(mut v, s.dark_mode, "wb", "B", cur.bold, .WToggleBold)
+        tool_btn(mut v, s.dark_mode, "wi", "I", cur.italic, .WToggleItalic)
+        tool_btn(mut v, s.dark_mode, "wu", "U", cur.underline, .WToggleUnderline)
+        tool_btn(mut v, s.dark_mode, "sz-", "A-", false, .WFontSizeStep(false))
+        tool_btn(mut v, s.dark_mode, "sz+", "A+", false, .WFontSizeStep(true))
+        vsep(mut v, s.dark_mode, "vs2")
         let colors: [str; 5] = ["1E1E28", "B01E2E", "2B6CB0", "2F855A", "6B46C1"]
         for c in 0..5u64 {
             let picked = cur.color == colors[c]
@@ -29,14 +29,16 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
             })
             v.button_styled("wc-${c}", "●", cbtn, .WColor(colors[c].clone()))
         }
-        vsep(mut v, "vs3")
-        tool_btn(mut v, "wbul", "• List", cur.list_kind == "bullet", .WListToggle("bullet"))
-        tool_btn(mut v, "wnum", "1. List", cur.list_kind == "number", .WListToggle("number"))
-        vsep(mut v, "vs4")
-        tool_btn(mut v, "al-l", "Left", cur.align == "left", .WAlign("left"))
-        tool_btn(mut v, "al-c", "Center", cur.align == "center", .WAlign("center"))
-        tool_btn(mut v, "al-r", "Right", cur.align == "right", .WAlign("right"))
-        tool_btn(mut v, "al-j", "Justify", cur.align == "justify", .WAlign("justify"))
+        vsep(mut v, s.dark_mode, "vs3")
+        tool_btn(mut v, s.dark_mode, "wbul", "• List", cur.list_kind == "bullet", .WListToggle("bullet"))
+        tool_btn(mut v, s.dark_mode, "wnum", "1. List", cur.list_kind == "number", .WListToggle("number"))
+        vsep(mut v, s.dark_mode, "vs5")
+        tool_btn(mut v, s.dark_mode, "wtbl", "⊞ Table", para_is_table(cur), .WInsertTable)
+        vsep(mut v, s.dark_mode, "vs4")
+        tool_btn(mut v, s.dark_mode, "al-l", "Left", cur.align == "left", .WAlign("left"))
+        tool_btn(mut v, s.dark_mode, "al-c", "Center", cur.align == "center", .WAlign("center"))
+        tool_btn(mut v, s.dark_mode, "al-r", "Right", cur.align == "right", .WAlign("right"))
+        tool_btn(mut v, s.dark_mode, "al-j", "Justify", cur.align == "justify", .WAlign("justify"))
     }
 }
 
@@ -49,20 +51,70 @@ priv fn list_num_for(paras: Vec<WPara>, ix: u64) -> u64 {
     }
 }
 
-fn para_visual_color(p: WPara) -> u32 {
-    if p.color.is_empty() { 0x1E1E28u32 } else { parse_hex_color(p.color) }
+fn para_visual_color(p: WPara, dark: bool) -> u32 {
+    if p.color.is_empty() || (dark && (p.color == "1E1E28" || p.color == "16171F" || p.color == "000000")) { if dark { 0xF3F4F8u32 } else { 0x16171Fu32 } } else { parse_hex_color(p.color) }
+}
+
+priv fn draw_writer_page_table(mut v: ui.View<Msg>, s: State, ix: u64) {
+    if ix >= s.writer.paragraphs.len() { return }
+    let tb = s.writer.paragraphs[ix].table
+    let sel_cell = if s.w_sel == ix { s.w_cell } else { 999999u64 }
+    v.col("wt", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }) { mut v =>
+        v.on_click(.WSelect(ix))
+        for r in 0..tb.rows {
+            v.row("trow-${r}", ui.Box { w: .Fill, h: .Hug, gap: 0.0 }) { mut v =>
+                for c in 0..tb.cols {
+                    let cell_ix = r * tb.cols + c
+                    let is_head = tb.header && r == 0
+                    let is_sel = sel_cell == cell_ix
+                    let fill = if is_head { 0xB01E2Eu32 } else { if s.dark_mode { 0x101017u32 } else { 0xFFFFFFu32 } }
+                    let ink = if is_head { 0xFFFFFFu32 } else { if s.dark_mode { 0xF3F4F8u32 } else { 0x16171Fu32 } }
+                    let c_st = v.style(ui.Style {
+                        bg: .Some(ucol(if is_sel { if s.dark_mode { 0x261518u32 } else { 0xFBECEEu32 } } else { fill }))
+                        border_w: 1.0
+                        border: .Some(ucol(if is_head { 0xB01E2Eu32 } else { if s.dark_mode { 0x2A2A38u32 } else { 0xD8D9E2u32 } }))
+                        pad: ui.Insets.xy(7.0, 4.0)
+                        radius: 0.0
+                    })
+                    v.col("tc-${r}-${c}", ui.Box { w: .Fill, h: .Hug, align: .Start, style: c_st }) { mut v =>
+                        v.on_click(.WTableCell(ix, r, c))
+                        if is_sel {
+                            let fstyle = ui.Style {
+                                font: ui.Font.sized(11.0, if is_head || table_cell_bold(tb, r, c) { ui.FACE_BOLD } else { ui.FACE_REGULAR })
+                                color: .Some(ucol(ink))
+                                bg: .Some(ucol(if s.dark_mode { 0x16171Fu32 } else { 0xFFFDFDu32 }))
+                            }
+                            let fst = v.style(fstyle)
+                            let spec = ui.FieldSpec { w: .Fill, h: .Fixed(20.0), font: .Some(fstyle.font), style: fst }
+                            v.field("tedit", "Cell text", table_cell_text(tb, r, c), spec, { move txt => .WTableInput(txt) })
+                        } else {
+                            let tst = v.style(ui.Style {
+                                font: ui.Font.sized(11.0, if is_head || table_cell_bold(tb, r, c) { ui.FACE_BOLD } else { ui.FACE_REGULAR })
+                                color: .Some(ucol(ink))
+                                text_align: .Some(ui_text_align(table_cell_align(tb, r, c)))
+                            })
+                            let shown = table_cell_text(tb, r, c)
+                            let label = if shown.is_empty() { " " } else { shown }
+                            v.text_box("tcell", label, .Fill, .Hug, tst)
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
     if ix >= s.writer.paragraphs.len() { return }
     let p = s.writer.paragraphs[ix]
+    if para_is_table(p) { draw_writer_page_table(mut v, s, ix); return }
     let selected = s.w_sel == ix
     let face = if p.style == "Code" { ui.FACE_MONO } else if p.bold { ui.FACE_BOLD } else { ui.FACE_REGULAR }
     let font_sz = p.size_pt.to_f32()
-    let fg = para_visual_color(p)
+    let fg = para_visual_color(p, s.dark_mode)
     let pad_st = v.style(ui.Style {
         pad: ui.Insets.xy(10.0, if selected { 4.0 } else { 3.0 })
-        bg: .Some(ucol(if selected { 0xFBECEE } else { 0xFFFFFF }))
+        bg: .Some(ucol(if selected { if s.dark_mode { 0x261518u32 } else { 0xFBECEEu32 } } else { if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 } }))
         radius: 4.0
         border_w: if selected { 1.0 } else { 0.0 }
         border: .Some(ucol(0xF1B4BC))
@@ -78,7 +130,7 @@ fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
             let fstyle = ui.Style {
                 font: ui.Font.sized(font_sz, face)
                 color: .Some(ucol(fg))
-                bg: .Some(ucol(0xFFFDFD))
+                bg: .Some(ucol(if s.dark_mode { 0x16171Fu32 } else { 0xFFFDFDu32 }))
                 text_align: .Some(ui_text_align(p.align))
             }
             let fst = v.style(fstyle)
@@ -108,18 +160,22 @@ fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
 
 pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
     draw_writer_ribbon(mut v, s)
-    let body_bg = v.style(st_box(theme_bg(), 0.0, 0.0, 0.0))
+    let cur = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].clone() } else { WPara {} }
+    let body_bg = v.style(st_box(theme_bg(s.dark_mode), 0.0, 0.0, 0.0))
     v.row("w-body", ui.Box { w: .Fill, h: .Fill, style: body_bg }) { mut v =>
         // Left outline rail
-        let rail_st = v.style(st_box(theme_panel(), 12.0, 12.0, 0.0))
-        v.col("w-outline", ui.Box { w: .Fixed(200.0), h: .Fill, gap: 8.0, style: rail_st }) { mut v =>
-            lbl_b(mut v, "DOCUMENT OUTLINE", theme_text(), 11.5)
-            lbl(mut v, s.writer.title, theme_muted(), 11.0)
-            let scroll_st = v.style(st_box(theme_panel(), 0.0, 0.0, 0.0))
+        let rail_st = v.style(st_box(theme_panel(s.dark_mode), 12.0, 12.0, 0.0))
+        if s.sidebar_open { v.col("w-outline", ui.Box { w: .Fixed(200.0), h: .Fill, gap: 8.0, style: rail_st }) { mut v =>
+            lbl_b(mut v, "DOCUMENT OUTLINE", theme_text(s.dark_mode), 11.5)
+            lbl(mut v, s.writer.title, theme_muted(s.dark_mode), 11.0)
+            let scroll_st = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
             v.scroll("w-out-scroll", ui.Box { w: .Fill, h: .Fill, gap: 4.0, style: scroll_st }) { mut v =>
                 for i in 0..s.writer.paragraphs.len() {
                     let p = s.writer.paragraphs[i]
-                    if p.style != "Normal" || i == s.w_sel {
+                    if para_is_table(p) {
+                        let label = "⊞ Table (${p.table.rows}×${p.table.cols})"
+                        sec_btn(mut v, s.dark_mode, "out-${i}", label, .WSelect(i))
+                    } else if p.style != "Normal" || i == s.w_sel {
                         let prefix = match p.style {
                             "Title" => "◆ "
                             "Heading 1" => "H1 "
@@ -129,19 +185,20 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
                             _ => "  "
                         }
                         let label = "${prefix}${p.text}"
-                        sec_btn(mut v, "out-${i}", label, .WSelect(i))
+                        sec_btn(mut v, s.dark_mode, "out-${i}", label, .WSelect(i))
                     }
                 }
             }
         }
+        }
 
         // Center page desk
-        let desk_st = v.style(st_box(theme_desk(), 20.0, 18.0, 0.0))
+        let desk_st = v.style(st_box(theme_desk(s.dark_mode), 20.0, 18.0, 0.0))
         v.col("w-desk", ui.Box { w: .Fill, h: .Fill, style: desk_st }) { mut v =>
-            let scroll_st = v.style(st_box(theme_desk(), 0.0, 0.0, 0.0))
-            v.scroll("w-page-scroll", ui.Box { w: .Fill, h: .Fill, style: scroll_st }) { mut v =>
+            let scroll_st = v.style(st_box(theme_desk(s.dark_mode), 0.0, 0.0, 0.0))
+            v.scroll("w-page-scroll", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets.xy(24.0, 20.0), style: scroll_st }) { mut v =>
                 let page_st = v.style(ui.Style {
-                    bg: .Some(ucol(0xFFFFFFu32))
+                    bg: .Some(ucol(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }))
                     pad: ui.Insets.xy(54.0, 46.0)
                     radius: 3.0
                     border_w: 1.0
@@ -150,7 +207,7 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
                     shadow_blur: 18.0
                     shadow_dy: 4.0
                 })
-                v.col("w-page", ui.Box { w: .Fixed(760.0), h: .Hug, gap: 8.0, style: page_st }) { mut v =>
+                v.col("w-page", ui.Box { w: .Fixed(816.0), h: .Hug, min_h: 1056.0, gap: 8.0, style: page_st }) { mut v =>
                     let page_num = s.w_sel / 28 + 1
                     lbl(mut v, "Blood Office Writer  •  Page ${page_num}  •  A4", 0x8A8F9Cu32, 10.5)
                     for i in 0..s.writer.paragraphs.len() {
@@ -161,24 +218,41 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
         }
 
         // Right inspector
-        let insp_st = v.style(st_box(theme_panel(), 12.0, 12.0, 0.0))
+        let insp_st = v.style(st_box(theme_panel(s.dark_mode), 12.0, 12.0, 0.0))
         v.col("w-insp", ui.Box { w: .Fixed(248.0), h: .Fill, gap: 8.0, style: insp_st }) { mut v =>
-            lbl_b(mut v, "INSPECTOR", theme_text(), 11.5)
-            lbl(mut v, "Paragraph ${s.w_sel + 1} of ${s.writer.paragraphs.len()}", theme_muted(), 11.0)
-            lbl_b(mut v, "Structure", theme_text(), 12.0)
-            let r1 = v.style(st_box(theme_panel(), 0.0, 0.0, 0.0))
+            lbl_b(mut v, "INSPECTOR", theme_text(s.dark_mode), 11.5)
+            lbl(mut v, "Paragraph ${s.w_sel + 1} of ${s.writer.paragraphs.len()}", theme_muted(s.dark_mode), 11.0)
+            lbl_b(mut v, "Structure", theme_text(s.dark_mode), 12.0)
+            let r1 = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
             v.row("w-row-actions", ui.Box { w: .Fill, gap: 5.0, style: r1 }) { mut v =>
-                sec_btn(mut v, "w-up", "↑ Up", .WMoveUp)
-                sec_btn(mut v, "w-dn", "↓ Down", .WMoveDown)
+                sec_btn(mut v, s.dark_mode, "w-up", "↑ Up", .WMoveUp)
+                sec_btn(mut v, s.dark_mode, "w-dn", "↓ Down", .WMoveDown)
             }
             v.row("w-row-actions2", ui.Box { w: .Fill, gap: 5.0, style: r1 }) { mut v =>
                 prim_btn(mut v, "w-ins", "+ Below", .WInsertBelow)
-                sec_btn(mut v, "w-del", "Delete", .WDelete)
+                sec_btn(mut v, s.dark_mode, "w-del", "Delete", .WDelete)
             }
-            lbl_b(mut v, "Text Color", theme_text(), 12.0)
+            if para_is_table(cur) {
+                lbl_b(mut v, "Table", theme_text(s.dark_mode), 12.0)
+                lbl(mut v, "${cur.table.rows} rows × ${cur.table.cols} columns — cell ${s.w_cell + 1}", theme_muted(s.dark_mode), 11.0)
+                v.row("w-tbl-r", ui.Box { w: .Fill, gap: 5.0, style: r1 }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "t-r+", "+ Row", .WTableRows(1))
+                    sec_btn(mut v, s.dark_mode, "t-r-", "- Row", .WTableRows(-1))
+                }
+                v.row("w-tbl-c", ui.Box { w: .Fill, gap: 5.0, style: r1 }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "t-c+", "+ Col", .WTableCols(1))
+                    sec_btn(mut v, s.dark_mode, "t-c-", "- Col", .WTableCols(-1))
+                }
+                v.row("w-tbl-h", ui.Box { w: .Fill, gap: 5.0, style: r1 }) { mut v =>
+                    tool_btn(mut v, s.dark_mode, "t-hdr", "Header Row", cur.table.header, .WTableHeader)
+                    sec_btn(mut v, s.dark_mode, "t-del", "Delete Table", .WTableDelete)
+                }
+                lbl(mut v, "Cells export to Word tables, PDF grids, and Markdown pipes.", theme_muted(s.dark_mode), 10.5)
+            }
+            lbl_b(mut v, "Text Color", theme_text(s.dark_mode), 12.0)
             let swatches: [str; 6] = ["1E1E28", "B01E2E", "D62839", "2B6CB0", "2F855A", "6B46C1"]
             let cur_color = if s.w_sel < s.writer.paragraphs.len() { s.writer.paragraphs[s.w_sel].color.clone() } else { "" }
-            let sw_st = v.style(st_box(theme_panel(), 0.0, 0.0, 0.0))
+            let sw_st = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
             v.row("w-swatches", ui.Box { w: .Fill, gap: 5.0, style: sw_st }) { mut v =>
                 for si in 0..6u64 {
                     let picked = cur_color == swatches[si]
@@ -186,7 +260,7 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
                         bg: .Some(ucol(parse_hex_color(swatches[si].clone())))
                         hover_bg: .Some(ucol(0xF2F3F7u32))
                         border_w: if picked { 2.0 } else { 1.0 }
-                        border: .Some(ucol(if picked { 0xFFFFFFu32 } else { theme_border() }))
+                        border: .Some(ucol(if picked { 0xFFFFFFu32 } else { theme_border(s.dark_mode) }))
                         color: .Some(ucol(0xFFFFFFu32))
                         radius: 6.0
                         pad: ui.Insets.xy(9.0, 4.0)
@@ -194,26 +268,26 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
                     v.button_styled("sw-${si}", "■", sst, .WColor(swatches[si].clone()))
                 }
             }
-            lbl_b(mut v, "Find & Replace", theme_text(), 12.0)
-            let fst = st_field(theme_input(), theme_text())
+            lbl_b(mut v, "Find & Replace", theme_text(s.dark_mode), 12.0)
+            let fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
             let fsid = v.style(fst)
             let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
             v.field("w-find-f", "Find text", s.w_find, fspec, { move t => .WFindInput(t) })
             v.field("w-repl-f", "Replace with", s.w_repl, fspec, { move t => .WReplInput(t) })
             let matches = writer_find_paragraphs(s.writer, s.w_find).len()
             let mtxt = if s.w_find.is_empty() { "" } else { "${matches} paragraph(s) match" }
-            lbl(mut v, mtxt, theme_muted(), 10.5)
+            lbl(mut v, mtxt, theme_muted(s.dark_mode), 10.5)
             v.row("w-find-btns", ui.Box { w: .Fill, gap: 6.0, style: sw_st }) { mut v =>
-                sec_btn(mut v, "w-fnext", "Find Next", .WFindNext)
-                sec_btn(mut v, "w-fone", "Replace", .WReplaceOne)
+                sec_btn(mut v, s.dark_mode, "w-fnext", "Find Next", .WFindNext)
+                sec_btn(mut v, s.dark_mode, "w-fone", "Replace", .WReplaceOne)
                 prim_btn(mut v, "w-fall", "All", .WReplaceAll)
             }
             v.space()
-            lbl_b(mut v, "Statistics", theme_text(), 12.0)
-            lbl(mut v, "Words: ${word_count(s.writer)}", theme_text(), 12.0)
-            lbl(mut v, "Characters: ${char_count(s.writer)}", theme_text(), 12.0)
-            lbl(mut v, "Paragraphs: ${s.writer.paragraphs.len()}", theme_text(), 12.0)
-            lbl(mut v, "Estimated pages: ${s.writer.paragraphs.len() / 28 + 1}", theme_muted(), 11.0)
+            lbl_b(mut v, "Statistics", theme_text(s.dark_mode), 12.0)
+            lbl(mut v, "Words: ${word_count(s.writer)}", theme_text(s.dark_mode), 12.0)
+            lbl(mut v, "Characters: ${char_count(s.writer)}", theme_text(s.dark_mode), 12.0)
+            lbl(mut v, "Paragraphs: ${s.writer.paragraphs.len()}", theme_text(s.dark_mode), 12.0)
+            lbl(mut v, "Estimated pages: ${s.writer.paragraphs.len() / 28 + 1}", theme_muted(s.dark_mode), 11.0)
         }
     }
 }
