@@ -358,3 +358,27 @@ test "apply_ui_msg calc data tools dedup text to columns and pivot" {
     assert s.calc.sheets.len() == before + 1
     assert s.calc.sheets[s.calc.active].name == "Pivot"
 }
+
+test "apply_ui_msg slide shape group table and group move" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .ShapeAddTable)
+    let shapes = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone())
+    let last = shapes[shapes.len() - 1]
+    assert last.kind == "table"
+    assert last.rows == 2 && last.cols == 3
+    assert last.cells.len() == 6
+    apply_ui_msg(mut s, .ShapeSelect(2))
+    apply_ui_msg(mut s, .ShapeToggle(3))
+    apply_ui_msg(mut s, .ShapeGroup)
+    let sl = s.slides.slides[s.slides.active].clone()
+    let g2 = shape_by_id(sl.clone(), s.slides.size.clone(), 2).group
+    let g3 = shape_by_id(sl, s.slides.size.clone(), 3).group
+    assert g2 > 0 && g2 == g3
+    apply_ui_msg(mut s, .ShapeSelect(2))
+    let before_x = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 3).x
+    apply_ui_msg(mut s, .ShapeMove(1, 0))
+    let after_x = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 3).x
+    assert after_x > before_x
+    apply_ui_msg(mut s, .ShapeUngroup)
+    assert shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 2).group == 0
+}

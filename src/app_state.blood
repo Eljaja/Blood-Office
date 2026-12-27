@@ -199,6 +199,10 @@ pub enum Msg {
     ShapeDelete
     ShapeDuplicate
     ShapeAddText
+    ShapeGroup
+    ShapeUngroup
+    ShapeAddTable
+    ShapeAddPicture
     STitleInput(str)
     SSubtitleInput(str)
     SBodyLineInput(u64, str)
@@ -1152,6 +1156,34 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 if before > 0 { s.status = "Shape duplicated." }
             }
         }
+        .ShapeGroup => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() >= 2 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_group(sl, s.slides.size.clone(), s.shape_sel.clone())
+                s.s_dirty = true
+                s.status = "Shapes grouped."
+            }
+        }
+        .ShapeUngroup => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_ungroup(sl, s.slides.size.clone(), s.shape_sel.clone())
+                s.s_dirty = true
+                s.status = "Shapes ungrouped."
+            }
+        }
+        .ShapeAddTable => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_add_table(sl, s.slides.size.clone(), 2, 3)
+                s.s_dirty = true
+                s.status = "Table inserted."
+            }
+        }
+        .ShapeAddPicture => {}
         .ShapeAddText => {
             if s.slides.active < s.slides.slides.len() {
                 s_snapshot(mut s)

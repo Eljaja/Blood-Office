@@ -155,6 +155,39 @@ pub fn open_active_from(mut s: State, path: str) -> bool needs { std.sys.Fs } {
     }
 }
 
+fn read_picture_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError } {
+    let raw = std.sys.Fs.read(path)?
+    if raw.is_empty() { return false }
+    if s.slides.active < s.slides.slides.len() {
+        let sl = s.slides.slides[s.slides.active].clone()
+        s.slides.slides[s.slides.active] = shape_add_picture(sl, s.slides.size.clone(), path.clone(), raw)
+        s.s_dirty = true
+    }
+    true
+}
+
+pub fn add_picture_dialog(mut s: State) needs { std.sys.Fs, ui.desktop.Host } {
+    let opts = ui.desktop.OpenFileOptions {
+        title: .Some("Insert picture into slide")
+        prompt: .Some("Insert")
+        allows_multiple: false
+        allowed_extensions: ["png", "jpg", "jpeg", "gif"]
+    }
+    let picked: Option<Vec<str>> = ui.desktop.open_files(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
+    if picked is .Some(paths) {
+        if paths.len() > 0 {
+            let path = paths[0].clone()
+            if read_picture_impl(mut s, path.clone()) catch { std.sys.IoError { .. } => false } {
+                s.status = "Picture inserted from ${path}."
+            } else {
+                s.status = "Could not read ${path}."
+            }
+        }
+    } else {
+        s.status = "Insert picture cancelled."
+    }
+}
+
 pub fn handle_file_action(mut s: State, action: FileAction) needs { std.sys.Fs, ui.desktop.Host } {
     if action is FileAction.Open {
         let opts = ui.desktop.OpenFileOptions {

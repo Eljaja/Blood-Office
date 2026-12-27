@@ -40,6 +40,28 @@ pub fn xml_text_content(buf: [u8], t: xml.Token) -> str {
     xml.decode(t.content(buf))
 }
 
+pub struct ZipEntryBytes {
+    pub path: str = ""
+    pub data: Vec<u8> = []
+}
+
+pub fn zip_write_text_and_bytes(texts: Vec<ZipEntryText>, bins: Vec<ZipEntryBytes>) -> Vec<u8> fails { OError } {
+    let arch = zip.Archive.new()
+    for item in texts {
+        arch.put(item.path, std.bytes.of_str(item.text), .Deflated) catch { _ =>
+            fail OError.Invalid { message: "Failed to compress OpenXML part ${item.path}" }
+        }
+    }
+    for bin in bins {
+        let buf = std.bytes.Bytes.new()
+        buf.push_bytes(bin.data.view_of())
+        arch.put(bin.path, buf.view_of(), .Deflated) catch { _ =>
+            fail OError.Invalid { message: "Failed to compress media part ${bin.path}" }
+        }
+    }
+    zip.Archive.to_bytes(arch)
+}
+
 pub fn zip_write_text_entries(items: Vec<ZipEntryText>) -> Vec<u8> fails { OError } {
     let arch = zip.Archive.new()
     for item in items {

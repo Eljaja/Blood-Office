@@ -272,3 +272,23 @@ Landed in 0.8.0:
 | Spelling / thesaurus / translate | **BLOCKED** | No local dictionary or translation data ships with the repo. |
 | OMML equations, SmartArt auto-layout | **BLOCKED** | Equation text stays plain text; no SmartArt layout engine. |
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |
+
+## v0.9.0 port status
+
+Landed in 0.9.0:
+
+- Slides: picture shapes with embedded media parts, table shapes (DrawingML tables), group containers with group/ungroup and group-aware transforms; PPTX round trip for all three.
+- Toolchain: the repo is pinned to Blood 0.0.25.
+
+### Still deferred or blocked after v0.9.0
+
+| Feature | Status | Notes |
+|---|---|---|
+| Painting pictures and tables on the D3D slide canvas | **DEFERRED** | `ui` exposes `View.image` + `ui.Window.upload_image`, but the app shell does not decode PNG/JPEG into RGBA or hold a window image store, so pictures/tables round-trip in the model and PPTX and list in the inspector without being drawn on the canvas. |
+| On-canvas handles / drag-move / drag-resize / drag-rotate | **BLOCKED** | `ui.Box` is flex-only with no absolute positioning or pointer-coordinate events; geometry edits go through the inspector and model. |
+| Nested groups, group scaling, picture crop mode applied on export | **DEFERRED** | Groups are a flat id; crop mode is stored but PPTX export uses stretch fill. |
+| Excel PivotTable cache, slicers, timeline | **BLOCKED** | Native pivot summary sheets only; Excel pivot cache XML is not written. |
+| Data Validation, Consolidate, Subtotals, row Group/Ungroup, Flash Fill, What-If | **DEFERRED** | Not implemented; Data ribbon covers sort, row insert/delete, Remove Duplicates, Text to Columns and Pivot Summary. |
+| Presenter View, narration/rehearse recording, freehand ink | **BLOCKED** | No second present window surface, audio capture or pointer-path events in `ui`. |
+| Spelling / thesaurus / translate, OMML equations, SmartArt auto-layout | **BLOCKED** | No local dictionary/translation data or layout engine. |
+| Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |

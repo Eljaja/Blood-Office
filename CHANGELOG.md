@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-27
+
+### Added
+
+- **Slides picture shapes:** `Shape` gains `src`, `data` (embedded bytes) and `crop`; Insert -> Pictures opens the native picker, reads the file and adds a picture shape; PPTX export writes real `p:pic` elements, media parts under `ppt/media/`, per-slide image relationships and png/jpeg/gif content types; import resolves `r:embed` back to the media bytes and geometry.
+- **Slides table shapes:** `rows`, `cols`, `cells` (row-major) and `header` on `Shape`; Insert -> Table inserts a 2x3 table; PPTX export writes a DrawingML `a:tbl` inside `p:graphicFrame` (grid columns, row heights, header bold) and import parses it back.
+- **Slides group containers:** shapes carry a `group` id; group/ungroup operations assign and clear it; move, resize, rotate and delete expand a selection to the whole group; PPTX wraps grouped shapes in `p:grpSp` and parses the group id back.
+- **Shape helpers:** `slide_pictures`, `image_ext`, `shape_expand_groups`, `shape_add_picture`, `shape_add_table`, `shape_set_cell`.
+- **OPC writer:** `zip_write_text_and_bytes` supports binary media parts alongside XML parts.
+
+### Changed
+
+- **Version:** bumped to `0.9.0`; toolchain pinned to Blood `0.0.25`.
+
+### Tests
+
+- VM suite is now 77 tests (was 75): picture, table and group PPTX round trip plus grouped-shape state operations.
+
+### Notes
+
+- Pictures and tables round-trip in the model and PPTX and appear in the inspector shape list, but they are not yet painted on the D3D slide canvas (image upload/decode plumbing is not wired); see `GAP_ANALYSIS.md`.
 ### Changed
 
 - **Toolchain:** upgraded Blood from `0.0.22` to `0.0.25` (`package.blood`, `package.lock`, CI `BLOOD_VERSION`, installer docs, `--version` output, README, translations, project site, badges, and OG card). `blood check`, `blood lint src/`, and the 75-test VM suite pass on 0.0.25.

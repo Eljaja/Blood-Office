@@ -331,6 +331,8 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
             tool_btn(mut v, s.dark_mode, "si-bl", "Blank", false, .SlideInsertLayout("blank"))
             vsep(mut v, s.dark_mode, "sivs1")
             sec_btn(mut v, s.dark_mode, "si-textbox", "Text Box", .ShapeAddText)
+            sec_btn(mut v, s.dark_mode, "si-picture", "Pictures", .ShapeAddPicture)
+            sec_btn(mut v, s.dark_mode, "si-table", "Table", .ShapeAddTable)
         } else {
         lbl_b(mut v, "+ Insert:", theme_muted(s.dark_mode), 11.5)
         tool_btn(mut v, s.dark_mode, "s-new-tc", "Title+Body", false, .SlideInsertLayout("title_content"))
@@ -470,6 +472,10 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                 v.row("shp-xf2", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
                     sec_btn(mut v, s.dark_mode, "shp-del", "Delete", .ShapeDelete)
                     sec_btn(mut v, s.dark_mode, "shp-clr", "Deselect", .ShapeClear)
+                }
+                v.row("shp-grp", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-group", "Group", .ShapeGroup)
+                    sec_btn(mut v, s.dark_mode, "shp-ungroup", "Ungroup", .ShapeUngroup)
                 }
             }
             if s.shape_sel.len() > 0 {

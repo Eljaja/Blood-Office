@@ -39,6 +39,14 @@ pub struct Shape {
     pub anim_start: str = "on_click"
     pub anim_dur: f64 = 0.5
     pub anim_delay: f64 = 0.0
+    pub group: u64 = 0
+    pub src: str = ""
+    pub data: Vec<u8> = []
+    pub crop: str = "fit"
+    pub rows: u64 = 0
+    pub cols: u64 = 0
+    pub cells: Vec<str> = []
+    pub header: bool = true
 }
 
 @derive(std.Json, Eq)
@@ -304,8 +312,9 @@ pub fn shape_anim_delay_step(sl: Slide, size: str, id: u64, delta: f64) -> Slide
 
 pub fn shape_move(sl: Slide, size: str, ids: Vec<u64>, dx: f64, dy: f64) -> Slide {
     let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
     for i in 0..out.shapes.len() {
-        if shape_id_selected(ids, out.shapes[i].id) {
+        if shape_id_selected(targets, out.shapes[i].id) {
             out.shapes[i].x = out.shapes[i].x + dx
             out.shapes[i].y = out.shapes[i].y + dy
         }
@@ -315,8 +324,9 @@ pub fn shape_move(sl: Slide, size: str, ids: Vec<u64>, dx: f64, dy: f64) -> Slid
 
 pub fn shape_resize(sl: Slide, size: str, ids: Vec<u64>, dw: f64, dh: f64) -> Slide {
     let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
     for i in 0..out.shapes.len() {
-        if shape_id_selected(ids, out.shapes[i].id) {
+        if shape_id_selected(targets, out.shapes[i].id) {
             let nw = out.shapes[i].w + dw
             let nh = out.shapes[i].h + dh
             out.shapes[i].w = if nw < 12.0 { 12.0 } else { nw }
@@ -328,8 +338,9 @@ pub fn shape_resize(sl: Slide, size: str, ids: Vec<u64>, dw: f64, dh: f64) -> Sl
 
 pub fn shape_rotate(sl: Slide, size: str, ids: Vec<u64>, delta: f64) -> Slide {
     let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
     for i in 0..out.shapes.len() {
-        if shape_id_selected(ids, out.shapes[i].id) {
+        if shape_id_selected(targets, out.shapes[i].id) {
             let nr = out.shapes[i].rot + delta
             out.shapes[i].rot = if nr >= 360.0 { nr - 360.0 } else { if nr < 0.0 { nr + 360.0 } else { nr } }
         }
@@ -455,9 +466,10 @@ pub fn shape_distribute(sl: Slide, size: str, ids: Vec<u64>, horizontal: bool) -
 
 pub fn shape_delete(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
     let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
     let keep: Vec<Shape> = []
     for i in 0..out.shapes.len() {
-        if !shape_id_selected(ids, out.shapes[i].id) { keep.push(out.shapes[i].clone()) }
+        if !shape_id_selected(targets, out.shapes[i].id) { keep.push(out.shapes[i].clone()) }
     }
     out.shapes = keep
     out
@@ -490,6 +502,84 @@ pub fn shape_by_id(sl: Slide, size: str, id: u64) -> Shape {
         if shapes[i].id == id { return shapes[i].clone() }
     }
     Shape {}
+}
+
+
+/// Expands a selection so that any grouped shape pulls in the rest of its group.
+pub fn shape_expand_groups(sl: Slide, ids: Vec<u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let gids: Vec<u64> = []
+    for i in 0..sl.shapes.len() {
+        let sh = sl.shapes[i]
+        if shape_id_selected(ids, sh.id) && sh.group > 0 && !shape_id_selected(gids, sh.group) { gids.push(sh.group) }
+    }
+    for i in 0..sl.shapes.len() {
+        let sh = sl.shapes[i]
+        if shape_id_selected(ids, sh.id) { out.push(sh.id) }
+        else if sh.group > 0 && shape_id_selected(gids, sh.group) { out.push(sh.id) }
+    }
+    out
+}
+
+pub fn shape_group(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() < 2 { return out }
+    let mut_top = 0u64
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].group > mut_top { mut_top = out.shapes[i].group }
+    }
+    let new_gid = mut_top + 1
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i].id) { out.shapes[i].group = new_gid }
+    }
+    out
+}
+
+pub fn shape_ungroup(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let gids: Vec<u64> = []
+    for i in 0..out.shapes.len() {
+        let sh = out.shapes[i]
+        if shape_id_selected(ids, sh.id) && sh.group > 0 && !shape_id_selected(gids, sh.group) { gids.push(sh.group) }
+    }
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].group > 0 && shape_id_selected(gids, out.shapes[i].group) { out.shapes[i].group = 0 }
+    }
+    out
+}
+
+pub fn shape_add_picture(sl: Slide, size: str, src: str, data: Vec<u8>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    out.shapes.push(Shape { id: fresh, kind: "picture", x: 260.0, y: 140.0, w: 400.0, h: 225.0, src: src.clone(), data: data.clone(), crop: "fit" })
+    out
+}
+
+pub fn shape_add_table(sl: Slide, size: str, rows: u64, cols: u64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    let n_rows = if rows < 1 { 1u64 } else { if rows > 12 { 12u64 } else { rows } }
+    let n_cols = if cols < 1 { 1u64 } else { if cols > 8 { 8u64 } else { cols } }
+    let filled: Vec<str> = []
+    for r in 0..n_rows {
+        for c in 0..n_cols {
+            filled.push(if r == 0 { "Column ${c + 1}" } else { "Cell ${r + 1},${c + 1}" })
+        }
+    }
+    out.shapes.push(Shape { id: fresh, kind: "table", x: 180.0, y: 160.0, w: 560.0, h: 40.0 + 28.0 * n_rows.to_f64(), rows: n_rows, cols: n_cols, cells: filled, header: true })
+    out
+}
+
+pub fn shape_set_cell(sl: Slide, size: str, id: u64, row: u64, col: u64, text: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id && out.shapes[i].kind == "table" {
+            let cols = out.shapes[i].cols
+            let at = row * cols + col
+            if at < out.shapes[i].cells.len() { out.shapes[i].cells[at] = text.clone() }
+        }
+    }
+    out
 }
 
 pub fn shape_sync_text(sl: Slide, size: str) -> Slide {

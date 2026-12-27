@@ -405,3 +405,39 @@ test "pptx roundtrip preserves per-shape animation targets and geometry" {
     assert sh[1].x > 190.0 && sh[1].x < 210.0
     assert sh[1].w > 290.0 && sh[1].w < 310.0
 }
+
+test "pptx roundtrip preserves picture table and group shapes" {
+    let png: Vec<u8> = [0x89u8, 0x50u8, 0x4Eu8, 0x47u8, 0x0Du8, 0x0Au8, 0x1Au8, 0x0Au8, 1u8, 2u8, 3u8, 4u8]
+    let pic = Shape { id: 10, kind: "picture", x: 100.0, y: 80.0, w: 200.0, h: 120.0, data: png }
+    let tbl = Shape { id: 11, kind: "table", x: 50.0, y: 300.0, w: 400.0, h: 90.0, rows: 2, cols: 2, cells: ["H1", "H2", "A", "B"], header: true }
+    let a = Shape { id: 12, kind: "text", x: 10.0, y: 10.0, w: 100.0, h: 40.0, text: "A", group: 1 }
+    let b = Shape { id: 13, kind: "text", x: 10.0, y: 60.0, w: 100.0, h: 40.0, text: "B", group: 1 }
+    let d = Deck { title: "Mix", slides: [Slide { title: "Mix", shapes: [pic, tbl, a, b] }] }
+    let bytes = export_pptx(d)?
+    let back = import_pptx(bytes)?
+    let shapes = back.slides[0].shapes
+    assert shapes.len() == 4
+    let seen_pic = false
+    let seen_tbl = false
+    let seen_grp = 0u64
+    for sh in shapes {
+        if sh.id == 10 {
+            seen_pic = true
+            assert sh.kind == "picture"
+            assert sh.data.len() == 12
+            assert sh.x > 95.0 && sh.x < 105.0
+        }
+        if sh.id == 11 {
+            seen_tbl = true
+            assert sh.kind == "table"
+            assert sh.rows == 2 && sh.cols == 2
+            assert sh.cells.len() == 4
+            assert sh.cells[0] == "H1"
+            assert sh.cells[3] == "B"
+        }
+        if sh.group > 0 { seen_grp += 1 }
+    }
+    assert seen_pic
+    assert seen_tbl
+    assert seen_grp == 2
+}

@@ -291,6 +291,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
     set_window_dark_mode(s.dark_mode)
     match move msg {
         .WinClose => { cmds.quit() }
+        .ShapeAddPicture => { add_picture_dialog(mut s) }
         .WinMaximize => { cmds.fullscreen() }
         .OpenDialog => handle_file_action(mut s, FileAction.Open)
         .Save => {
