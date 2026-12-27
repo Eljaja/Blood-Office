@@ -395,6 +395,7 @@ fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.En
     st.presenting = present_mode
     let args = std.os.args()
     for a in args { if a == "--headless-render" { st.headless = true } }
+    for a in args { if a == "--demo-slides" { st.slides = deck_showcase() } }
     if std.sys.Env.var("BLOOD_OFFICE_ABOUT") is .Some(_) { st.modal = "about" }
     st
 }
