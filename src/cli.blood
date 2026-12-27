@@ -191,7 +191,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office slides audit <file>             Report empty titles, long bodies, and missing notes\n  blood-office create doc|sheet|slides <out>   Create a blank document, spreadsheet, or deck\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
@@ -386,6 +386,12 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
     if a0 == "slides" && args.len() >= 2 && args[1] == "replace" {
         return .Some(slides_replace_cmd(args)?)
     }
+    if a0 == "slides" && args.len() >= 2 && args[1] == "audit" {
+        return .Some(slides_audit_cmd(args)?)
+    }
+    if a0 == "create" {
+        return .Some(create_cmd(args)?)
+    }
     if a0 == "mcp" {
         return .Some(mcp_serve())
     }
@@ -544,4 +550,60 @@ priv fn slides_replace_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Std
     save_deck_any(ext, path, deck)?
     cli_out("{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}\n")?
     0u8
+}
+
+priv fn slides_audit_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    let path = cmd_path(args, 2)
+    if path.is_empty() {
+        cli_out("slides audit requires <file>\n")?
+        return 2u8
+    }
+    let raw = std.sys.Fs.read(path)?
+    let ext = file_ext_lower(path)
+    let deck = load_deck_any(ext, raw)?
+    let n = deck.slides.len()
+    let issues = deck_audit_issues(deck)
+    let parts: Vec<str> = []
+    for it in issues { parts.push("\"${json_escape(it)}\"" ) }
+    let joined = std.text.join(parts, ",")
+    cli_out("{\"ok\":true,\"file\":\"${json_escape(path)}\",\"slides\":${n},\"issues\":[${joined}]}\n")?
+    0u8
+}
+
+priv fn create_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    if args.len() < 3 {
+        cli_out("usage: blood-office create doc|sheet|slides <out> [title]\n")?
+        return 2u8
+    }
+    let kind = args[1]
+    let out = args[2]
+    let title = if args.len() > 3 { args[3].clone() } else { path_stem(out).clone() }
+    let ext = file_ext_lower(out)
+    if kind == "doc" {
+        let doc = writer_blank(title.clone())
+        if ext == "docx" { std.sys.Fs.write(out, export_docx(doc)?)? }
+        else if ext == "pdf" { std.sys.Fs.write(out, export_pdf(doc))? }
+        else if ext == "md" { std.sys.write_text(out, writer_to_markdown(doc))? }
+        else if ext == "txt" { std.sys.write_text(out, writer_plain_text(doc))? }
+        else { std.sys.write_text(out, writer_to_json(doc))? }
+        cli_out("Created ${out}\n")?
+        return 0u8
+    }
+    if kind == "sheet" {
+        let book = calc_blank(title.clone())
+        if ext == "xlsx" { std.sys.Fs.write(out, export_xlsx(book)?)? }
+        else if ext == "csv" { std.sys.write_text(out, export_sheet_csv(book, 0, ','))? }
+        else { std.sys.write_text(out, calc_to_json(book))? }
+        cli_out("Created ${out}\n")?
+        return 0u8
+    }
+    if kind == "slides" {
+        let deck = deck_blank(title.clone())
+        if ext == "pptx" { std.sys.Fs.write(out, export_pptx(deck)?)? }
+        else { std.sys.write_text(out, deck_to_json(deck))? }
+        cli_out("Created ${out}\n")?
+        return 0u8
+    }
+    cli_out("Unknown kind ${kind} — use doc, sheet, or slides\n")?
+    2u8
 }

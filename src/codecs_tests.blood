@@ -329,3 +329,11 @@ test "xlsx export writes chart parts for native charts" {
     let sheet_xml = zip_read_text(zip.Archive.from_bytes(bytes)?, "xl/worksheets/sheet1.xml")
     assert sheet_xml.contains("<drawing r:id=\"rId1\"/>")
 }
+
+test "deck audit flags empty titles and missing notes" {
+    let deck = Deck { slides: [Slide { title: "Good", body: "x", notes: "note" }, Slide { title: "", body: "y", notes: "" }] }
+    let issues = deck_audit_issues(deck)
+    assert issues.len() == 2
+    assert issues[0].contains("slide 2: empty title")
+    assert issues[1].contains("slide 2: missing speaker notes")
+}

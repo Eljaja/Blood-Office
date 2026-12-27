@@ -123,3 +123,15 @@ pub fn body_bullets(body: str) -> Vec<str> {
     }
     out
 }
+
+/// Lightweight lint over a deck: empty slide titles, over-long bodies, missing notes.
+pub fn deck_audit_issues(deck: Deck) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..deck.slides.len() {
+        let sl = deck.slides[i]
+        if sl.title.trim().is_empty() { out.push("slide ${i + 1}: empty title") }
+        if sl.body.len() > 400 { out.push("slide ${i + 1}: body over 400 characters") }
+        if sl.notes.trim().is_empty() { out.push("slide ${i + 1}: missing speaker notes") }
+    }
+    out
+}
