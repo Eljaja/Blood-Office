@@ -206,3 +206,22 @@ is research-scale in pure Blood and would not fit the current codec architecture
   Excalidraw) each are their own codec.
 - **What a real path would need:** a `src/board*.blood` scene model, a canvas renderer,
   and per-format importers/exporters. Deferred; not attempted in this batch.
+
+## v0.7.0 port status (Calc / Writer / Slides)
+
+Landed in 0.7.0 (pure Blood, all VM-tested):
+
+- **Slides:** 11-tab ribbon, transitions (14 presets, duration, advance timing, apply to all), animations (9 presets, start mode, duration, delay), eight themes, 16:9 / 4:3 size, slide sorter and outline views, notes toggle, hidden flag, PPTX `<p:transition>` + `<p:timing>` round trip.
+- **Calc:** 7-tab ribbon, editable Name Box, cancel/enter around the fx bar, sheet stats in the status bar, gridlines / formula bar / headings toggles, freeze-pane marker, extended function library with Excel-compatible error codes.
+- **Writer:** 10-tab ribbon, page colors, watermark, TOC from headings, footnotes and citations on the model, pen presets.
+
+### Deferred or blocked in this batch
+
+| Feature | Status | Notes |
+|---|---|---|
+| Freehand ink persistence (Writer Draw / Slides Draw) | **DEFERRED** | Pen presets toggle and the canvas shows the mode, but stroke geometry is not captured (the `ui` package exposes no pointer path/position events) and DOCX/PPTX ink parts are not written. |
+| PowerPoint Presenter View, Rehearse Timings, narration recording | **BLOCKED** | Needs a second display surface and audio capture host; no pure-Blood path to `ui` audio or a second window. |
+| Legacy binary `.xls` / `.doc` / `.ppt` import | **BLOCKED** | CFB/OLE compound-file parsing plus BIFF/MS-DOC format decoders are each their own codec; `.xlsx` / `.docx` / `.pptx` / `.ods` remain supported. |
+| SmartArt / diagram auto-layout | **DEFERRED** | Diagrams render as text boxes; a layout engine for SmartArt hierarchies is not implemented. |
+| PDF export for footnotes and citations | **DEFERRED** | Footnotes and citations render on the page and live in the model; the PDF writer emits body paragraphs, tables and page numbers only. |
+| Equations (OMML) editor | **DEFERRED** | Equation text is plain text in the model; OMML is not generated. |

@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-27
+
+### Added
+
+- **Slides ribbon (11 tabs):** File / Home / Insert / Draw / Design / Transitions / Animations / Slide Show / Record / Review / View.
+- **Slide transitions:** 14 presets (none, morph, fade, push, wipe, split, reveal, cut, random bars, shape, uncover, cover, flash, fall over), duration in seconds, on-click or after-N-seconds advance, and Apply To All.
+- **Slide animations:** 9 presets (appear, fade, fly in, float in, grow/shrink, blinds, checkerboard, disappear) with start mode (on click / with previous / after previous), duration, delay, and Apply To All.
+- **PPTX effects round trip:** `<p:transition>` (including `p159:morph`) and a minimal `<p:timing>` animation tree are written on export and parsed back on import, with advance time read from `advTm`.
+- **Design and View for Slides:** eight themes (Office, Indigo, Forest, Graphite, Ember, Cream, Rose, Midnight), 16:9 / 4:3 slide size, slide sorter and outline views, notes-pane toggle, hidden-slide flag.
+- **Calc ribbon (7 tabs):** Home / Insert / Page Layout / Formulas / Data / Review / View, with View offering gridlines, formula bar and headings toggles, Freeze Panes / Unfreeze, and 100% / Fit W / Fit Page zoom.
+- **Calc formula bar:** editable Name Box (type `B12` to jump), cancel and enter controls around the fx input; the status bar shows sheet Sum / Average / Count.
+- **Formula engine additions:** PRODUCT, MEDIAN, SIGN, EXP, LN, LOG, LOG10, PI, ROUNDUP, ROUNDDOWN, TRUNC, CEILING, FLOOR, SUMPRODUCT, COUNTBLANK, EXACT, REPT, PROPER, REPLACE, INDEX, MATCH, CHOOSE, ISBLANK, ISERR, ISNA and NA, keeping Excel-compatible error codes.
+- **Writer ribbon (10 tabs):** File / Home / Insert / Draw / Design / Layout / References / Mailings / Review / View.
+- **Writer Design and References:** page-color themes, watermark text rendered across the page, Insert Table of Contents from document headings, footnotes with text entry, and citations, all stored on the document model.
+- **Writer Draw:** pen presets and a Draw toggle for annotating (ink is not persisted to DOCX yet).
+- **Release assets:** the workflow now also publishes `blood-office-vX.Y.Z.exe` and checksums both artifacts.
+
+### Changed
+
+- **Version:** bumped to `0.7.0`.
+
+### Tests
+
+- VM suite is now 69 tests (was 64): slide transition/animation state, PPTX transition/animation round trip, calc view toggles + name box, extended formula functions, and Writer design/reference state.
+
 ## [0.6.2] - 2026-12-27
 
 ### Added

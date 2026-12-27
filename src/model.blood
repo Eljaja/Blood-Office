@@ -263,6 +263,10 @@ pub struct WriterDoc {
     pub margin_left: u64 = 1440
     pub header: str = ""
     pub footer: str = ""
+    pub footnotes: Vec<str> = []
+    pub citations: Vec<str> = []
+    pub watermark: str = ""
+    pub page_color: str = ""
 }
 
 pub fn style_default_size(style: str) -> u64 {

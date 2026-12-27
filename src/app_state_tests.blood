@@ -266,3 +266,28 @@ test "apply_ui_msg calc view toggles and name box navigation" {
     apply_ui_msg(mut s, .CalcTab("View"))
     assert s.calc_tab == "View"
 }
+
+test "apply_ui_msg writer design, references and ink state" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .WPageColor("FDF6E3"))
+    assert s.writer.page_color == "FDF6E3"
+    apply_ui_msg(mut s, .WWatermarkInput("DRAFT"))
+    assert s.writer.watermark == "DRAFT"
+    apply_ui_msg(mut s, .WFootnoteInput("A note"))
+    apply_ui_msg(mut s, .WInsertFootnote)
+    assert s.writer.footnotes.len() == 1 && s.writer.footnotes[0] == "A note"
+    apply_ui_msg(mut s, .WCitationInput("Sarem, 2026"))
+    apply_ui_msg(mut s, .WInsertCitation)
+    assert s.writer.citations.len() == 1
+    apply_ui_msg(mut s, .WPen("blue"))
+    assert s.w_pen == "blue" && s.w_draw
+    apply_ui_msg(mut s, .WInkClear)
+    assert !s.w_draw
+    let before = s.writer.paragraphs.len()
+    apply_ui_msg(mut s, .WInsertToc)
+    assert s.writer.paragraphs.len() > before
+    apply_ui_msg(mut s, .RibbonTab("References"))
+    assert s.ribbon_tab == "References"
+    apply_ui_msg(mut s, .RibbonTab("Draw"))
+    assert s.ribbon_tab == "Draw"
+}

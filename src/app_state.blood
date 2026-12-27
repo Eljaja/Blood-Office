@@ -68,6 +68,16 @@ pub enum Msg {
     WToggleTrackChanges
     WAcceptRevisions
     WRejectRevisions
+    WPen(str)
+    WDrawToggle
+    WInkClear
+    WPageColor(str)
+    WWatermarkInput(str)
+    WFootnoteInput(str)
+    WInsertFootnote
+    WCitationInput(str)
+    WInsertCitation
+    WInsertToc
     WToggleComments
     WCommentInput(str)
     WCommentAdd
@@ -207,6 +217,10 @@ pub struct State {
     pub w_sel: u64 = 2
     pub w_cell: u64 = 0
     pub w_find: str = ""
+    pub w_pen: str = "black"
+    pub w_draw: bool = false
+    pub w_note_buf: str = ""
+    pub w_cit_buf: str = ""
     pub w_repl: str = ""
 
     pub c_row: u64 = 1
@@ -545,6 +559,60 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             }
         }
         .RibbonTab(t) => { s.ribbon_tab = t }
+        .WPen(nm) => { s.w_pen = nm; s.w_draw = true }
+        .WDrawToggle => { s.w_draw = !s.w_draw }
+        .WInkClear => { s.w_draw = false; s.status = "Writer ink cleared." }
+        .WPageColor(hex) => {
+            w_snapshot(mut s)
+            s.writer.page_color = hex
+            s.w_dirty = true
+        }
+        .WWatermarkInput(t) => {
+            w_snapshot(mut s)
+            s.writer.watermark = t
+            s.w_dirty = true
+        }
+        .WFootnoteInput(t) => { s.w_note_buf = t }
+        .WInsertFootnote => {
+            if !s.w_note_buf.trim().is_empty() {
+                w_snapshot(mut s)
+                s.writer.footnotes.push(s.w_note_buf.clone())
+                s.w_note_buf = ""
+                s.w_dirty = true
+            }
+        }
+        .WCitationInput(t) => { s.w_cit_buf = t }
+        .WInsertCitation => {
+            if !s.w_cit_buf.trim().is_empty() {
+                w_snapshot(mut s)
+                s.writer.citations.push(s.w_cit_buf.clone())
+                s.w_cit_buf = ""
+                s.w_dirty = true
+            }
+        }
+        .WInsertToc => {
+            w_snapshot(mut s)
+            let lines: Vec<str> = []
+            for i in 0..s.writer.paragraphs.len() {
+                let st = s.writer.paragraphs[i].style.clone()
+                if st == "Heading 1" || st == "Heading 2" || st == "Heading 3" || st == "Title" {
+                    let indent = if st == "Heading 2" { "    " } else if st == "Heading 3" { "        " } else { "" }
+                    lines.push("${indent}${s.writer.paragraphs[i].text.clone()}")
+                }
+            }
+            let at = s.w_sel
+            let rebuilt: Vec<WPara> = []
+            for i in 0..s.writer.paragraphs.len() {
+                rebuilt.push(s.writer.paragraphs[i].clone())
+                if i == at {
+                    rebuilt.push(WPara { text: "Table of Contents", style: "Heading 1" })
+                    for line in lines { rebuilt.push(WPara { text: line.clone() }) }
+                }
+            }
+            s.writer.paragraphs = rebuilt
+            s.w_dirty = true
+            s.status = "Table of Contents inserted from document headings."
+        }
         .WToggleTrackChanges => { s.track_changes = !s.track_changes }
         .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
         .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }

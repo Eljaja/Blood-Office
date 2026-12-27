@@ -32,8 +32,8 @@ fn style_card(mut v: ui.View<Msg>, s: State, key: str, name: str, active: bool) 
 fn draw_ribbon_tabs(mut v: ui.View<Msg>, s: State) {
     let st = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
     v.row("ribbon-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: st }) { mut v =>
-        let tabs: [str; 7] = ["File", "Home", "Insert", "Layout", "Review", "View", "Mailings"]
-        for i in 0..7u64 {
+        let tabs: [str; 10] = ["File", "Home", "Insert", "Draw", "Design", "Layout", "References", "Mailings", "Review", "View"]
+        for i in 0..10u64 {
             tool_btn(mut v, s.dark_mode, "rt-${i}", tabs[i].clone(), s.ribbon_tab == tabs[i], .RibbonTab(tabs[i].clone()))
         }
     }
@@ -52,6 +52,40 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
             sec_btn(mut v, s.dark_mode, "f-saveas", "Save As", .SaveAs)
             prim_btn(mut v, "f-export", "Export PDF", .ExportPrimary)
             lbl(mut v, "Blood Office ${app_version()}", theme_muted(s.dark_mode), 11.0)
+        } else if s.ribbon_tab == "Draw" {
+            let pens: [str; 5] = ["black", "red", "blue", "marker", "yellow"]
+            let plabels: [str; 5] = ["Pen", "Red Pen", "Blue Pen", "Marker", "Yellow Highlighter"]
+            for pi in 0..5u64 {
+                tool_btn(mut v, s.dark_mode, "wpen-${pi}", plabels[pi].clone(), s.w_pen == pens[pi], .WPen(pens[pi].clone()))
+            }
+            vsep(mut v, s.dark_mode, "wpvs1")
+            tool_btn(mut v, s.dark_mode, "wdraw-on", "Draw", s.w_draw, .WDrawToggle)
+            sec_btn(mut v, s.dark_mode, "wdraw-clear", "Clear All", .WInkClear)
+            lbl(mut v, if s.w_draw { "Drawing mode is on — ink strokes are not persisted into DOCX in this build." } else { "Pick a pen and toggle Draw to annotate." }, theme_muted(s.dark_mode), 11.0)
+        } else if s.ribbon_tab == "Design" {
+            let themes: [str; 5] = ["Theme 1", "Theme 2", "Theme 3", "Theme 4", "Theme 5"]
+            let page_colors: [str; 5] = ["", "FDF6E3", "EEF2FF", "F0FDF4", "FFF1F2"]
+            for ti in 0..5u64 {
+                tool_btn(mut v, s.dark_mode, "wd-th-${ti}", themes[ti].clone(), s.writer.page_color == page_colors[ti], .WPageColor(page_colors[ti].clone()))
+            }
+            vsep(mut v, s.dark_mode, "wdvs1")
+            let fst2 = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+            let fsid2 = v.style(fst2)
+            let fspec2 = ui.FieldSpec { style: fsid2, font: .Some(fst2.font) }
+            v.field("w-watermark-f", "Watermark text", s.writer.watermark, fspec2, { move t => .WWatermarkInput(t) })
+            lbl(mut v, "Watermark renders across the page and is stored on the document model.", theme_muted(s.dark_mode), 11.0)
+        } else if s.ribbon_tab == "References" {
+            prim_btn(mut v, "wref-toc", "Insert Table of Contents", .WInsertToc)
+            vsep(mut v, s.dark_mode, "wrfvs1")
+            let fst3 = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+            let fsid3 = v.style(fst3)
+            let fspec3 = ui.FieldSpec { style: fsid3, font: .Some(fst3.font) }
+            v.field("w-footnote-f", "Footnote text", s.w_note_buf, fspec3, { move t => .WFootnoteInput(t) })
+            sec_btn(mut v, s.dark_mode, "wref-fn", "Insert Footnote", .WInsertFootnote)
+            vsep(mut v, s.dark_mode, "wrfvs2")
+            v.field("w-citation-f", "Citation (Author, Year)", s.w_cit_buf, fspec3, { move t => .WCitationInput(t) })
+            sec_btn(mut v, s.dark_mode, "wref-cit", "Insert Citation", .WInsertCitation)
+            lbl(mut v, "${s.writer.footnotes.len()} footnote(s)  •  ${s.writer.citations.len()} citation(s)", theme_muted(s.dark_mode), 11.0)
         } else if s.ribbon_tab == "Insert" {
             tool_btn(mut v, s.dark_mode, "wtbl", "⊞ Table", para_is_table(cur), .WInsertTable)
             vsep(mut v, s.dark_mode, "ivs1")
@@ -83,6 +117,10 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
             tool_btn(mut v, s.dark_mode, "vw-insp", "Inspector", s.inspector_open, .ToggleInspector)
             tool_btn(mut v, s.dark_mode, "vw-styles", "Styles Pane", s.styles_open, .ToggleStylesPane)
             tool_btn(mut v, s.dark_mode, "vw-dark", "Dark Mode", s.dark_mode, .ToggleDarkMode)
+            vsep(mut v, s.dark_mode, "vwvs-z")
+            sec_btn(mut v, s.dark_mode, "vw-100", "100%", .ZoomReset)
+            sec_btn(mut v, s.dark_mode, "vw-fitw", "Page Width", .ZoomFitWidth(v.vp().w.to_u64()))
+            sec_btn(mut v, s.dark_mode, "vw-fitp", "One Page", .ZoomFitPage(v.vp().w.to_u64(), v.vp().h.to_u64()))
         } else if s.ribbon_tab == "Mailings" {
             tool_btn(mut v, s.dark_mode, "mm-open", "Mail Merge…", s.modal == "mailings", .OpenModal("mailings"))
             lbl(mut v, "Use {Field} placeholders in the document, then preview each CSV record here.", theme_muted(s.dark_mode), 11.0)
@@ -301,8 +339,10 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
         v.col("w-desk", ui.Box { w: .Fill, h: .Fill, style: desk_st }) { mut v =>
             let scroll_st = v.style(st_box(theme_desk(s.dark_mode), 0.0, 0.0, 0.0))
             v.scroll("w-page-scroll", ui.Box { w: .Fill, h: .Fill, align: .Center, pad: ui.Insets.xy(24.0, 20.0), style: scroll_st }) { mut v =>
+                let base_page = if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }
+                let page_bg = if s.writer.page_color.is_empty() { base_page } else { parse_hex_color(s.writer.page_color) }
                 let page_st = v.style(ui.Style {
-                    bg: .Some(ucol(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }))
+                    bg: .Some(ucol(page_bg))
                     pad: ui.Insets.xy(54.0, 46.0)
                     radius: 3.0
                     border_w: 1.0
@@ -315,8 +355,23 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
                 v.col("w-page", ui.Box { w: .Fixed(816.0 * zp), h: .Hug, min_h: 1056.0 * zp, gap: 8.0, style: page_st }) { mut v =>
                     let page_num = s.w_sel / 28 + 1
                     lbl(mut v, "Blood Office Writer  •  Page ${page_num}  •  A4", 0x8A8F9Cu32, 10.5)
+                    if !s.writer.watermark.is_empty() {
+                        lbl(mut v, s.writer.watermark, 0x9AA0AEu32, 30.0)
+                    }
                     for i in 0..s.writer.paragraphs.len() {
                         draw_writer_page_para(mut v, s, i, list_num_for(s.writer.paragraphs, i))
+                    }
+                    if s.writer.footnotes.len() > 0 {
+                        lbl_b(mut v, "Footnotes", 0x8A8F9Cu32, 10.5)
+                        for fi in 0..s.writer.footnotes.len() {
+                            lbl(mut v, "${fi + 1}. ${s.writer.footnotes[fi]}", 0x8A8F9Cu32, 10.5)
+                        }
+                    }
+                    if s.writer.citations.len() > 0 {
+                        lbl_b(mut v, "Citations", 0x8A8F9Cu32, 10.5)
+                        for ci in 0..s.writer.citations.len() {
+                            lbl(mut v, "${s.writer.citations[ci]}", 0x8A8F9Cu32, 10.5)
+                        }
                     }
                 }
             }
