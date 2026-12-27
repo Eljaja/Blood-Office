@@ -281,6 +281,7 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
             lbl(mut v, "${format_decimal(sl.anim_delay, 2, false)}s", theme_muted(s.dark_mode), 11.0)
             sec_btn(mut v, s.dark_mode, "an-l+", "Delay +", .SlideAnimDelayStep(1))
             prim_btn(mut v, "an-all", "Apply To All", .SlideAnimApplyAll)
+            lbl(mut v, if s.shape_sel.len() > 0 { "Target: ${s.shape_sel.len()} selected shape(s)" } else { "Target: slide title" }, theme_muted(s.dark_mode), 11.0)
         } else if s.slide_tab == "Draw" {
             let pens: [str; 5] = ["black", "red", "blue", "marker", "yellow"]
             let plabels: [str; 5] = ["Pen", "Red Pen", "Blue Pen", "Marker", "Yellow Highlighter"]
@@ -328,6 +329,8 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
             tool_btn(mut v, s.dark_mode, "si-sec", "Section", false, .SlideInsertLayout("section"))
             tool_btn(mut v, s.dark_mode, "si-q", "Quote", false, .SlideInsertLayout("quote"))
             tool_btn(mut v, s.dark_mode, "si-bl", "Blank", false, .SlideInsertLayout("blank"))
+            vsep(mut v, s.dark_mode, "sivs1")
+            sec_btn(mut v, s.dark_mode, "si-textbox", "Text Box", .ShapeAddText)
         } else {
         lbl_b(mut v, "+ Insert:", theme_muted(s.dark_mode), 11.5)
         tool_btn(mut v, s.dark_mode, "s-new-tc", "Title+Body", false, .SlideInsertLayout("title_content"))
@@ -427,6 +430,53 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
             let llabels: [str; 6] = ["Title + Content", "Title Slide", "Two Column", "Section", "Quote", "Blank"]
             for li in 0..6u64 {
                 tool_btn(mut v, s.dark_mode, "lay-${li}", llabels[li].clone(), sl_cur.layout == lnames[li], .SlideSetLayout(lnames[li].clone()))
+            }
+            v.space()
+            lbl_b(mut v, "SHAPES", theme_text(s.dark_mode), 11.5)
+            let sl_shapes = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone())
+            let srow = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
+            for si in 0..sl_shapes.len() {
+                let sh = sl_shapes[si]
+                let sel_sh = shape_id_selected(s.shape_sel.clone(), sh.id)
+                tool_btn(mut v, s.dark_mode, "shp-${sh.id}", "${sh.kind} #${sh.id}", sel_sh, .ShapeSelect(sh.id))
+            }
+            if sl_shapes.len() > 0 {
+                v.row("shp-z", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-fwd", "Forward", .ShapeZOrder("forward"))
+                    sec_btn(mut v, s.dark_mode, "shp-bwd", "Back", .ShapeZOrder("backward"))
+                }
+                v.row("shp-z2", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-front", "To Front", .ShapeZOrder("front"))
+                    sec_btn(mut v, s.dark_mode, "shp-back", "To Back", .ShapeZOrder("back"))
+                }
+                v.row("shp-al", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-al-l", "Align L", .ShapeAlign("left"))
+                    sec_btn(mut v, s.dark_mode, "shp-al-c", "Ctr", .ShapeAlign("center"))
+                    sec_btn(mut v, s.dark_mode, "shp-al-r", "R", .ShapeAlign("right"))
+                }
+                v.row("shp-al2", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-al-t", "Top", .ShapeAlign("top"))
+                    sec_btn(mut v, s.dark_mode, "shp-al-m", "Mid", .ShapeAlign("middle"))
+                    sec_btn(mut v, s.dark_mode, "shp-al-b", "Bot", .ShapeAlign("bottom"))
+                }
+                v.row("shp-dist", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-dist-h", "Dist H", .ShapeDistribute(true))
+                    sec_btn(mut v, s.dark_mode, "shp-dist-v", "Dist V", .ShapeDistribute(false))
+                }
+                v.row("shp-xf", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-rot", "Rotate +15°", .ShapeRotate(1))
+                    sec_btn(mut v, s.dark_mode, "shp-dup", "Duplicate", .ShapeDuplicate)
+                }
+                v.row("shp-xf2", ui.Box { w: .Fill, gap: 4.0, style: srow }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "shp-del", "Delete", .ShapeDelete)
+                    sec_btn(mut v, s.dark_mode, "shp-clr", "Deselect", .ShapeClear)
+                }
+            }
+            if s.shape_sel.len() > 0 {
+                let pick = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), s.shape_sel[0])
+                lbl(mut v, "Selected ${pick.kind} #${pick.id} at ${format_decimal(pick.x, 0, true)},${format_decimal(pick.y, 0, true)} (${s.shape_sel.len()} selected)", theme_muted(s.dark_mode), 10.5)
+            } else {
+                lbl(mut v, "Select a shape to target animations and arrange it.", theme_muted(s.dark_mode), 10.5)
             }
             v.space()
             lbl(mut v, "Click text on the slide to edit directly. Press Present for full-screen playback with arrow keys.", theme_muted(s.dark_mode), 11.0)

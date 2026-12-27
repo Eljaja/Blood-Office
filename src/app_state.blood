@@ -183,6 +183,18 @@ pub enum Msg {
     SlideShowFromStart
     SlideClearRecording
     SlideToggleNotes
+    ShapeSelect(u64)
+    ShapeToggle(u64)
+    ShapeClear
+    ShapeZOrder(str)
+    ShapeAlign(str)
+    ShapeDistribute(bool)
+    ShapeRotate(i64)
+    ShapeMove(i64, i64)
+    ShapeResize(i64, i64)
+    ShapeDelete
+    ShapeDuplicate
+    ShapeAddText
     STitleInput(str)
     SSubtitleInput(str)
     SBodyLineInput(u64, str)
@@ -260,6 +272,7 @@ pub struct State {
     pub slide_tab: str = "Home"
     pub styles_open: bool = false
     pub slide_view: str = "normal"
+    pub shape_sel: Vec<u64> = []
     pub slide_pen: str = "black"
     pub slide_draw: bool = false
     pub slide_recording: str = ""
@@ -1028,6 +1041,96 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if s.slides.active < s.slides.slides.len() {
                 s_snapshot(mut s)
                 s.slides.slides[s.slides.active].layout = lay
+                s.slides.slides[s.slides.active].shapes = []
+                s.shape_sel = []
+            }
+        }
+        .ShapeSelect(id) => { s.shape_sel = [id] }
+        .ShapeToggle(id) => {
+            let has = shape_id_selected(s.shape_sel.clone(), id)
+            if has {
+                let keep: Vec<u64> = []
+                for i in 0..s.shape_sel.len() { if s.shape_sel[i] != id { keep.push(s.shape_sel[i]) } }
+                s.shape_sel = keep
+            } else { s.shape_sel.push(id) }
+        }
+        .ShapeClear => { s.shape_sel = [] }
+        .ShapeZOrder(mode) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_zorder(sl, s.slides.size.clone(), s.shape_sel.clone(), mode)
+                s.s_dirty = true
+            }
+        }
+        .ShapeAlign(mode) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_align(sl, s.slides.size.clone(), s.shape_sel.clone(), mode)
+                s.s_dirty = true
+            }
+        }
+        .ShapeDistribute(horizontal) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 2 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_distribute(sl, s.slides.size.clone(), s.shape_sel.clone(), horizontal)
+                s.s_dirty = true
+            }
+        }
+        .ShapeRotate(delta) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_rotate(sl, s.slides.size.clone(), s.shape_sel.clone(), delta.to_f64() * 15.0)
+                s.s_dirty = true
+            }
+        }
+        .ShapeMove(dx, dy) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_move(sl, s.slides.size.clone(), s.shape_sel.clone(), dx.to_f64() * 6.0, dy.to_f64() * 6.0)
+                s.s_dirty = true
+            }
+        }
+        .ShapeResize(dw, dh) => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_resize(sl, s.slides.size.clone(), s.shape_sel.clone(), dw.to_f64() * 6.0, dh.to_f64() * 6.0)
+                s.s_dirty = true
+            }
+        }
+        .ShapeDelete => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                s.slides.slides[s.slides.active] = shape_delete(sl, s.slides.size.clone(), s.shape_sel.clone())
+                s.shape_sel = []
+                s.s_dirty = true
+            }
+        }
+        .ShapeDuplicate => {
+            if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                let target = s.shape_sel[0]
+                let before = slide_shapes(sl.clone(), s.slides.size.clone()).len()
+                let updated = shape_duplicate(sl, s.slides.size.clone(), target)
+                s.slides.slides[s.slides.active] = updated
+                s.s_dirty = true
+                if before > 0 { s.status = "Shape duplicated." }
+            }
+        }
+        .ShapeAddText => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                let sl = s.slides.slides[s.slides.active].clone()
+                let updated = shape_add_text(sl, s.slides.size.clone(), "New text box")
+                s.slides.slides[s.slides.active] = updated
+                s.s_dirty = true
             }
         }
         .SlideTransition(nm) => {
@@ -1071,27 +1174,69 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .SlideAnim(nm) => {
             if s.slides.active < s.slides.slides.len() {
                 s_snapshot(mut s)
-                s.slides.slides[s.slides.active].anim = nm
+                if s.shape_sel.len() > 0 {
+                    let sl = s.slides.slides[s.slides.active].clone()
+                    let mut_sl = sl
+                    let sz = s.slides.size.clone()
+                    let anim_nm = nm.clone()
+                    for i in 0..s.shape_sel.len() {
+                        mut_sl = shape_set_anim(mut_sl, sz, s.shape_sel[i], anim_nm)
+                    }
+                    s.slides.slides[s.slides.active] = mut_sl
+                } else {
+                    s.slides.slides[s.slides.active].anim = nm
+                }
                 s.s_dirty = true
             }
         }
         .SlideAnimStart(mode) => {
             if s.slides.active < s.slides.slides.len() {
-                s.slides.slides[s.slides.active].anim_start = mode
+                if s.shape_sel.len() > 0 {
+                    let sl = s.slides.slides[s.slides.active].clone()
+                    let mut_sl = sl
+                    let sz = s.slides.size.clone()
+                    let start_mode = mode.clone()
+                    for i in 0..s.shape_sel.len() {
+                        mut_sl = shape_set_anim_start(mut_sl, sz, s.shape_sel[i], start_mode)
+                    }
+                    s.slides.slides[s.slides.active] = mut_sl
+                } else {
+                    s.slides.slides[s.slides.active].anim_start = mode
+                }
             }
         }
         .SlideAnimDurStep(d) => {
             if s.slides.active < s.slides.slides.len() {
-                let cur = s.slides.slides[s.slides.active].anim_dur
-                let nd = cur + d.to_f64() * 0.25
-                s.slides.slides[s.slides.active].anim_dur = if nd < 0.25 { 0.25 } else { if nd > 10.0 { 10.0 } else { nd } }
+                if s.shape_sel.len() > 0 {
+                    let sl = s.slides.slides[s.slides.active].clone()
+                    let mut_sl = sl
+                    let sz = s.slides.size.clone()
+                    for i in 0..s.shape_sel.len() {
+                        mut_sl = shape_anim_dur_step(mut_sl, sz, s.shape_sel[i], d.to_f64() * 0.25)
+                    }
+                    s.slides.slides[s.slides.active] = mut_sl
+                } else {
+                    let cur = s.slides.slides[s.slides.active].anim_dur
+                    let nd = cur + d.to_f64() * 0.25
+                    s.slides.slides[s.slides.active].anim_dur = if nd < 0.25 { 0.25 } else { if nd > 10.0 { 10.0 } else { nd } }
+                }
             }
         }
         .SlideAnimDelayStep(d) => {
             if s.slides.active < s.slides.slides.len() {
-                let cur = s.slides.slides[s.slides.active].anim_delay
-                let nd = cur + d.to_f64() * 0.25
-                s.slides.slides[s.slides.active].anim_delay = if nd < 0.0 { 0.0 } else { if nd > 30.0 { 30.0 } else { nd } }
+                if s.shape_sel.len() > 0 {
+                    let sl = s.slides.slides[s.slides.active].clone()
+                    let mut_sl = sl
+                    let sz = s.slides.size.clone()
+                    for i in 0..s.shape_sel.len() {
+                        mut_sl = shape_anim_delay_step(mut_sl, sz, s.shape_sel[i], d.to_f64() * 0.25)
+                    }
+                    s.slides.slides[s.slides.active] = mut_sl
+                } else {
+                    let cur = s.slides.slides[s.slides.active].anim_delay
+                    let nd = cur + d.to_f64() * 0.25
+                    s.slides.slides[s.slides.active].anim_delay = if nd < 0.0 { 0.0 } else { if nd > 30.0 { 30.0 } else { nd } }
+                }
             }
         }
         .SlideAnimApplyAll => {
@@ -1141,6 +1286,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 }
                 s.slides.slides[s.slides.active].bg = bg
                 s.slides.slides[s.slides.active].accent = acc
+                s.slides.slides[s.slides.active].shapes = []
                 let themes: [str; 8] = ["office", "indigo", "forest", "graphite", "ember", "cream", "rose", "midnight"]
                 s.slides.theme = if preset < 8 { themes[preset].clone() } else { "office" }
             }

@@ -50,50 +50,49 @@ fn pptx_rect_shape(id: u64, x: u64, y: u64, cx: u64, cy: u64, fill_hex: str) -> 
     "<p:sp><p:nvSpPr><p:cNvPr id=\"${id}\" name=\"Accent Bar\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"${x}\" y=\"${y}\"/><a:ext cx=\"${cx}\" cy=\"${cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val=\"${fill_hex}\"/></a:solidFill></p:spPr></p:sp>"
 }
 
-fn slide_shapes_xml(s: Slide) -> str {
-    let fg = slide_text_color(s)
-    let muted = slide_muted_color(s)
+fn slide_shapes_xml(s: Slide, size: str) -> str {
+    let shapes = slide_shapes(s, size)
+    let fg_c = slide_text_color(s)
+    let muted_c = slide_muted_color(s)
+    let accent_c = s.accent.clone()
+    let dark_bg = is_dark_hex(s.bg)
     let out = std.bytes.Bytes.new()
     out.push_str("<p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>")
-    let sub_lines: Vec<str> = if s.subtitle.is_empty() { [] } else { s.subtitle.lines() }
-    match s.layout {
-        "title" => {
-            out.push_str(pptx_text_box(2, "Title", "ctrTitle", 914400, 2050000, 10363200, 1300000, pptx_paragraphs([s.title.clone()], 44, if is_dark_hex(s.bg) { "FFFFFF" } else { s.accent }, true, "center"), "ctr"))
-            out.push_str(pptx_text_box(3, "Subtitle", "subTitle", 914400, 3550000, 10363200, 900000, pptx_paragraphs(sub_lines, 22, if is_dark_hex(s.bg) { "E6E8EE" } else { muted }, false, "center"), "t"))
-            if !s.body.is_empty() {
-                out.push_str(pptx_text_box(4, "Body", "body", 1500000, 4650000, 9192000, 1200000, pptx_bullet_paragraphs(s.body, 18, muted), "t"))
-            }
+    for k in 0..shapes.len() {
+        let sh = shapes[k]
+        let x = (sh.x * 12700.0).to_u64()
+        let y = (sh.y * 12700.0).to_u64()
+        let cx = (sh.w * 12700.0).to_u64()
+        let cy = (sh.h * 12700.0).to_u64()
+        if sh.kind == "rect" {
+            out.push_str(pptx_rect_shape(sh.id, x, y, cx, cy, if sh.fill.is_empty() { accent_c } else { sh.fill.clone() }))
+            continue
         }
-        "section" => {
-            out.push_str(pptx_text_box(2, "Title", "title", 914400, 2400000, 10363200, 1300000, pptx_paragraphs([s.title.clone()], 40, fg, true, "center"), "ctr"))
-            if !s.subtitle.is_empty() {
-                out.push_str(pptx_text_box(3, "Subtitle", "subTitle", 914400, 3800000, 10363200, 700000, pptx_paragraphs(sub_lines, 20, muted, false, "center"), "t"))
-            }
+        let ph = if sh.kind == "title" { (if s.layout == "title" { "ctrTitle" } else { "title" }) } else if sh.kind == "subtitle" { "subTitle" } else if sh.kind == "body" { "body" } else { "" }
+        let tsz = if sh.kind == "title" {
+            if s.layout == "title" { 44u64 } else if s.layout == "section" { 40u64 } else { 32u64 }
+        } else if sh.kind == "subtitle" {
+            if s.layout == "title" { 22u64 } else if s.layout == "section" { 20u64 } else if s.layout == "two_col" { 19u64 } else { 18u64 }
+        } else if sh.kind == "body" {
+            if s.layout == "title" { 18u64 } else if s.layout == "two_col" { 19u64 } else if s.layout == "quote" { if sh.text.len() > 120 { 24u64 } else { 30u64 } } else { if !s.subtitle.is_empty() && !s.subtitle.starts_with("•") { 20u64 } else { 22u64 } }
+        } else { 18u64 }
+        let col = if sh.kind == "title" {
+            if s.layout == "title" { if dark_bg { "FFFFFF" } else { accent_c } } else if s.layout == "section" { fg_c } else { if dark_bg { fg_c } else { accent_c } }
+        } else if sh.kind == "subtitle" {
+            if s.layout == "title" { if dark_bg { "E6E8EE" } else { muted_c } } else if s.layout == "two_col" { fg_c } else { muted_c }
+        } else { fg_c }
+        let align = if s.layout == "title" || s.layout == "section" || s.layout == "quote" { "center" } else { "left" }
+        let anchor = if sh.kind == "title" { "ctr" } else { "t" }
+        let bold = sh.kind == "title"
+        let paras = if sh.kind == "body" && s.layout != "quote" {
+            pptx_bullet_paragraphs(sh.text, tsz, col)
+        } else if sh.kind == "body" {
+            pptx_paragraphs(body_bullets(sh.text), tsz, col, bold, align)
+        } else {
+            let lines: Vec<str> = if sh.text.is_empty() { [] } else { sh.text.lines() }
+            pptx_paragraphs(lines, tsz, col, bold, align)
         }
-        "two_col" => {
-            out.push_str(pptx_text_box(2, "Title", "title", 640000, 380000, 10900000, 900000, pptx_paragraphs([s.title.clone()], 32, if is_dark_hex(s.bg) { fg } else { s.accent }, true, "left"), "ctr"))
-            out.push_str(pptx_rect_shape(3, 640000, 1360000, 1800000, 55000, s.accent))
-            out.push_str(pptx_text_box(4, "Body", "body", 640000, 1600000, 5100000, 4600000, pptx_bullet_paragraphs(s.body, 19, fg), "t"))
-            out.push_str(pptx_text_box(5, "Right Column", "subTitle", 6400000, 1600000, 5200000, 4600000, pptx_paragraphs(sub_lines, 19, fg, false, "left"), "t"))
-        }
-        "quote" => {
-            let qsize: u64 = if s.body.len() > 120 { 24 } else { 30 }
-            out.push_str(pptx_text_box(2, "Quote", "body", 1200000, 2000000, 9800000, 2800000, pptx_paragraphs(body_bullets(s.body), qsize, fg, false, "center"), "ctr"))
-            if !s.subtitle.is_empty() {
-                out.push_str(pptx_text_box(3, "Attribution", "subTitle", 1200000, 5000000, 9800000, 700000, pptx_paragraphs(sub_lines, 18, muted, false, "center"), "ctr"))
-            }
-        }
-        "blank" => {}
-        _ => {
-            out.push_str(pptx_text_box(2, "Title", "title", 640000, 380000, 10900000, 900000, pptx_paragraphs([s.title.clone()], 32, if is_dark_hex(s.bg) { fg } else { s.accent }, true, "left"), "ctr"))
-            out.push_str(pptx_rect_shape(3, 640000, 1360000, 1800000, 55000, s.accent))
-            if s.subtitle != "" && !s.subtitle.starts_with("•") {
-                out.push_str(pptx_text_box(4, "Subtitle", "subTitle", 640000, 1500000, 10900000, 650000, pptx_paragraphs(sub_lines, 18, muted, false, "left"), "ctr"))
-                out.push_str(pptx_text_box(5, "Body", "body", 640000, 2250000, 10900000, 4000000, pptx_bullet_paragraphs(s.body, 20, fg), "t"))
-            } else {
-                out.push_str(pptx_text_box(5, "Body", "body", 640000, 1650000, 10900000, 4600000, pptx_bullet_paragraphs(s.body, 22, fg), "t"))
-            }
-        }
+        out.push_str(pptx_text_box(sh.id, sh.kind, ph, x, y, cx, cy, paras, anchor))
     }
     out.push_str("</p:spTree>")
     out.to_str() ?? ""
@@ -134,30 +133,52 @@ fn pptx_transition_xml(s: Slide) -> str {
     "<p:transition spd=\"med\"${adv}>${inner}</p:transition>"
 }
 
-fn pptx_timing_xml(s: Slide) -> str {
-    let nm = slide_anim_active(s)
-    if nm == "none" { return "" }
-    let dur_raw = (s.anim_dur * 1000.0).to_u64()
-    let dur_ms = if dur_raw < 1 { 1u64 } else { dur_raw }
-    let delay_ms = (s.anim_delay * 1000.0).to_u64()
-    let node = match nm {
-        "appear" => "<p:set><p:cBhvr><p:cTn id=\"5\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"visible\"/></p:to></p:set>"
-        "disappear" => "<p:set><p:cBhvr><p:cTn id=\"5\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"hidden\"/></p:to></p:set>"
-        "fade" => "<p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
-        "flyIn" => "<p:animEffect transition=\"in\" filter=\"slide(fromBottom)\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
-        "floatIn" => "<p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
-        "growShrink" => "<p:animScale><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr><p:by x=\"120000\" y=\"120000\"/></p:animScale>"
-        "blinds" => "<p:animEffect transition=\"in\" filter=\"blinds(horizontal)\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
-        "checkerboard" => "<p:animEffect transition=\"in\" filter=\"checkerboard(across)\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
-        _ => "<p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+fn pptx_anim_effect(kind: str, spid: u64, ctn: u64, dur_ms: u64) -> str {
+    if kind == "appear" {
+        return "<p:set><p:cBhvr><p:cTn id=\"${ctn}\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"${spid}\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"visible\"/></p:to></p:set>"
     }
-    "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst><p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst><p:par><p:cTn id=\"3\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst><p:childTnLst><p:par><p:cTn id=\"4\" fill=\"hold\"><p:stCondLst><p:cond delay=\"${delay_ms}\"/></p:stCondLst><p:childTnLst>${node}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"
+    if kind == "disappear" {
+        return "<p:set><p:cBhvr><p:cTn id=\"${ctn}\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"${spid}\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"hidden\"/></p:to></p:set>"
+    }
+    if kind == "growShrink" {
+        return "<p:animScale><p:cBhvr><p:cTn id=\"${ctn}\" dur=\"${dur_ms}\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"${spid}\"/></p:tgtEl></p:cBhvr><p:by x=\"120000\" y=\"120000\"/></p:animScale>"
+    }
+    let filter = if kind == "flyIn" { "slide(fromBottom)" } else if kind == "blinds" { "blinds(horizontal)" } else if kind == "checkerboard" { "checkerboard(across)" } else { "fade" }
+    "<p:animEffect transition=\"in\" filter=\"${filter}\"><p:cBhvr><p:cTn id=\"${ctn}\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"${spid}\"/></p:tgtEl></p:cBhvr></p:animEffect>"
 }
 
-fn pptx_slide_xml(s: Slide) -> str {
-    let shapes = slide_shapes_xml(s)
+fn pptx_timing_xml(s: Slide, size: str) -> str {
+    let shapes = slide_shapes(s, size)
+    let parts: Vec<str> = []
+    let ctn: u64 = 10
+    for k in 0..shapes.len() {
+        let sh = shapes[k]
+        let nm = if sh.anim.is_empty() { "none" } else { sh.anim.clone() }
+        if nm == "none" { continue }
+        let raw_dur = (sh.anim_dur * 1000.0).to_u64()
+        let dur_ms = if raw_dur < 1 { 1u64 } else { raw_dur }
+        let delay_ms = (sh.anim_delay * 1000.0).to_u64()
+        let node = pptx_anim_effect(nm, sh.id, ctn, dur_ms)
+        parts.push("<p:par><p:cTn id=\"${ctn}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"${delay_ms}\"/></p:stCondLst><p:childTnLst>${node}</p:childTnLst></p:cTn></p:par>")
+        ctn += 1
+    }
+    let slide_anim = slide_anim_active(s)
+    if parts.len() == 0 && slide_anim != "none" {
+        let raw_dur = (s.anim_dur * 1000.0).to_u64()
+        let dur_ms = if raw_dur < 1 { 1u64 } else { raw_dur }
+        let delay_ms = (s.anim_delay * 1000.0).to_u64()
+        let node = pptx_anim_effect(slide_anim, 2, ctn, dur_ms)
+        parts.push("<p:par><p:cTn id=\"${ctn}\" fill=\"hold\"><p:stCondLst><p:cond delay=\"${delay_ms}\"/></p:stCondLst><p:childTnLst>${node}</p:childTnLst></p:cTn></p:par>")
+    }
+    if parts.len() == 0 { return "" }
+    let inner = std.text.join(parts, "")
+    "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst><p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst>${inner}</p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"
+}
+
+fn pptx_slide_xml(s: Slide, size: str) -> str {
+    let shapes = slide_shapes_xml(s, size)
     let trans = pptx_transition_xml(s)
-    let timing = pptx_timing_xml(s)
+    let timing = pptx_timing_xml(s, size)
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld ${pptx_slide_ns_decl()}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"${s.bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${shapes}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans}${timing}</p:sld>"
 }
 
@@ -260,8 +281,9 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
         ZipEntryText { path: "ppt/theme/theme1.xml", text: pptx_theme_xml() },
     ]
     let out_parts = parts.clone()
+    let deck_size = deck.size.clone()
     for i in 0..n {
-        out_parts.push(ZipEntryText { path: "ppt/slides/slide${i + 1}.xml", text: pptx_slide_xml(deck.slides[i]) })
+        out_parts.push(ZipEntryText { path: "ppt/slides/slide${i + 1}.xml", text: pptx_slide_xml(deck.slides[i], deck_size) })
         let num = i + 1
         if deck.slides[i].notes.is_empty() {
             out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: slide_rels.clone() })
@@ -334,6 +356,15 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     let cur_p = ""
     let in_trans = false
     let in_timing = false
+    let shapes: Vec<Shape> = []
+    let cur_id: u64 = 0
+    let cur_x: f64 = 0.0
+    let cur_y: f64 = 0.0
+    let cur_w: f64 = 0.0
+    let cur_h: f64 = 0.0
+    let cur_rot: f64 = 0.0
+    let pending_anim: str = ""
+    let shape_anims: Vec<(u64, str)> = []
 
     loop {
         let step = s.next()?
@@ -373,11 +404,22 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                     in_timing = false
                 } else if in_timing && (st || emp) && token.named(buf, "animEffect") {
                     let filt = xml_attr(buf, token, "filter")
-                    slide.anim = if filt.contains("slide") { "flyIn" } else if filt.contains("blinds") { "blinds" } else if filt.contains("checkerboard") { "checkerboard" } else { "fade" }
+                    let kind = if filt.contains("slide") { "flyIn" } else if filt.contains("blinds") { "blinds" } else if filt.contains("checkerboard") { "checkerboard" } else { "fade" }
+                    slide.anim = kind.clone()
+                    pending_anim = kind
                 } else if in_timing && (st || emp) && token.named(buf, "animScale") {
                     slide.anim = "growShrink"
+                    pending_anim = "growShrink"
                 } else if in_timing && (st || emp) && token.named(buf, "set") {
                     slide.anim = "appear"
+                    pending_anim = "appear"
+                } else if in_timing && (st || emp) && token.named(buf, "spTgt") {
+                    let spid_s = xml_attr(buf, token, "spid")
+                    if spid_s != "" && pending_anim != "" {
+                        let spid = std.num.parse_u64(spid_s) ?? 0
+                        shape_anims.push((spid, pending_anim.clone()))
+                        pending_anim = ""
+                    }
                 } else if st && token.named(buf, "bg") {
                     in_bg = true
                 } else if en && token.named(buf, "bg") {
@@ -389,6 +431,27 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                     in_sp = true
                     cur_ph = ""
                     cur_lines = []
+                    cur_id = 0
+                    cur_x = 0.0
+                    cur_y = 0.0
+                    cur_w = 0.0
+                    cur_h = 0.0
+                    cur_rot = 0.0
+                } else if in_sp && (st || emp) && token.named(buf, "cNvPr") {
+                    let idv = xml_attr(buf, token, "id")
+                    if idv != "" { cur_id = std.num.parse_u64(idv) ?? 0 }
+                } else if in_sp && (st || emp) && token.named(buf, "xfrm") {
+                    let rv = xml_attr(buf, token, "rot")
+                    if rv != "" { cur_rot = (std.num.parse_f64(rv) ?? 0.0) / 60000.0 }
+                } else if in_sp && (st || emp) && token.named(buf, "off") {
+                    cur_x = (std.num.parse_f64(xml_attr(buf, token, "x")) ?? 0.0) / 12700.0
+                    cur_y = (std.num.parse_f64(xml_attr(buf, token, "y")) ?? 0.0) / 12700.0
+                } else if in_sp && (st || emp) && token.named(buf, "ext") {
+                    let cxv = xml_attr(buf, token, "cx")
+                    if cxv != "" {
+                        cur_w = (std.num.parse_f64(cxv) ?? 0.0) / 12700.0
+                        cur_h = (std.num.parse_f64(xml_attr(buf, token, "cy")) ?? 0.0) / 12700.0
+                    }
                 } else if in_sp && (st || emp) && token.named(buf, "ph") {
                     cur_ph = xml_attr(buf, token, "type")
                 } else if in_sp && st && token.named(buf, "t") {
@@ -416,6 +479,8 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                             }
                         }
                     }
+                    let kd = if cur_ph == "title" || cur_ph == "ctrTitle" { "title" } else if cur_ph == "subTitle" { "subtitle" } else if cur_ph == "body" { "body" } else { "text" }
+                    shapes.push(Shape { id: cur_id, kind: kd.clone(), x: cur_x, y: cur_y, w: cur_w, h: cur_h, rot: cur_rot, text: text_joined.clone() })
                     in_sp = false
                     cur_ph = ""
                     cur_lines = []
@@ -428,6 +493,13 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     if slide.layout != "section" {
         slide.layout = if slide.title != "" && slide.body == "" && slide.subtitle != "" { "title" } else { "title_content" }
     }
+    for i in 0..shape_anims.len() {
+        let (spid, kind) = shape_anims[i]
+        for k in 0..shapes.len() {
+            if shapes[k].id == spid { shapes[k].anim = kind.clone() }
+        }
+    }
+    slide.shapes = shapes
     slide
 }
 

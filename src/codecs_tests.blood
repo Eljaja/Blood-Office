@@ -391,3 +391,17 @@ test "pdf export includes footnotes and citations" {
     assert text.contains("Sarem 2026")
     assert text.contains("References")
 }
+
+test "pptx roundtrip preserves per-shape animation targets and geometry" {
+    let sh1 = Shape { id: 2, kind: "title", x: 60.0, y: 40.0, w: 500.0, h: 80.0, text: "T", anim: "fade", anim_dur: 0.75 }
+    let sh2 = Shape { id: 7, kind: "text", x: 200.0, y: 200.0, w: 300.0, h: 100.0, text: "Box", anim: "flyIn" }
+    let s0 = Slide { title: "T", shapes: [sh1, sh2] }
+    let d = Deck { title: "Shapes", slides: [s0] }
+    let back = import_pptx(export_pptx(d)?)?
+    let sh = back.slides[0].shapes
+    assert sh.len() == 2
+    assert sh[0].id == 2 && sh[0].anim == "fade"
+    assert sh[1].id == 7 && sh[1].anim == "flyIn"
+    assert sh[1].x > 190.0 && sh[1].x < 210.0
+    assert sh[1].w > 290.0 && sh[1].w < 310.0
+}

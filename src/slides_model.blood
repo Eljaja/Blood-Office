@@ -18,6 +18,27 @@ pub struct Slide {
     pub anim_dur: f64 = 0.5
     pub anim_delay: f64 = 0.0
     pub hidden: bool = false
+    pub shapes: Vec<Shape> = []
+}
+
+@derive(std.Json, Eq)
+pub struct Shape {
+    pub id: u64 = 0
+    pub kind: str = "text"
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub w: f64 = 0.0
+    pub h: f64 = 0.0
+    pub rot: f64 = 0.0
+    pub text: str = ""
+    pub fill: str = ""
+    pub outline: str = ""
+    pub bold: bool = false
+    pub size: f64 = 18.0
+    pub anim: str = ""
+    pub anim_start: str = "on_click"
+    pub anim_dur: f64 = 0.5
+    pub anim_delay: f64 = 0.0
 }
 
 @derive(std.Json, Eq)
@@ -159,6 +180,325 @@ pub fn deck_audit_issues(deck: Deck) -> Vec<str> {
         if sl.title.trim().is_empty() { out.push("slide ${i + 1}: empty title") }
         if sl.body.len() > 400 { out.push("slide ${i + 1}: body over 400 characters") }
         if sl.notes.trim().is_empty() { out.push("slide ${i + 1}: missing speaker notes") }
+    }
+    out
+}
+
+pub fn slide_canvas_w(size: str) -> f64 {
+    if size == "4:3" { 720.0 } else { 960.0 }
+}
+
+pub fn slide_canvas_h() -> f64 { 540.0 }
+
+priv fn shape_mk(id: u64, kind: str, x: f64, y: f64, w: f64, h: f64, text: str) -> Shape {
+    Shape { id: id, kind: kind.clone(), x: x, y: y, w: w, h: h, text: text.clone() }
+}
+
+/// Builds the layout's shapes for a slide, in slide points (16:9 = 960x540).
+pub fn slide_layout_shapes(sl: Slide, size: str) -> Vec<Shape> {
+    let out: Vec<Shape> = []
+    let sx = if size == "4:3" { 0.75 } else { 1.0 }
+    if sl.layout == "title" {
+        out.push(shape_mk(2, "title", 72.0 * sx, 161.4, 816.0 * sx, 102.4, sl.title.clone()))
+        out.push(shape_mk(3, "subtitle", 72.0 * sx, 279.5, 816.0 * sx, 70.9, sl.subtitle.clone()))
+        if !sl.body.is_empty() { out.push(shape_mk(4, "body", 118.1 * sx, 366.1, 723.8 * sx, 94.5, sl.body.clone())) }
+    } else if sl.layout == "section" {
+        out.push(shape_mk(2, "title", 72.0 * sx, 189.0, 816.0 * sx, 102.4, sl.title.clone()))
+        if !sl.subtitle.is_empty() { out.push(shape_mk(3, "subtitle", 72.0 * sx, 299.2, 816.0 * sx, 55.1, sl.subtitle.clone())) }
+    } else if sl.layout == "two_col" {
+        out.push(shape_mk(2, "title", 50.4 * sx, 29.9, 858.3 * sx, 70.9, sl.title.clone()))
+        let bar = Shape { id: 3, kind: "rect", x: 50.4 * sx, y: 107.1, w: 141.7 * sx, h: 4.3, fill: sl.accent.clone() }
+        out.push(bar)
+        out.push(shape_mk(4, "body", 50.4 * sx, 126.0, 401.6 * sx, 362.2, sl.body.clone()))
+        out.push(shape_mk(5, "subtitle", 503.9 * sx, 126.0, 409.4 * sx, 362.2, sl.subtitle.clone()))
+    } else if sl.layout == "quote" {
+        out.push(shape_mk(2, "body", 94.5 * sx, 157.5, 771.7 * sx, 220.5, sl.body.clone()))
+        if !sl.subtitle.is_empty() { out.push(shape_mk(3, "subtitle", 94.5 * sx, 393.7, 771.7 * sx, 55.1, sl.subtitle.clone())) }
+    } else if sl.layout == "blank" {
+        // intentionally empty
+    } else {
+        out.push(shape_mk(2, "title", 50.4 * sx, 29.9, 858.3 * sx, 70.9, sl.title.clone()))
+        let bar = Shape { id: 3, kind: "rect", x: 50.4 * sx, y: 107.1, w: 141.7 * sx, h: 4.3, fill: sl.accent.clone() }
+        out.push(bar)
+        if !sl.subtitle.is_empty() && !sl.subtitle.starts_with("•") {
+            out.push(shape_mk(4, "subtitle", 50.4 * sx, 118.1, 858.3 * sx, 51.2, sl.subtitle.clone()))
+            out.push(shape_mk(5, "body", 50.4 * sx, 177.2, 858.3 * sx, 315.0, sl.body.clone()))
+        } else {
+            out.push(shape_mk(5, "body", 50.4 * sx, 129.9, 858.3 * sx, 362.2, sl.body.clone()))
+        }
+    }
+    out
+}
+
+pub fn slide_shapes(sl: Slide, size: str) -> Vec<Shape> {
+    if sl.shapes.len() > 0 { sl.shapes.clone() } else { slide_layout_shapes(sl, size) }
+}
+
+pub fn slide_ensure_shapes(sl: Slide, size: str) -> Slide {
+    let out = sl.clone()
+    if out.shapes.len() == 0 { out.shapes = slide_layout_shapes(sl, size) }
+    out
+}
+
+pub fn shape_index_of(sl: Slide, id: u64) -> Option<u64> {
+    for i in 0..sl.shapes.len() {
+        if sl.shapes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn shape_id_selected(ids: Vec<u64>, id: u64) -> bool {
+    for i in 0..ids.len() {
+        if ids[i] == id { return true }
+    }
+    false
+}
+
+pub fn shape_next_id(sl: Slide) -> u64 {
+    let top = 1u64
+    for i in 0..sl.shapes.len() {
+        if sl.shapes[i].id >= top { top = sl.shapes[i].id + 1 }
+    }
+    top
+}
+
+pub fn shape_set_anim(sl: Slide, size: str, id: u64, anim: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id {
+            out.shapes[i].anim = if anim == "none" { "" } else { anim.clone() }
+        }
+    }
+    out
+}
+
+pub fn shape_set_anim_start(sl: Slide, size: str, id: u64, mode: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id { out.shapes[i].anim_start = mode.clone() }
+    }
+    out
+}
+
+pub fn shape_anim_dur_step(sl: Slide, size: str, id: u64, delta: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id {
+            let nd = out.shapes[i].anim_dur + delta
+            out.shapes[i].anim_dur = if nd < 0.25 { 0.25 } else { if nd > 10.0 { 10.0 } else { nd } }
+        }
+    }
+    out
+}
+
+pub fn shape_anim_delay_step(sl: Slide, size: str, id: u64, delta: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id {
+            let nd = out.shapes[i].anim_delay + delta
+            out.shapes[i].anim_delay = if nd < 0.0 { 0.0 } else { if nd > 30.0 { 30.0 } else { nd } }
+        }
+    }
+    out
+}
+
+pub fn shape_move(sl: Slide, size: str, ids: Vec<u64>, dx: f64, dy: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i].id) {
+            out.shapes[i].x = out.shapes[i].x + dx
+            out.shapes[i].y = out.shapes[i].y + dy
+        }
+    }
+    out
+}
+
+pub fn shape_resize(sl: Slide, size: str, ids: Vec<u64>, dw: f64, dh: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i].id) {
+            let nw = out.shapes[i].w + dw
+            let nh = out.shapes[i].h + dh
+            out.shapes[i].w = if nw < 12.0 { 12.0 } else { nw }
+            out.shapes[i].h = if nh < 12.0 { 12.0 } else { nh }
+        }
+    }
+    out
+}
+
+pub fn shape_rotate(sl: Slide, size: str, ids: Vec<u64>, delta: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i].id) {
+            let nr = out.shapes[i].rot + delta
+            out.shapes[i].rot = if nr >= 360.0 { nr - 360.0 } else { if nr < 0.0 { nr + 360.0 } else { nr } }
+        }
+    }
+    out
+}
+
+pub fn shape_zorder(sl: Slide, size: str, ids: Vec<u64>, mode: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() == 0 || out.shapes.len() < 2 { return out }
+    if mode == "front" || mode == "back" {
+        let picked: Vec<Shape> = []
+        let rest: Vec<Shape> = []
+        for i in 0..out.shapes.len() {
+            if shape_id_selected(ids, out.shapes[i].id) { picked.push(out.shapes[i].clone()) }
+            else { rest.push(out.shapes[i].clone()) }
+        }
+        let rebuilt: Vec<Shape> = []
+        if mode == "back" {
+            for s in picked { rebuilt.push(s.clone()) }
+            for s in rest { rebuilt.push(s.clone()) }
+        } else {
+            for s in rest { rebuilt.push(s.clone()) }
+            for s in picked { rebuilt.push(s.clone()) }
+        }
+        out.shapes = rebuilt
+        return out
+    }
+    if mode == "forward" {
+        let n = out.shapes.len()
+        let i = n
+        while i > 1 {
+            let ix = i - 2
+            if shape_id_selected(ids, out.shapes[ix].id) && !shape_id_selected(ids, out.shapes[ix + 1].id) {
+                let tmp = out.shapes[ix].clone()
+                out.shapes[ix] = out.shapes[ix + 1].clone()
+                out.shapes[ix + 1] = tmp
+            }
+            i -= 1
+        }
+        return out
+    }
+    let i = 0u64
+    while i + 1 < out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i + 1].id) && !shape_id_selected(ids, out.shapes[i].id) {
+            let tmp = out.shapes[i].clone()
+            out.shapes[i] = out.shapes[i + 1].clone()
+            out.shapes[i + 1] = tmp
+        }
+        i += 1
+    }
+    out
+}
+
+pub fn shape_align(sl: Slide, size: str, ids: Vec<u64>, mode: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() == 0 { return out }
+    let lx = 1.0e9
+    let rx = -1.0e9
+    let ty = 1.0e9
+    let by = -1.0e9
+    let found = false
+    for i in 0..out.shapes.len() {
+        let sh = out.shapes[i]
+        if shape_id_selected(ids, sh.id) {
+            found = true
+            if sh.x < lx { lx = sh.x }
+            if sh.x + sh.w > rx { rx = sh.x + sh.w }
+            if sh.y < ty { ty = sh.y }
+            if sh.y + sh.h > by { by = sh.y + sh.h }
+        }
+    }
+    if !found { return out }
+    for i in 0..out.shapes.len() {
+        let sh = out.shapes[i]
+        if shape_id_selected(ids, sh.id) {
+            if mode == "left" { out.shapes[i].x = lx }
+            else if mode == "right" { out.shapes[i].x = rx - sh.w }
+            else if mode == "center" { out.shapes[i].x = (lx + rx) / 2.0 - sh.w / 2.0 }
+            else if mode == "top" { out.shapes[i].y = ty }
+            else if mode == "bottom" { out.shapes[i].y = by - sh.h }
+            else if mode == "middle" { out.shapes[i].y = (ty + by) / 2.0 - sh.h / 2.0 }
+        }
+    }
+    out
+}
+
+pub fn shape_distribute(sl: Slide, size: str, ids: Vec<u64>, horizontal: bool) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() < 3 { return out }
+    let idxs: Vec<u64> = []
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i].id) { idxs.push(i) }
+    }
+    let n = idxs.len()
+    if n < 3 { return out }
+    // insertion sort the indices by centre on the chosen axis
+    for a in 1..n {
+        let key = idxs[a]
+        let kc = if horizontal { out.shapes[key].x + out.shapes[key].w / 2.0 } else { out.shapes[key].y + out.shapes[key].h / 2.0 }
+        let j = a
+        while j > 0 {
+            let prev = idxs[j - 1]
+            let pc = if horizontal { out.shapes[prev].x + out.shapes[prev].w / 2.0 } else { out.shapes[prev].y + out.shapes[prev].h / 2.0 }
+            if pc <= kc { break }
+            idxs[j] = prev
+            j -= 1
+        }
+        idxs[j] = key
+    }
+    let first = idxs[0]
+    let last = idxs[n - 1]
+    let c0 = if horizontal { out.shapes[first].x + out.shapes[first].w / 2.0 } else { out.shapes[first].y + out.shapes[first].h / 2.0 }
+    let c1 = if horizontal { out.shapes[last].x + out.shapes[last].w / 2.0 } else { out.shapes[last].y + out.shapes[last].h / 2.0 }
+    let step = (c1 - c0) / (n - 1).to_f64()
+    for k in 1..n - 1 {
+        let ix = idxs[k]
+        let c = c0 + step * k.to_f64()
+        if horizontal { out.shapes[ix].x = c - out.shapes[ix].w / 2.0 } else { out.shapes[ix].y = c - out.shapes[ix].h / 2.0 }
+    }
+    out
+}
+
+pub fn shape_delete(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let keep: Vec<Shape> = []
+    for i in 0..out.shapes.len() {
+        if !shape_id_selected(ids, out.shapes[i].id) { keep.push(out.shapes[i].clone()) }
+    }
+    out.shapes = keep
+    out
+}
+
+pub fn shape_duplicate(sl: Slide, size: str, id: u64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    let src = shape_index_of(out, id)
+    if src is .Some(ix) {
+        let copy = out.shapes[ix].clone()
+        let dup = Shape { id: fresh, kind: copy.kind.clone(), x: copy.x + 12.0, y: copy.y + 12.0, w: copy.w, h: copy.h, rot: copy.rot, text: copy.text.clone(), fill: copy.fill.clone(), outline: copy.outline.clone(), bold: copy.bold, size: copy.size }
+        out.shapes.push(dup)
+    }
+    out
+}
+
+pub fn shape_add_text(sl: Slide, size: str, text: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    let n = out.shapes.len()
+    let oy = 40.0 + (n % 6).to_f64() * 30.0
+    out.shapes.push(Shape { id: fresh, kind: "text", x: 120.0, y: oy, w: 320.0, h: 60.0, text: text.clone(), size: 18.0 })
+    out
+}
+
+pub fn shape_by_id(sl: Slide, size: str, id: u64) -> Shape {
+    let shapes = slide_shapes(sl, size)
+    for i in 0..shapes.len() {
+        if shapes[i].id == id { return shapes[i].clone() }
+    }
+    Shape {}
+}
+
+pub fn shape_sync_text(sl: Slide, size: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        let k = out.shapes[i].kind.clone()
+        if k == "title" { out.shapes[i].text = sl.title.clone() }
+        else if k == "subtitle" { out.shapes[i].text = sl.subtitle.clone() }
+        else if k == "body" { out.shapes[i].text = sl.body.clone() }
     }
     out
 }

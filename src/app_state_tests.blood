@@ -291,3 +291,32 @@ test "apply_ui_msg writer design, references and ink state" {
     apply_ui_msg(mut s, .RibbonTab("Draw"))
     assert s.ribbon_tab == "Draw"
 }
+
+test "apply_ui_msg slide shape selection arrange and per-shape animation" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .ShapeSelect(2))
+    assert s.shape_sel.len() == 1 && s.shape_sel[0] == 2
+    apply_ui_msg(mut s, .SlideAnim("fade"))
+    let active = s.slides.slides[s.slides.active].clone()
+    assert shape_by_id(active, s.slides.size.clone(), 2).anim == "fade"
+    apply_ui_msg(mut s, .ShapeToggle(3))
+    assert s.shape_sel.len() == 2
+    apply_ui_msg(mut s, .ShapeZOrder("front"))
+    let after_z = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone())
+    assert after_z[after_z.len() - 1].id == 3
+    apply_ui_msg(mut s, .ShapeAlign("left"))
+    let a1 = s.slides.slides[s.slides.active].clone()
+    let left2 = shape_by_id(a1.clone(), s.slides.size.clone(), 2).x
+    let left3 = shape_by_id(a1.clone(), s.slides.size.clone(), 3).x
+    assert left2 == left3
+    apply_ui_msg(mut s, .ShapeRotate(1))
+    let a2 = s.slides.slides[s.slides.active].clone()
+    assert shape_by_id(a2, s.slides.size.clone(), 2).rot > 0.0
+    let before = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone()).len()
+    apply_ui_msg(mut s, .ShapeAddText)
+    assert slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone()).len() == before + 1
+    apply_ui_msg(mut s, .ShapeClear)
+    assert s.shape_sel.len() == 0
+    apply_ui_msg(mut s, .SlideAnim("push"))
+    assert s.slides.slides[s.slides.active].anim == "push"
+}
