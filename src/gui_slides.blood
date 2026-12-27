@@ -227,8 +227,32 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
 }
 
 pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
+    let tabstrip = v.style(st_box(theme_ribbon(s.dark_mode), 0.0, 0.0, 0.0))
+    v.row("s-tabs", ui.Box { w: .Fill, h: .Fixed(30.0), gap: 4.0, align: .Center, style: tabstrip }) { mut v =>
+        let tabs: [str; 5] = ["Home", "Insert", "Design", "Slide Show", "Review"]
+        for i in 0..5u64 {
+            tool_btn(mut v, s.dark_mode, "st-${i}", tabs[i].clone(), s.slide_tab == tabs[i], .SlideTab(tabs[i].clone()))
+        }
+    }
     let rb = v.style(st_box(theme_ribbon(s.dark_mode), 10.0, 6.0, 0.0))
     v.row("s-ribbon", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 5.0, align: .Center, style: rb }) { mut v =>
+        if s.slide_tab == "Insert" {
+            tool_btn(mut v, s.dark_mode, "si-tc", "Title+Body", false, .SlideInsertLayout("title_content"))
+            tool_btn(mut v, s.dark_mode, "si-t", "Title Slide", false, .SlideInsertLayout("title"))
+            tool_btn(mut v, s.dark_mode, "si-2c", "Two Col", false, .SlideInsertLayout("two_col"))
+            tool_btn(mut v, s.dark_mode, "si-sec", "Section", false, .SlideInsertLayout("section"))
+            tool_btn(mut v, s.dark_mode, "si-q", "Quote", false, .SlideInsertLayout("quote"))
+            tool_btn(mut v, s.dark_mode, "si-bl", "Blank", false, .SlideInsertLayout("blank"))
+        } else if s.slide_tab == "Design" {
+            for i in 0..5u64 {
+                tool_btn(mut v, s.dark_mode, "sd-th-${i}", "Theme ${i + 1}", false, .SlideThemePreset(i))
+            }
+        } else if s.slide_tab == "Slide Show" {
+            prim_btn(mut v, "s-present-style", "▶ Present", .PresentToggle)
+            lbl(mut v, "Arrow keys navigate, Esc leaves the show.", theme_muted(s.dark_mode), 11.0)
+        } else if s.slide_tab == "Review" {
+            lbl(mut v, "Speaker notes live below the canvas; they round-trip through .pptx.", theme_muted(s.dark_mode), 11.0)
+        } else {
         lbl_b(mut v, "+ Insert:", theme_muted(s.dark_mode), 11.5)
         tool_btn(mut v, s.dark_mode, "s-new-tc", "Title+Body", false, .SlideInsertLayout("title_content"))
         tool_btn(mut v, s.dark_mode, "s-new-t", "Title Slide", false, .SlideInsertLayout("title"))
@@ -244,6 +268,7 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
         sec_btn(mut v, s.dark_mode, "s-add-end", "Add at End", .SlideAddEnd)
         vsep(mut v, s.dark_mode, "sv2")
         prim_btn(mut v, "s-present", "▶ Present", .PresentToggle)
+        }
     }
     let body_bg = v.style(st_box(theme_bg(s.dark_mode), 0.0, 0.0, 0.0))
     v.row("s-body", ui.Box { w: .Fill, h: .Fill, style: body_bg }) { mut v =>

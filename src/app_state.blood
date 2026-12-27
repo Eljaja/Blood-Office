@@ -88,6 +88,9 @@ pub enum Msg {
     ZoomReset
     ZoomSet(u64)
     ZoomFit(u64)
+    CalcTab(str)
+    SlideTab(str)
+    CalcAddChart(str)
     WInsertBelow
     WDelete
     WMoveUp
@@ -203,6 +206,8 @@ pub struct State {
     pub mm_rec: u64 = 0
     pub mm_records: Vec<Vec<str>> = []
     pub zoom: u64 = 100
+    pub calc_tab: str = "Home"
+    pub slide_tab: str = "Home"
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
@@ -494,6 +499,16 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
         .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }
         .WToggleComments => { s.comments_open = !s.comments_open }
+        .CalcTab(t) => { s.calc_tab = t }
+        .SlideTab(t) => { s.slide_tab = t }
+        .CalcAddChart(kind) => {
+            if s.calc.active < s.calc.sheets.len() {
+                c_snapshot(mut s)
+                let ix = s.calc.sheets[s.calc.active].charts.len()
+                s.calc.sheets[s.calc.active].charts.push(Chart { kind: kind.clone(), title: "Chart ${ix + 1}", range: "A1:B4" })
+                s.c_dirty = true
+            }
+        }
         .ZoomIn => { let z = s.zoom + 10; s.zoom = if z > 400 { 400 } else { z } }
         .ZoomOut => { if s.zoom >= 35 { s.zoom -= 10 } else { s.zoom = 25 } }
         .ZoomReset => { s.zoom = 100 }

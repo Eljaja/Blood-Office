@@ -154,3 +154,15 @@ test "apply_ui_msg zoom clamps and resets" {
     apply_ui_msg(mut s, .ZoomSet(1))
     assert s.zoom == 25
 }
+
+test "apply_ui_msg calc and slides ribbon tabs and add chart" {
+    let s = initial_state(1)
+    apply_ui_msg(mut s, .CalcTab("Insert"))
+    assert s.calc_tab == "Insert"
+    let before = s.calc.sheets[s.calc.active].charts.len()
+    apply_ui_msg(mut s, .CalcAddChart("bar"))
+    assert s.calc.sheets[s.calc.active].charts.len() == before + 1
+    assert s.calc.sheets[s.calc.active].charts[before].kind == "bar"
+    apply_ui_msg(mut s, .SlideTab("Design"))
+    assert s.slide_tab == "Design"
+}
