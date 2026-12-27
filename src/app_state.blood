@@ -75,6 +75,10 @@ pub enum Msg {
     WTabSelect(u64)
     WTabNew
     WTabClose(u64)
+    WOrientation(str)
+    WMarginStep(i64)
+    WHeaderInput(str)
+    WFooterInput(str)
     WInsertBelow
     WDelete
     WMoveUp
@@ -477,6 +481,25 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
         .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }
         .WToggleComments => { s.comments_open = !s.comments_open }
+        .WOrientation(o) => { if s.active == 0 { w_snapshot(mut s); s.writer.orientation = o; s.writer.src_prefix = ""; s.writer.src_suffix = ""; s.w_dirty = true } }
+        .WMarginStep(delta) => {
+            if s.active == 0 {
+                w_snapshot(mut s)
+                let cur_m = s.writer.margin_left.to_i64()
+                let next = cur_m + delta
+                let m = if next < 360 { 360 } else { if next > 2880 { 2880 } else { next } }
+                let mv = m.to_u64()
+                s.writer.margin_left = mv
+                s.writer.margin_right = mv
+                s.writer.margin_top = mv
+                s.writer.margin_bottom = mv
+                s.writer.src_prefix = ""
+                s.writer.src_suffix = ""
+                s.w_dirty = true
+            }
+        }
+        .WHeaderInput(t) => { if s.active == 0 { s.writer.header = t; s.w_dirty = true } }
+        .WFooterInput(t) => { if s.active == 0 { s.writer.footer = t; s.w_dirty = true } }
         .WTabSelect(ix) => {
             if s.active == 0 && ix < s.w_tabs.len() && ix != s.w_tab_ix {
                 tab_store_active(mut s)

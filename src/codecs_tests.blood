@@ -305,3 +305,13 @@ test "docx revision roundtrip marks ins and del" {
     assert rej.paragraphs.len() == 2
     assert rej.paragraphs[1].text == "Removed"
 }
+
+test "docx roundtrip keeps orientation margins header footer" {
+    let doc = WriterDoc { title: "L", author: "A", paragraphs: [WPara { text: "Hello" }], orientation: "landscape", margin_left: 720, margin_right: 720, margin_top: 720, margin_bottom: 720, header: "My Header", footer: "My Footer" }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    assert back.orientation == "landscape"
+    assert back.margin_left == 720
+    assert back.header == "My Header"
+    assert back.footer == "My Footer"
+}

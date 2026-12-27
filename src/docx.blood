@@ -147,29 +147,56 @@ fn docx_table_xml(t: WTable) -> str {
     out.to_str() ?? ""
 }
 
-fn docx_document_xml(body_text: str) -> str {
-    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>"
+fn docx_page_xml(doc: WriterDoc) -> str {
+    let landscape = doc.orientation == "landscape"
+    let pw = if landscape { "16838" } else { "11906" }
+    let ph = if landscape { "11906" } else { "16838" }
+    let hdr = if doc.header != "" { "<w:headerReference w:type=\"default\" r:id=\"rId3\"/>" } else { "" }
+    let ftr = if doc.footer != "" { "<w:footerReference w:type=\"default\" r:id=\"rId4\"/>" } else { "" }
+    "<w:sectPr>${hdr}${ftr}<w:pgSz w:w=\"${pw}\" w:h=\"${ph}\"/><w:pgMar w:top=\"${doc.margin_top}\" w:right=\"${doc.margin_right}\" w:bottom=\"${doc.margin_bottom}\" w:left=\"${doc.margin_left}\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr>"
 }
 
-fn docx_package(title: str, author: str, document_xml: str) -> Vec<u8> fails { OError } {
-    let content_types = """
+fn docx_document_xml(doc: WriterDoc, body_text: str) -> str {
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}${docx_page_xml(doc)}</w:body></w:document>"
+}
+
+fn docx_hf_xml(text: str) -> str {
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:r><w:t xml:space=\"preserve\">${xml_escape(text)}</w:t></w:r></w:p></w:hdr>"
+}
+
+fn docx_ftr_xml(text: str) -> str {
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:r><w:t xml:space=\"preserve\">${xml_escape(text)}</w:t></w:r></w:p></w:ftr>"
+}
+
+fn docx_package(doc: WriterDoc, document_xml: str) -> Vec<u8> fails { OError } {
+    let title = doc.title.clone()
+    let author = doc.author.clone()
+    let ct_head = """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/><!--HF-->
 """
-    let doc_rels = """
+    let rels_head = """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/><!--HF-->
 """
-    zip_write_text_entries([
-        ZipEntryText { path: "[Content_Types].xml", text: content_types },
-        ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "word/document.xml") },
-        ZipEntryText { path: "docProps/core.xml", text: core_props_xml(title, author) },
-        ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Writer") },
-        ZipEntryText { path: "word/document.xml", text: document_xml.clone() },
-        ZipEntryText { path: "word/styles.xml", text: docx_styles_xml() },
-        ZipEntryText { path: "word/numbering.xml", text: docx_numbering_xml() },
-        ZipEntryText { path: "word/_rels/document.xml.rels", text: doc_rels },
-    ])?
+    let ct_mid = ct_head.replace("<!--HF-->", if doc.header != "" && doc.footer != "" { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else if doc.header != "" { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>" } else if doc.footer != "" { "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else { "" })
+    let ct_clean = ct_mid.replace("<!--HF-->", "")
+    let content_types = "${ct_clean}</Types>"
+    let rels_mid = rels_head.replace("<!--HF-->", if doc.header != "" && doc.footer != "" { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else if doc.header != "" { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>" } else if doc.footer != "" { "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else { "" })
+    let rels_clean = rels_mid.replace("<!--HF-->", "")
+    let doc_rels = "${rels_clean}</Relationships>"
+    let entries: Vec<ZipEntryText> = []
+    entries.push(ZipEntryText { path: "[Content_Types].xml", text: content_types })
+    entries.push(ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "word/document.xml") })
+    entries.push(ZipEntryText { path: "docProps/core.xml", text: core_props_xml(title, author) })
+    entries.push(ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Writer") })
+    entries.push(ZipEntryText { path: "word/document.xml", text: document_xml.clone() })
+    entries.push(ZipEntryText { path: "word/styles.xml", text: docx_styles_xml() })
+    entries.push(ZipEntryText { path: "word/numbering.xml", text: docx_numbering_xml() })
+    if doc.header != "" { entries.push(ZipEntryText { path: "word/header1.xml", text: docx_hf_xml(doc.header.clone()) }) }
+    if doc.footer != "" { entries.push(ZipEntryText { path: "word/footer1.xml", text: docx_ftr_xml(doc.footer.clone()) }) }
+    entries.push(ZipEntryText { path: "word/_rels/document.xml.rels", text: doc_rels })
+    zip_write_text_entries(entries)?
 }
 
 /// Rebuilds the archive from a source package: every untouched part is copied
@@ -217,7 +244,7 @@ pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
         let document_xml = "${doc.src_prefix}${body.to_str() ?? ""}${doc.src_suffix}"
         return docx_package_from_zip(doc.src_zip, document_xml)?
     }
-    docx_package(doc.title, doc.author, docx_document_xml(body.to_str() ?? ""))?
+    docx_package(doc.clone(), docx_document_xml(doc, body.to_str() ?? ""))?
 }
 
 pub struct RedlineResult {
@@ -311,8 +338,37 @@ pub fn export_redline(orig: WriterDoc, rev: WriterDoc) -> RedlineResult fails { 
         let next = idx - 1
         idx = next
     }
-    let bytes = docx_package("Redline: ${orig.title}", orig.author, docx_document_xml(body.to_str() ?? ""))?
+    let bytes = docx_package(WriterDoc { title: "Redline: ${orig.title}", author: orig.author.clone(), header: orig.header.clone(), footer: orig.footer.clone() }, docx_document_xml(orig, body.to_str() ?? ""))?
     RedlineResult { bytes, ins: mut_ins, del: mut_del }
+}
+
+fn docx_hf_part_text(raw: [u8], name: str) -> str {
+    let arch = zip.Archive.from_bytes_with(raw, zip.Options.default()) catch {
+        zip.Error.Malformed | zip.Error.Truncated | zip.Error.CrcMismatch | zip.Error.SizeMismatch | zip.Error.Overlap | zip.Error.InvalidName { .. } | zip.Error.DuplicateEntry | zip.Error.Unsupported { .. } | zip.Error.TooManyEntries { .. } | zip.Error.ArchiveTooLarge { .. } | zip.Error.EntryTooLarge { .. } | zip.Error.AggregateTooLarge { .. } | zip.Error.InflatedTooLarge { .. } | zip.Error.Missing => return ""
+    }
+    let xml_text = zip_read_text(arch, name)
+    if xml_text.is_empty() { return "" }
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let out = std.bytes.Bytes.new()
+    let in_t = false
+    loop {
+        let step = s.next() catch {
+            xml.Error.Malformed { .. } | xml.Error.Truncated { .. } | xml.Error.TooLarge { .. } | xml.Error.TooManyAttributes { .. } | xml.Error.WrongState { .. } => break
+        }
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "t") { in_t = true }
+                else if token.kind is .EndTag && token.named(buf, "t") { in_t = false }
+                else if in_t && token.kind is .Text { out.push_str(xml_text_content(buf, token)) }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out.to_str() ?? ""
 }
 
 pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
@@ -344,6 +400,11 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let row_cells: Vec<WCell> = []
     let cell_text = std.bytes.Bytes.new()
     let cell_bold = false
+    let page_landscape = false
+    let pg_mt: u64 = 1440
+    let pg_mr: u64 = 1440
+    let pg_mb: u64 = 1440
+    let pg_ml: u64 = 1440
 
     loop {
         let step = s.next() catch { _ => fail OError.Invalid { message: "Malformed XML in word/document.xml" } }
@@ -494,6 +555,15 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                     if lv != "" { cur.indent_left = std.num.parse_i64(lv) ?? 0 }
                     if rv != "" { cur.indent_right = std.num.parse_i64(rv) ?? 0 }
                     if fv2 != "" { cur.indent_first = std.num.parse_i64(fv2) ?? 0 }
+                } else if (is_start || is_empty) && token.named(buf, "pgSz") {
+                    let wv = std.num.parse_u64(xml_attr(buf, token, "w")) ?? 11906
+                    let hv = std.num.parse_u64(xml_attr(buf, token, "h")) ?? 16838
+                    page_landscape = wv > hv
+                } else if (is_start || is_empty) && token.named(buf, "pgMar") {
+                    pg_mt = std.num.parse_u64(xml_attr(buf, token, "top")) ?? 1440
+                    pg_mr = std.num.parse_u64(xml_attr(buf, token, "right")) ?? 1440
+                    pg_mb = std.num.parse_u64(xml_attr(buf, token, "bottom")) ?? 1440
+                    pg_ml = std.num.parse_u64(xml_attr(buf, token, "left")) ?? 1440
                 }
             }
             .NeedMore => break
@@ -505,6 +575,8 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let src_suffix = if prev_end > 0 && prev_end <= doc_len { doc_text[prev_end..doc_len].clone() } else { "" }
     let zip_buf = std.bytes.Bytes.new()
     zip_buf.push_bytes(raw)
-    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras, src_zip: zip_buf.into_vec(), src_prefix: src_prefix, src_suffix: src_suffix }
+    let hdr_text = docx_hf_part_text(raw, "word/header1.xml")
+    let ftr_text = docx_hf_part_text(raw, "word/footer1.xml")
+    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras, src_zip: zip_buf.into_vec(), src_prefix: src_prefix, src_suffix: src_suffix, orientation: if page_landscape { "landscape" } else { "portrait" }, margin_top: pg_mt, margin_right: pg_mr, margin_bottom: pg_mb, margin_left: pg_ml, header: hdr_text, footer: ftr_text }
 }
 

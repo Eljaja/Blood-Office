@@ -255,6 +255,14 @@ pub struct WriterDoc {
     pub src_prefix: str = ""
     pub src_suffix: str = ""
     pub comments: Vec<WComment> = []
+    /// Page layout (Word twips; A4 portrait is the default).
+    pub orientation: str = "portrait"
+    pub margin_top: u64 = 1440
+    pub margin_right: u64 = 1440
+    pub margin_bottom: u64 = 1440
+    pub margin_left: u64 = 1440
+    pub header: str = ""
+    pub footer: str = ""
 }
 
 pub fn style_default_size(style: str) -> u64 {

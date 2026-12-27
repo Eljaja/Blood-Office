@@ -47,6 +47,11 @@ fn draw_writer_ribbon(mut v: ui.View<Msg>, s: State) {
             vsep(mut v, s.dark_mode, "lvs2")
             tool_btn(mut v, s.dark_mode, "ln-", "Line −", false, .WLineStep(-1))
             tool_btn(mut v, s.dark_mode, "ln+", "Line +", false, .WLineStep(1))
+            vsep(mut v, s.dark_mode, "lvs3")
+            tool_btn(mut v, s.dark_mode, "or-p", "Portrait", s.writer.orientation == "portrait", .WOrientation("portrait"))
+            tool_btn(mut v, s.dark_mode, "or-l", "Landscape", s.writer.orientation == "landscape", .WOrientation("landscape"))
+            tool_btn(mut v, s.dark_mode, "mg-", "Margins −", false, .WMarginStep(-180))
+            tool_btn(mut v, s.dark_mode, "mg+", "Margins +", false, .WMarginStep(180))
         } else if s.ribbon_tab == "Review" {
             tool_btn(mut v, s.dark_mode, "wtrk", "Track Changes", s.track_changes, .WToggleTrackChanges)
             tool_btn(mut v, s.dark_mode, "wacc", "Accept All", false, .WAcceptRevisions)
@@ -348,6 +353,9 @@ pub fn draw_writer(s: State, mut v: ui.View<Msg>) {
             let fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
             let fsid = v.style(fst)
             let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
+            lbl_b(mut v, "Header & Footer", theme_text(s.dark_mode), 12.0)
+            v.field("w-hdr-f", "Header text", s.writer.header, fspec, { move t => .WHeaderInput(t) })
+            v.field("w-ftr-f", "Footer text", s.writer.footer, fspec, { move t => .WFooterInput(t) })
             v.field("w-find-f", "Find text", s.w_find, fspec, { move t => .WFindInput(t) })
             v.field("w-repl-f", "Replace with", s.w_repl, fspec, { move t => .WReplInput(t) })
             let matches = writer_find_paragraphs(s.writer, s.w_find).len()
