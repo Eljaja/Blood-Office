@@ -19,6 +19,7 @@ All `read`/`info` commands print a single JSON line. All `apply` commands are at
 | `blood-office --convert <in> <out>` | Convert; formats chosen by extension |
 | `blood-office docs read <file> [--range A-B]` | Writer paragraphs as JSON (`{"i",style,text}`, tables as `{"kind":"table",rows,cols}`) |
 | `blood-office docs apply <file> --ops <ops.json>` | Apply Writer ops in place (`.docx`, `.bdoc`, `.md`, `.txt`) |
+| `blood-office docs compare <orig> <rev> --out <redline.docx>` | Write a tracked-changes redline: `<w:ins>`/`<w:del>` Word revisions |
 | `blood-office sheet read <file>` | Sheets, cells (`ref`/`raw`/`fmt`), and rule counts as JSON |
 | `blood-office sheet apply <file> --ops <ops.json>` | Apply Calc ops in place (`.xlsx`, `.bsheet`, `.csv`, `.tsv`) |
 | `blood-office slides replace <file> --ops <ops.json>` | Apply slide ops in place (`.pptx`, `.bslides`) |
@@ -43,6 +44,11 @@ Read-only imports: `.odt`, `.ods`, `.odp` (OpenDocument) and `.html` can be conv
 ```
 
 Styles: `Title`, `Subtitle`, `Heading 1`–`Heading 4`, `Quote`, `Normal`. Tables are indexed in document order; cell indexes are 0-based.
+
+
+## Redline comparison (`docs compare`)
+
+`blood-office docs compare <orig> <rev> --out <redline.docx>` aligns the two documents' paragraphs (LCS on text) and writes a Word redline: paragraphs only in `orig` become `<w:del>` revisions (`w:delText`), paragraphs only in `rev` become `<w:ins>` revisions, changed paragraphs appear as a deletion followed by an insertion. Tables pass through unmarked (Word table revision marks are out of scope). The CLI prints `{ok:true, ins:N, del:M, file:...}`; the MCP tool takes `arguments: {orig, rev, output}`.
 
 ## Calc ops (`sheet apply`)
 
@@ -76,7 +82,7 @@ Speaker notes export to `ppt/notesSlides/notesSlideN.xml` and import back.
 Run `blood-office mcp` and speak newline-delimited JSON-RPC 2.0:
 
 - `initialize` → `{protocolVersion: "2024-11-05", capabilities: {tools: {}}, serverInfo: {name: "blood-office"}}`
-- `tools/list` → `info`, `docs_read`, `docs_apply`, `sheet_read`, `sheet_apply`, `slides_read`, `slides_replace`, `convert`
+- `tools/list` → `info`, `docs_read`, `docs_apply`, `docs_compare`, `sheet_read`, `sheet_apply`, `slides_read`, `slides_replace`, `convert`
 - `tools/call` with `params: {name, arguments}`; `docs_apply`/`sheet_apply`/`slides_replace` take `arguments.ops` as the ops **array** (not a file). Results arrive as `{content: [{type: "text", text: "<json>"}]}`; op failures set `ok:false` inside that JSON.
 
 ### Example tools/call

@@ -36,18 +36,9 @@ fn docx_align_jc(align: str) -> str {
     }
 }
 
-fn docx_para_xml(p: WPara) -> str {
+fn docx_run_xml(p: WPara, deleted: bool) -> str {
     let out = std.bytes.Bytes.new()
-    out.push_str("<w:p><w:pPr>")
-    let sid = docx_style_id(p.style)
-    if !sid.is_empty() { out.push_str("<w:pStyle w:val=\"${sid}\"/>") }
-    if p.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(p.align)}\"/>") }
-    if p.list_kind == "bullet" {
-        out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>")
-    } else if p.list_kind == "number" {
-        out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr>")
-    }
-    out.push_str("</w:pPr><w:r><w:rPr>")
+    out.push_str("<w:r><w:rPr>")
     if p.bold { out.push_str("<w:b/>") }
     if p.italic { out.push_str("<w:i/>") }
     if p.underline { out.push_str("<w:u w:val=\"single\"/>") }
@@ -56,13 +47,39 @@ fn docx_para_xml(p: WPara) -> str {
     let half = p.size_pt * 2
     out.push_str("<w:sz w:val=\"${half}\"/><w:szCs w:val=\"${half}\"/>")
     out.push_str("</w:rPr>")
+    let tag = if deleted { "w:delText" } else { "w:t" }
     let segs = p.text.split("\n")
     for i in 0..segs.len() {
         if i > 0 { out.push_str("<w:br/>") }
-        out.push_str("<w:t xml:space=\"preserve\">${xml_escape(segs[i])}</w:t>")
+        out.push_str("<${tag} xml:space=\"preserve\">${xml_escape(segs[i])}</${tag}>")
     }
-    out.push_str("</w:r></w:p>")
+    out.push_str("</w:r>")
     out.to_str() ?? ""
+}
+
+fn docx_para_props(p: WPara) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<w:pPr>")
+    let sid = docx_style_id(p.style)
+    if !sid.is_empty() { out.push_str("<w:pStyle w:val=\"${sid}\"/>") }
+    if p.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(p.align)}\"/>") }
+    if p.list_kind == "bullet" {
+        out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>")
+    } else if p.list_kind == "number" {
+        out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr>")
+    }
+    out.push_str("</w:pPr>")
+    out.to_str() ?? ""
+}
+
+fn docx_para_xml(p: WPara) -> str {
+    "<w:p>${docx_para_props(p)}${docx_run_xml(p, false)}</w:p>"
+}
+
+fn docx_para_marked_xml(p: WPara, deleted: bool, rev_id: u64) -> str {
+    let mark = if deleted { "w:del" } else { "w:ins" }
+    let run = docx_run_xml(p, deleted)
+    "<w:p>${docx_para_props(p)}<${mark} w:id=\"${rev_id}\" w:author=\"Blood Office\" w:date=\"2026-12-27T00:00:00Z\">${run}</${mark}></w:p>"
 }
 
 fn docx_styles_xml() -> str {
@@ -121,13 +138,11 @@ fn docx_table_xml(t: WTable) -> str {
     out.to_str() ?? ""
 }
 
-pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
-    let body = std.bytes.Bytes.new()
-    for p in doc.paragraphs {
-        if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
-    }
-    let body_text = body.to_str() ?? ""
-    let document_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>"
+fn docx_document_xml(body_text: str) -> str {
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>"
+}
+
+fn docx_package(title: str, author: str, document_xml: str) -> Vec<u8> fails { OError } {
     let content_types = """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>
@@ -139,13 +154,116 @@ pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
     zip_write_text_entries([
         ZipEntryText { path: "[Content_Types].xml", text: content_types },
         ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "word/document.xml") },
-        ZipEntryText { path: "docProps/core.xml", text: core_props_xml(doc.title, doc.author) },
+        ZipEntryText { path: "docProps/core.xml", text: core_props_xml(title, author) },
         ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Writer") },
-        ZipEntryText { path: "word/document.xml", text: document_xml },
+        ZipEntryText { path: "word/document.xml", text: document_xml.clone() },
         ZipEntryText { path: "word/styles.xml", text: docx_styles_xml() },
         ZipEntryText { path: "word/numbering.xml", text: docx_numbering_xml() },
         ZipEntryText { path: "word/_rels/document.xml.rels", text: doc_rels },
     ])?
+}
+
+pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
+    let body = std.bytes.Bytes.new()
+    for p in doc.paragraphs {
+        if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
+    }
+    docx_package(doc.title, doc.author, docx_document_xml(body.to_str() ?? ""))?
+}
+
+pub struct RedlineResult {
+    pub bytes: Vec<u8> = []
+    pub ins: u64 = 0
+    pub del: u64 = 0
+}
+
+priv fn redline_key(p: WPara) -> str {
+    if para_is_table(p) {
+        let mut_key = "T${p.table.rows}x${p.table.cols}:"
+        for c in p.table.cells {
+            mut_key.push("${c.text}\u{1}")
+        }
+        mut_key
+    } else {
+        p.text.clone()
+    }
+}
+
+/// Builds a Word redline: paragraphs only in `orig` become w:del revisions,
+/// paragraphs only in `rev` become w:ins revisions, common paragraphs pass
+/// through. Tables pass through unmarked when they differ (Word table
+/// revision marks are out of scope).
+pub fn export_redline(orig: WriterDoc, rev: WriterDoc) -> RedlineResult fails { OError } {
+    let n = orig.paragraphs.len()
+    let m = rev.paragraphs.len()
+    let keys_a: Vec<str> = []
+    let keys_b: Vec<str> = []
+    for p in orig.paragraphs { keys_a.push(redline_key(p)) }
+    for p in rev.paragraphs { keys_b.push(redline_key(p)) }
+    let width = m + 1
+    let mut_dp: Vec<u64> = Vec.filled((n + 1) * width, 0)
+    for i in 1..n + 1 {
+        for j in 1..m + 1 {
+            let above = mut_dp[(i - 1) * width + j]
+            let left = mut_dp[i * width + (j - 1)]
+            let diag = mut_dp[(i - 1) * width + (j - 1)]
+            let best = if above > left { above } else { left }
+            if keys_a[i - 1] == keys_b[j - 1] {
+                let cand = diag + 1
+                mut_dp[i * width + j] = if cand > best { cand } else { best }
+            } else {
+                mut_dp[i * width + j] = best
+            }
+        }
+    }
+    let ops: Vec<(u64, u64, u64)> = []
+    let mut_i = n
+    let mut_j = m
+    while mut_i > 0 || mut_j > 0 {
+        if mut_i > 0 && mut_j > 0 && keys_a[mut_i - 1] == keys_b[mut_j - 1] {
+            ops.push((0, mut_i - 1, mut_j - 1))
+            mut_i -= 1
+            mut_j -= 1
+        } else if mut_j > 0 && (mut_i == 0 || mut_dp[mut_i * width + (mut_j - 1)] >= mut_dp[(mut_i - 1) * width + mut_j]) {
+            ops.push((1, 0, mut_j - 1))
+            mut_j -= 1
+        } else {
+            ops.push((2, mut_i - 1, 0))
+            mut_i -= 1
+        }
+    }
+    let body = std.bytes.Bytes.new()
+    let rev_id: u64 = 0
+    let mut_ins: u64 = 0
+    let mut_del: u64 = 0
+    let k = ops.len()
+    let idx = k
+    while idx > 0 {
+        let op = ops[idx - 1]
+        let (kind, ai, bi) = op
+        if kind == 0 {
+            let p = orig.paragraphs[ai]
+            if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
+        } else if kind == 1 {
+            let p = rev.paragraphs[bi]
+            if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else {
+                rev_id += 1
+                mut_ins += 1
+                body.push_str(docx_para_marked_xml(p, false, rev_id))
+            }
+        } else {
+            let p = orig.paragraphs[ai]
+            if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else {
+                rev_id += 1
+                mut_del += 1
+                body.push_str(docx_para_marked_xml(p, true, rev_id))
+            }
+        }
+        let next = idx - 1
+        idx = next
+    }
+    let bytes = docx_package("Redline: ${orig.title}", orig.author, docx_document_xml(body.to_str() ?? ""))?
+    RedlineResult { bytes, ins: mut_ins, del: mut_del }
 }
 
 pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {

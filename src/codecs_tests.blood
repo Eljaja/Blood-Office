@@ -190,6 +190,33 @@ Agenda overview"
     assert deck.slides[1].title == "Wrap up"
 }
 
+test "redline export marks insertions and deletions" {
+    let orig = WriterDoc { title: "Plan", author: "Blood", paragraphs: [
+        WPara { text: "Same line" }
+        WPara { text: "Old value" }
+        WPara { text: "Cut me" }
+    ] }
+    let rev = WriterDoc { title: "Plan", author: "Blood", paragraphs: [
+        WPara { text: "Same line" }
+        WPara { text: "New value" }
+        WPara { text: "Added line" }
+    ] }
+    let rl = export_redline(orig, rev)?
+    assert rl.ins == 2
+    assert rl.del == 2
+    let arch = zip.Archive.from_bytes(rl.bytes)?
+    let doc_xml = zip_read_text(arch, "word/document.xml")
+    assert doc_xml.contains("<w:ins ")
+    assert doc_xml.contains("<w:del ")
+    assert doc_xml.contains("w:delText")
+    assert doc_xml.contains("New value")
+    assert doc_xml.contains("Cut me")
+    let plain = export_redline(orig, orig)?
+    assert plain.ins == 0 && plain.del == 0
+    let back = import_docx(rl.bytes)?
+    assert back.paragraphs.len() >= 3
+}
+
 test "docx table roundtrip keeps rows cells and header" {
     let t = table_from_grid([
         [WCell { text: "Studio", bold: true }, WCell { text: "Opens", bold: true }],

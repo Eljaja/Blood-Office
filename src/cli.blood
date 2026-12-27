@@ -191,7 +191,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
@@ -452,6 +452,24 @@ priv fn docs_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails
         let doc = load_writer_any(ext, raw, path_stem(path))?
         let (start, end) = parse_doc_range(flag_value(args, "--range"))
         cli_out("${doc_read_json(doc, start, end)}\n")?
+        return 0u8
+    }
+    if sub == "compare" {
+        if args.len() < 4 {
+            cli_out("docs compare requires <orig> <rev> and --out <file>\n")?
+            return 2u8
+        }
+        let orig_path = args[2].clone()
+        let rev_path = args[3].clone()
+        let out_flag = flag_value(args, "--out")
+        let out_path = if out_flag.is_empty() { "redline.docx" } else { out_flag }
+        let orig_raw = std.sys.Fs.read(orig_path)?
+        let rev_raw = std.sys.Fs.read(rev_path)?
+        let orig = load_writer_any(file_ext_lower(orig_path), orig_raw, path_stem(orig_path))?
+        let rev = load_writer_any(file_ext_lower(rev_path), rev_raw, path_stem(rev_path))?
+        let rl = export_redline(orig, rev)?
+        std.sys.Fs.write(out_path, rl.bytes)?
+        cli_out("{\"ok\":true,\"ins\":${rl.ins},\"del\":${rl.del},\"file\":\"${json_escape(out_path)}\"}\n")?
         return 0u8
     }
     if sub == "apply" {

@@ -171,6 +171,19 @@ fn mcp_tool(name: str, args: std.json.DocNode) -> str needs { std.sys.Fs } fails
         save_deck_any(ext, path, deck)?
         return "{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}"
     }
+    if name == "docs_compare" {
+        let orig_path = jn_str(args, "orig", "")
+        let rev_path = jn_str(args, "rev", "")
+        let out_flag = jn_str(args, "output", "")
+        let out_path = if out_flag.is_empty() { "redline.docx" } else { out_flag }
+        let orig_raw = std.sys.Fs.read(orig_path)?
+        let rev_raw = std.sys.Fs.read(rev_path)?
+        let orig = load_writer_any(file_ext_lower(orig_path), orig_raw, path_stem(orig_path))?
+        let rev = load_writer_any(file_ext_lower(rev_path), rev_raw, path_stem(rev_path))?
+        let rl = export_redline(orig, rev)?
+        std.sys.Fs.write(out_path, rl.bytes)?
+        return "{\"ok\":true,\"ins\":${rl.ins},\"del\":${rl.del},\"file\":\"${json_escape(out_path)}\"}"
+    }
     if name == "convert" {
         let in_path = jn_str(args, "input", "")
         let out_path = jn_str(args, "output", "")
@@ -201,6 +214,7 @@ fn mcp_tools_json() -> str {
     out.push_str(",{\"name\":\"sheet_apply\",\"description\":\"Apply atomic ops to a spreadsheet: set_cell, set_rule, clear_rules, rename_sheet\",\"inputSchema\":${schema}}")
     out.push_str(",{\"name\":\"slides_read\",\"description\":\"Read slide titles, bodies, and notes as JSON\",\"inputSchema\":${schema}}")
     out.push_str(",{\"name\":\"slides_replace\",\"description\":\"Apply atomic ops to a deck: set_title, set_body, set_subtitle, set_notes\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"docs_compare\",\"description\":Compare two documents and write a tracked-changes redline .docx (w:ins/w:del)\",\"inputSchema\":${schema}}")
     out.push_str(",{\"name\":\"convert\",\"description\":\"Convert between supported document formats\",\"inputSchema\":${schema}}")
     out.push_str("]}")
     out.to_str() ?? "{\"tools\":[]}"
