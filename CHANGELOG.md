@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-27
+
+### Fixed
+
+- **PDF export text encoding (issue #2):** `pdf_literal_text` now encodes Latin-1 accented letters (U+00A0-U+00FF) as their WinAnsi bytes and maps common WinAnsi punctuation (euro sign, ellipsis, curly quotes, en/em dash, bullet, trademark, OE/oe, S/Z caron, Y diaeresis, dagger, permille, circumflex, tilde) through a mapping table instead of writing `?`.
+- Characters with no WinAnsi representation are still written as `?`, but they are now counted (`pdf_unsupported_chars`, `pdf_doc_unsupported`) and reported: `export_pdf_report` returns `{ bytes, unsupported }` and `--convert ... .pdf` prints a warning line when the count is nonzero.
+
+### Changed
+
+- **Version:** bumped to `0.9.1`.
+
+### Tests
+
+- VM suite is now 79 tests (was 77): WinAnsi byte encoding for accents and the euro sign, and the unsupported-character report.
+
 ## [0.9.0] - 2026-12-27
 
 ### Added

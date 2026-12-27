@@ -7,6 +7,64 @@ priv fn pdf_octal3(b: u64) -> str {
     "${a}${mid}${c}"
 }
 
+/// WinAnsi (CP1252) code for a Unicode scalar, or 0 when it cannot be encoded.
+fn pdf_winansi_code(c: u32) -> u64 {
+    if c >= 32u32 && c <= 126u32 { return c.to_u64() }
+    if c >= 0xA0u32 && c <= 0xFFu32 { return c.to_u64() }
+    if c == 0x20ACu32 { return 0x80 }
+    if c == 0x201Au32 { return 0x82 }
+    if c == 0x0192u32 { return 0x83 }
+    if c == 0x201Eu32 { return 0x84 }
+    if c == 0x2026u32 { return 0x85 }
+    if c == 0x2020u32 { return 0x86 }
+    if c == 0x2021u32 { return 0x87 }
+    if c == 0x02C6u32 { return 0x88 }
+    if c == 0x2030u32 { return 0x89 }
+    if c == 0x0160u32 { return 0x8A }
+    if c == 0x2039u32 { return 0x8B }
+    if c == 0x0152u32 { return 0x8C }
+    if c == 0x017Du32 { return 0x8E }
+    if c == 0x2018u32 { return 0x91 }
+    if c == 0x2019u32 { return 0x92 }
+    if c == 0x201Cu32 { return 0x93 }
+    if c == 0x201Du32 { return 0x94 }
+    if c == 0x2022u32 { return 0x95 }
+    if c == 0x2013u32 { return 0x96 }
+    if c == 0x2014u32 { return 0x97 }
+    if c == 0x02DCu32 { return 0x98 }
+    if c == 0x2122u32 { return 0x99 }
+    if c == 0x0161u32 { return 0x9A }
+    if c == 0x203Au32 { return 0x9B }
+    if c == 0x0153u32 { return 0x9C }
+    if c == 0x017Eu32 { return 0x9E }
+    if c == 0x0178u32 { return 0x9F }
+    if c == 10u32 || c == 13u32 || c == 9u32 { return 32 }
+    0
+}
+
+/// Counts characters that have no WinAnsi representation (they render as '?').
+pub fn pdf_unsupported_chars(s: str) -> u64 {
+    let cnt = 0u64
+    for c in s.chars() {
+        if pdf_winansi_code(c) == 0 { cnt += 1 }
+    }
+    cnt
+}
+
+/// Counts unsupported characters across every string the PDF writer emits.
+pub fn pdf_doc_unsupported(doc: WriterDoc) -> u64 {
+    let cnt = 0u64
+    for p in doc.paragraphs {
+        cnt += pdf_unsupported_chars(p.text)
+        if para_is_table(p) {
+            for c in p.table.cells { cnt += pdf_unsupported_chars(c.text) }
+        }
+    }
+    for fn_text in doc.footnotes { cnt += pdf_unsupported_chars(fn_text) }
+    for cite in doc.citations { cnt += pdf_unsupported_chars(cite) }
+    cnt
+}
+
 fn pdf_literal_text(s: str) -> str {
     let out = std.bytes.Bytes.new()
     let ch_lp: u32 = '('
@@ -17,13 +75,10 @@ fn pdf_literal_text(s: str) -> str {
         else if c == ch_rp { out.push_str("\\)") }
         else if c == ch_bs { out.push_str("\\\\") }
         else if c >= 32u32 && c <= 126u32 { out.push_byte(c.to_u8()) }
-        else if c == 0x2022 { out.push_str("\\${pdf_octal3(0x95)}") }
-        else if c == 0x2014 { out.push_str("\\${pdf_octal3(0x97)}") }
-        else if c == 0x2013 { out.push_str("\\${pdf_octal3(0x96)}") }
-        else if c == 0x2019 || c == 0x2018 { out.push_str("'") }
-        else if c == 0x201C || c == 0x201D { out.push_str("\"") }
-        else if c == 10u32 || c == 13u32 { out.push_byte(' ') }
-        else { out.push_str("?") }
+        else {
+            let code = pdf_winansi_code(c)
+            if code == 0 { out.push_byte('?') } else { out.push_str("\\${pdf_octal3(code)}") }
+        }
     }
     out.to_str() ?? ""
 }
@@ -116,7 +171,19 @@ fn write_obj(mut out: std.bytes.Bytes, obj_num: u64, body: str) {
     out.push_str("\nendobj\n")
 }
 
-pub fn export_pdf(doc: WriterDoc) -> Vec<u8> {
+pub struct PdfExport {
+    pub bytes: Vec<u8> = []
+    pub unsupported: u64 = 0
+}
+
+pub fn export_pdf_report(doc: WriterDoc) -> PdfExport {
+    let unsupported = pdf_doc_unsupported(doc)
+    PdfExport { bytes: render_pdf(doc), unsupported: unsupported }
+}
+
+pub fn export_pdf(doc: WriterDoc) -> Vec<u8> { render_pdf(doc) }
+
+fn render_pdf(doc: WriterDoc) -> Vec<u8> {
     let page_w: f64 = 595.0
     let page_h: f64 = 842.0
     let margin_x: f64 = 56.0

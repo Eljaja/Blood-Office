@@ -41,7 +41,7 @@ fn mcp_error(id_raw: str, code: i64, msg: str) -> str {
     "{\"jsonrpc\":\"2.0\",\"id\":${id_raw},\"error\":{\"code\":${code},\"message\":\"${json_escape(msg)}\"}}"
 }
 
-pub fn mcp_handle(line: str) -> Option<str> needs { std.sys.Fs } {
+pub fn mcp_handle(line: str) -> Option<str> needs { std.sys.Fs, std.sys.Stdio } {
     let parsed = std.json.Doc.parse(line) catch {
         std.json.Bad { .. } => return .Some(mcp_error("", -32700, "bad JSON"))
     }
@@ -89,7 +89,7 @@ priv fn mcp_frame_parsed(root: std.json.DocNode, method: str) -> Option<str> {
     .Some(mcp_error(id_raw, -32601, "method not found: ${method}"))
 }
 
-priv fn mcp_call(root: std.json.DocNode) -> Option<str> needs { std.sys.Fs } {
+priv fn mcp_call(root: std.json.DocNode) -> Option<str> needs { std.sys.Fs, std.sys.Stdio } {
     let id_raw = if root.get("id") is .Some(v) {
         std.text.from_utf8_lossy(v.raw_bytes())
     } else {
@@ -108,7 +108,7 @@ priv fn mcp_call(root: std.json.DocNode) -> Option<str> needs { std.sys.Fs } {
     .Some(mcp_error(id_raw, -32602, "tools/call requires params.name and params.arguments"))
 }
 
-fn mcp_tool(name: str, args: std.json.DocNode) -> str needs { std.sys.Fs } fails { OError, std.sys.IoError } {
+fn mcp_tool(name: str, args: std.json.DocNode) -> str needs { std.sys.Fs, std.sys.Stdio } fails { OError, std.sys.IoError } {
     if name == "info" {
         let path = jn_str(args, "path", "")
         let raw = std.sys.Fs.read(path)?

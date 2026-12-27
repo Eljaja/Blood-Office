@@ -441,3 +441,22 @@ test "pptx roundtrip preserves picture table and group shapes" {
     assert seen_tbl
     assert seen_grp == 2
 }
+
+test "pdf export encodes accents and euro as WinAnsi" {
+    let doc = WriterDoc { title: "T", paragraphs: [WPara { text: "Compte rendu été 1 250 € à payer Ünïcödé ñ ç œ …" }] }
+    let pdf = export_pdf(doc)
+    let text = std.text.from_utf8_lossy(pdf.view_of())
+    assert text.contains("\\351")
+    assert text.contains("\\200")
+    assert text.contains("\\340")
+    assert text.contains("\\234")
+    assert text.contains("\\205")
+    assert !text.contains("rendu ?")
+}
+
+test "pdf unsupported characters are reported" {
+    let doc = WriterDoc { title: "T", paragraphs: [WPara { text: "ok € 漢字" }] }
+    let rep = export_pdf_report(doc)
+    assert rep.unsupported == 2
+    assert rep.bytes.len() > 100
+}
