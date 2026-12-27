@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-27
+
+### Added
+
+- **Styles gallery cards + Styles Pane:** the Writer Home ribbon now renders the eight built-in styles (Normal, Title, Subtitle, Heading 1–3, Quote, Code) as "AaBb" preview cards with a blue active border, plus a **Styles Pane** toggle that lists the same styles in the right inspector. The View tab exposes both Styles Pane and Inspector toggles.
+- **Merged single-row top bar:** the app mark, Writer/Calc/Slides mode tabs, the in-line Writer document tab strip, undo/redo, theme toggle, help, and window controls (maximize/restore, close) now share one 40 px bar. New/Open/Save/Save As/Export PDF moved into a new Writer **File** ribbon tab; Calc and Slides expose Export on their ribbons.
+- **Per-tab zoom:** each Writer document tab stores its own zoom (`DocTab.zoom`, 25–400, default 100) and restores it when you switch tabs.
+- **Fit Width and Fit Page:** the status bar has separate `Fit W` and `Fit P` buttons (page fit also accounts for viewport height).
+- **Collapsible Inspector:** the right inspector collapses to a slim rail, and gains a Document summary plus Track Changes / Accept / Reject controls.
+
+### Changed
+
+- The status bar is pinned to the bottom of the window.
+- **Version:** bumped to `0.6.2`.
+
+### Tests
+
+- VM suite is now 64 tests (was 61), adding per-tab zoom persistence, Fit Width/Fit Page clamping, and Styles Pane / Inspector / File ribbon coverage.
+
 ## [0.6.1] - 2026-12-27
 
 ### Added

@@ -19,6 +19,7 @@ pub struct DocTab {
     pub path: str = ""
     pub dirty: bool = false
     pub sel: u64 = 0
+    pub zoom: u64 = 100
 }
 
 @derive(Eq)
@@ -88,9 +89,15 @@ pub enum Msg {
     ZoomReset
     ZoomSet(u64)
     ZoomFit(u64)
+    ZoomFitWidth(u64)
+    ZoomFitPage(u64, u64)
     CalcTab(str)
     SlideTab(str)
     CalcAddChart(str)
+    ToggleStylesPane
+    ToggleInspector
+    WinClose
+    WinMaximize
     WInsertBelow
     WDelete
     WMoveUp
@@ -208,6 +215,8 @@ pub struct State {
     pub zoom: u64 = 100
     pub calc_tab: str = "Home"
     pub slide_tab: str = "Home"
+    pub styles_open: bool = false
+    pub inspector_open: bool = true
 }
 
 pub fn initial_state(initial_tab: u64) -> State {
@@ -346,7 +355,13 @@ fn tab_store_active(mut s: State) {
         s.w_tabs[s.w_tab_ix].path = s.w_path.clone()
         s.w_tabs[s.w_tab_ix].dirty = s.w_dirty
         s.w_tabs[s.w_tab_ix].sel = s.w_sel
+        s.w_tabs[s.w_tab_ix].zoom = s.zoom
     }
+}
+
+fn zoom_apply(mut s: State, z: u64) {
+    s.zoom = if z < 25 { 25 } else { if z > 400 { 400 } else { z } }
+    if s.w_tab_ix < s.w_tabs.len() { s.w_tabs[s.w_tab_ix].zoom = s.zoom }
 }
 
 fn tab_load(mut s: State, ix: u64) {
@@ -355,6 +370,7 @@ fn tab_load(mut s: State, ix: u64) {
         s.w_path = s.w_tabs[ix].path.clone()
         s.w_dirty = s.w_tabs[ix].dirty
         s.w_sel = s.w_tabs[ix].sel
+        s.zoom = s.w_tabs[ix].zoom
         s.w_tab_ix = ix
         s.w_undo = []
         s.w_redo = []
@@ -499,6 +515,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WAcceptRevisions => { w_snapshot(mut s); s.writer = accept_revisions(s.writer); s.w_dirty = true }
         .WRejectRevisions => { w_snapshot(mut s); s.writer = reject_revisions(s.writer); s.w_dirty = true }
         .WToggleComments => { s.comments_open = !s.comments_open }
+        .ToggleStylesPane => { s.styles_open = !s.styles_open }
+        .ToggleInspector => { s.inspector_open = !s.inspector_open }
         .CalcTab(t) => { s.calc_tab = t }
         .SlideTab(t) => { s.slide_tab = t }
         .CalcAddChart(kind) => {
@@ -509,14 +527,25 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.c_dirty = true
             }
         }
-        .ZoomIn => { let z = s.zoom + 10; s.zoom = if z > 400 { 400 } else { z } }
-        .ZoomOut => { if s.zoom >= 35 { s.zoom -= 10 } else { s.zoom = 25 } }
-        .ZoomReset => { s.zoom = 100 }
-        .ZoomSet(z) => { s.zoom = if z < 25 { 25 } else { if z > 400 { 400 } else { z } } }
+        .ZoomIn => { zoom_apply(mut s, s.zoom + 10) }
+        .ZoomOut => { if s.zoom >= 35 { zoom_apply(mut s, s.zoom - 10) } else { zoom_apply(mut s, 25) } }
+        .ZoomReset => { zoom_apply(mut s, 100) }
+        .ZoomSet(z) => { zoom_apply(mut s, z) }
         .ZoomFit(vw) => {
             let base = if s.active == TAB_WRITER { 816.0 } else if s.active == TAB_CALC { 1270.0 } else { 850.0 }
             let z = (vw.to_f32() * 0.92 / base * 100.0).to_u64()
-            s.zoom = if z < 25 { 25 } else { if z > 400 { 400 } else { z } }
+            zoom_apply(mut s, z)
+        }
+        .ZoomFitWidth(vw) => {
+            let base_w = if s.active == TAB_WRITER { 816.0 } else if s.active == TAB_CALC { 1270.0 } else { 850.0 }
+            zoom_apply(mut s, (vw.to_f32() * 0.94 / base_w * 100.0).to_u64())
+        }
+        .ZoomFitPage(vw, vh) => {
+            let base_w = if s.active == TAB_WRITER { 816.0 } else if s.active == TAB_CALC { 1270.0 } else { 850.0 }
+            let base_h = if s.active == TAB_WRITER { 1056.0 } else if s.active == TAB_CALC { 595.0 } else { 478.0 }
+            let zw = (vw.to_f32() * 0.94 / base_w * 100.0).to_u64()
+            let zh = (vh.to_f32() * 0.88 / base_h * 100.0).to_u64()
+            zoom_apply(mut s, if zw < zh { zw } else { zh })
         }
         .MMPathInput(t) => { s.mm_path = t }
         .MMPrev => { if s.mm_rec > 0 { s.mm_rec -= 1 } }
@@ -939,6 +968,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CloseHelpMenu => { s.help_open = false }
         .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
         .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) | .InstallAgentSkill(_) | .MMLoad => {}
+        .WinClose | .WinMaximize => {}
     }
 }
 

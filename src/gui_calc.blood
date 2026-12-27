@@ -26,6 +26,7 @@ fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
             sec_btn(mut v, s.dark_mode, "c-insr2", "+ Row", .CalcInsertRow)
             sec_btn(mut v, s.dark_mode, "c-delr2", "- Row", .CalcDeleteRow)
         } else if s.calc_tab == "Layout" {
+            prim_btn(mut v, "c-export2", "Export CSV", .ExportPrimary)
             lbl(mut v, "Column widths are fixed; number formats and alignment live on Home.", theme_muted(s.dark_mode), 11.0)
         } else if s.calc_tab == "Review" {
             lbl(mut v, "Use the sheet tabs at the bottom-left to switch sheets; rename or delete them on Home.", theme_muted(s.dark_mode), 11.0)

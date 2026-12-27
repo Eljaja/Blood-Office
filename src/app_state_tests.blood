@@ -166,3 +166,47 @@ test "apply_ui_msg calc and slides ribbon tabs and add chart" {
     apply_ui_msg(mut s, .SlideTab("Design"))
     assert s.slide_tab == "Design"
 }
+
+test "apply_ui_msg per-tab zoom is stored and restored" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .WTabNew)
+    assert s.w_tab_ix == 1
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomSet(150))
+    assert s.zoom == 150
+    assert s.w_tabs[1].zoom == 150
+    apply_ui_msg(mut s, .WTabSelect(0))
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomIn)
+    assert s.zoom == 110
+    apply_ui_msg(mut s, .WTabSelect(1))
+    assert s.zoom == 150
+    apply_ui_msg(mut s, .WTabClose(1))
+    assert s.zoom == 110
+}
+
+test "apply_ui_msg fit width and fit page zoom" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .ZoomFitWidth(1000))
+    let fw = s.zoom
+    assert fw > 110 && fw < 130
+    apply_ui_msg(mut s, .ZoomFitPage(1000, 700))
+    let fp = s.zoom
+    assert fp >= 25 && fp < fw
+    apply_ui_msg(mut s, .ZoomFitWidth(200))
+    assert s.zoom == 25
+}
+
+test "apply_ui_msg styles pane, inspector, and File ribbon tab" {
+    let s = initial_state(0)
+    assert !s.styles_open
+    apply_ui_msg(mut s, .ToggleStylesPane)
+    assert s.styles_open
+    apply_ui_msg(mut s, .ToggleStylesPane)
+    assert !s.styles_open
+    assert s.inspector_open
+    apply_ui_msg(mut s, .ToggleInspector)
+    assert !s.inspector_open
+    apply_ui_msg(mut s, .RibbonTab("File"))
+    assert s.ribbon_tab == "File"
+}

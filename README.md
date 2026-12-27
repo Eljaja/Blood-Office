@@ -86,7 +86,7 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 - All three documents stay open at once; switching Writer / Calc / Slides never discards work.
 - Undo / Redo buttons in the top chrome, separate undo/redo history per studio, native Win32 Open/Save dialogs via `ui.desktop`, shortcuts (`Ctrl+S`, `Ctrl+Shift+S`, `Ctrl+O`, `Ctrl+N`, `Ctrl+Z`, `Ctrl+Y`, `Esc`), status bar, modal dialogs, starter templates, and batch CLI conversion.
 - Native application icon (the transparent rounded-square Blood Office logo) embedded as a Windows icon resource and applied to the window, taskbar, and Alt+Tab switcher at runtime.
-- Tabbed ribbon per studio (Writer: Home / Insert / Layout / Review / View / Mailings; Calc: Home / Insert / Formulas / Layout / Data / Review; Slides: Home / Insert / Design / Slide Show / Review), working zoom (Ctrl+= / Ctrl+- / Ctrl+0 plus a status-bar slider, 25–400%), multi-document tabs, and a compact dark palette with a blue accent.
+- Tabbed ribbon per studio (Writer: File / Home / Insert / Layout / Review / View / Mailings; Calc: Home / Insert / Formulas / Layout / Data / Review; Slides: Home / Insert / Design / Slide Show / Review), working zoom (Ctrl+= / Ctrl+- / Ctrl+0, status-bar − / +, and separate Fit W / Fit P buttons, 25–400% stored per Writer document tab), multi-document tabs, a merged single-row top bar with window controls, Styles gallery cards with a Styles Pane toggle, a collapsible Inspector, and a compact dark palette with a blue accent.
 
 ---
 
