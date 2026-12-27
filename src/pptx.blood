@@ -107,9 +107,58 @@ fn pptx_ns_decl() -> str {
     "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\""
 }
 
+fn pptx_slide_ns_decl() -> str {
+    "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\" xmlns:p159=\"http://schemas.microsoft.com/office/powerpoint/2015/09/main\""
+}
+
+fn pptx_transition_xml(s: Slide) -> str {
+    let nm = slide_transition_active(s)
+    if nm == "none" { return "" }
+    let inner = match nm {
+        "morph" => "<p159:morph option=\"byObject\"/>"
+        "fade" => "<p:fade/>"
+        "push" => "<p:push dir=\"u\"/>"
+        "wipe" => "<p:wipe dir=\"r\"/>"
+        "split" => "<p:split orient=\"horz\" dir=\"out\"/>"
+        "reveal" => "<p:strips dir=\"rd\"/>"
+        "cut" => "<p:cut/>"
+        "randomBars" => "<p:randomBar dir=\"horz\"/>"
+        "shape" => "<p:circle/>"
+        "uncover" => "<p:pull dir=\"d\"/>"
+        "cover" => "<p:cover dir=\"d\"/>"
+        "flash" => "<p:newsflash/>"
+        "fallOver" => "<p:fallOver/>"
+        _ => "<p:fade/>"
+    }
+    let adv = if s.trans_advance == "after" { " advTm=\"${(s.trans_after * 1000.0).to_u64()}\"" } else { "" }
+    "<p:transition spd=\"med\"${adv}>${inner}</p:transition>"
+}
+
+fn pptx_timing_xml(s: Slide) -> str {
+    let nm = slide_anim_active(s)
+    if nm == "none" { return "" }
+    let dur_raw = (s.anim_dur * 1000.0).to_u64()
+    let dur_ms = if dur_raw < 1 { 1u64 } else { dur_raw }
+    let delay_ms = (s.anim_delay * 1000.0).to_u64()
+    let node = match nm {
+        "appear" => "<p:set><p:cBhvr><p:cTn id=\"5\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"visible\"/></p:to></p:set>"
+        "disappear" => "<p:set><p:cBhvr><p:cTn id=\"5\" dur=\"1\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl><p:attrNameLst><p:attrName>style.visibility</p:attrName></p:attrNameLst></p:cBhvr><p:to><p:strVal val=\"hidden\"/></p:to></p:set>"
+        "fade" => "<p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+        "flyIn" => "<p:animEffect transition=\"in\" filter=\"slide(fromBottom)\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+        "floatIn" => "<p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+        "growShrink" => "<p:animScale><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\" fill=\"hold\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr><p:by x=\"120000\" y=\"120000\"/></p:animScale>"
+        "blinds" => "<p:animEffect transition=\"in\" filter=\"blinds(horizontal)\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+        "checkerboard" => "<p:animEffect transition=\"in\" filter=\"checkerboard(across)\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+        _ => "<p:animEffect transition=\"in\" filter=\"fade\"><p:cBhvr><p:cTn id=\"5\" dur=\"${dur_ms}\"/><p:tgtEl><p:spTgt spid=\"2\"/></p:tgtEl></p:cBhvr></p:animEffect>"
+    }
+    "<p:timing><p:tnLst><p:par><p:cTn id=\"1\" dur=\"indefinite\" restart=\"never\" nodeType=\"tmRoot\"><p:childTnLst><p:seq concurrent=\"1\" nextAc=\"seek\"><p:cTn id=\"2\" dur=\"indefinite\" nodeType=\"mainSeq\"><p:childTnLst><p:par><p:cTn id=\"3\" fill=\"hold\"><p:stCondLst><p:cond delay=\"indefinite\"/></p:stCondLst><p:childTnLst><p:par><p:cTn id=\"4\" fill=\"hold\"><p:stCondLst><p:cond delay=\"${delay_ms}\"/></p:stCondLst><p:childTnLst>${node}</p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn></p:par></p:childTnLst></p:cTn><p:prevCondLst><p:cond evt=\"onPrev\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:prevCondLst><p:nextCondLst><p:cond evt=\"onNext\" delay=\"0\"><p:tgtEl><p:sldTgt/></p:tgtEl></p:cond></p:nextCondLst></p:seq></p:childTnLst></p:cTn></p:par></p:tnLst></p:timing>"
+}
+
 fn pptx_slide_xml(s: Slide) -> str {
     let shapes = slide_shapes_xml(s)
-    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld ${pptx_ns_decl()}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"${s.bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${shapes}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"
+    let trans = pptx_transition_xml(s)
+    let timing = pptx_timing_xml(s)
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld ${pptx_slide_ns_decl()}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"${s.bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${shapes}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>${trans}${timing}</p:sld>"
 }
 
 fn pptx_notes_paragraphs(notes: str) -> str {
@@ -283,6 +332,8 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     let cur_lines: Vec<str> = []
     let in_t = false
     let cur_p = ""
+    let in_trans = false
+    let in_timing = false
 
     loop {
         let step = s.next()?
@@ -292,7 +343,42 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                 let st = token.kind is .StartTag
                 let emp = token.kind is .EmptyTag
                 let en = token.kind is .EndTag
-                if st && token.named(buf, "bg") {
+                if (st || emp) && token.named(buf, "transition") {
+                    in_trans = true
+                    let adv = xml_attr(buf, token, "advTm")
+                    if adv != "" {
+                        slide.trans_advance = "after"
+                        let ms = std.num.parse_f64(adv) catch { std.Malformed { .. } => 0.0 }
+                        slide.trans_after = ms / 1000.0
+                    }
+                } else if en && token.named(buf, "transition") {
+                    in_trans = false
+                } else if in_trans && (st || emp) {
+                    if token.named(buf, "morph") { slide.transition = "morph" }
+                    else if token.named(buf, "fade") { slide.transition = "fade" }
+                    else if token.named(buf, "push") { slide.transition = "push" }
+                    else if token.named(buf, "wipe") { slide.transition = "wipe" }
+                    else if token.named(buf, "split") { slide.transition = "split" }
+                    else if token.named(buf, "strips") { slide.transition = "reveal" }
+                    else if token.named(buf, "cut") { slide.transition = "cut" }
+                    else if token.named(buf, "randomBar") { slide.transition = "randomBars" }
+                    else if token.named(buf, "circle") { slide.transition = "shape" }
+                    else if token.named(buf, "pull") { slide.transition = "uncover" }
+                    else if token.named(buf, "cover") { slide.transition = "cover" }
+                    else if token.named(buf, "newsflash") { slide.transition = "flash" }
+                    else if token.named(buf, "fallOver") { slide.transition = "fallOver" }
+                } else if st && token.named(buf, "timing") {
+                    in_timing = true
+                } else if en && token.named(buf, "timing") {
+                    in_timing = false
+                } else if in_timing && (st || emp) && token.named(buf, "animEffect") {
+                    let filt = xml_attr(buf, token, "filter")
+                    slide.anim = if filt.contains("slide") { "flyIn" } else if filt.contains("blinds") { "blinds" } else if filt.contains("checkerboard") { "checkerboard" } else { "fade" }
+                } else if in_timing && (st || emp) && token.named(buf, "animScale") {
+                    slide.anim = "growShrink"
+                } else if in_timing && (st || emp) && token.named(buf, "set") {
+                    slide.anim = "appear"
+                } else if st && token.named(buf, "bg") {
                     in_bg = true
                 } else if en && token.named(buf, "bg") {
                     in_bg = false

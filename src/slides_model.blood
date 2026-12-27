@@ -9,6 +9,15 @@ pub struct Slide {
     pub layout: str = "title_content"
     pub bg: str = "FFFFFF"
     pub accent: str = "B01E2E"
+    pub transition: str = ""
+    pub trans_dur: f64 = 0.75
+    pub trans_advance: str = "click"
+    pub trans_after: f64 = 0.0
+    pub anim: str = ""
+    pub anim_start: str = "on_click"
+    pub anim_dur: f64 = 0.5
+    pub anim_delay: f64 = 0.0
+    pub hidden: bool = false
 }
 
 @derive(std.Json, Eq)
@@ -17,6 +26,24 @@ pub struct Deck {
     pub author: str = "Blood Office"
     pub slides: Vec<Slide> = []
     pub active: u64 = 0
+    pub theme: str = "office"
+    pub size: str = "16:9"
+}
+
+pub fn slide_transition_names() -> [str; 14] {
+    ["none", "morph", "fade", "push", "wipe", "split", "reveal", "cut", "randomBars", "shape", "uncover", "cover", "flash", "fallOver"]
+}
+
+pub fn slide_animation_names() -> [str; 9] {
+    ["none", "appear", "fade", "flyIn", "floatIn", "growShrink", "blinds", "checkerboard", "disappear"]
+}
+
+pub fn slide_transition_active(sl: Slide) -> str {
+    if sl.transition.is_empty() { "none" } else { sl.transition.clone() }
+}
+
+pub fn slide_anim_active(sl: Slide) -> str {
+    if sl.anim.is_empty() { "none" } else { sl.anim.clone() }
 }
 
 pub fn slide_blank(title: str, layout: str) -> Slide {

@@ -148,6 +148,25 @@ pub enum Msg {
     SlideMove(bool)
     SlideSetLayout(str)
     SlideThemePreset(u64)
+    SlideTransition(str)
+    SlideTransDurStep(i64)
+    SlideTransAdvance(str)
+    SlideTransAfterStep(i64)
+    SlideTransApplyAll
+    SlideAnim(str)
+    SlideAnimStart(str)
+    SlideAnimDurStep(i64)
+    SlideAnimDelayStep(i64)
+    SlideAnimApplyAll
+    SlideSetSize(str)
+    SlideViewMode(str)
+    SlideHideToggle
+    SlidePen(str)
+    SlideDrawToggle
+    SlideInkClear
+    SlideShowFromStart
+    SlideClearRecording
+    SlideToggleNotes
     STitleInput(str)
     SSubtitleInput(str)
     SBodyLineInput(u64, str)
@@ -216,6 +235,11 @@ pub struct State {
     pub calc_tab: str = "Home"
     pub slide_tab: str = "Home"
     pub styles_open: bool = false
+    pub slide_view: str = "normal"
+    pub slide_pen: str = "black"
+    pub slide_draw: bool = false
+    pub slide_recording: str = ""
+    pub notes_open: bool = true
     pub inspector_open: bool = true
 }
 
@@ -918,6 +942,101 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.slides.slides[s.slides.active].layout = lay
             }
         }
+        .SlideTransition(nm) => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                s.slides.slides[s.slides.active].transition = nm
+                s.s_dirty = true
+            }
+        }
+        .SlideTransDurStep(d) => {
+            if s.slides.active < s.slides.slides.len() {
+                let cur = s.slides.slides[s.slides.active].trans_dur
+                let nd = cur + d.to_f64() * 0.25
+                s.slides.slides[s.slides.active].trans_dur = if nd < 0.25 { 0.25 } else { if nd > 5.0 { 5.0 } else { nd } }
+            }
+        }
+        .SlideTransAdvance(mode) => {
+            if s.slides.active < s.slides.slides.len() {
+                s.slides.slides[s.slides.active].trans_advance = mode
+            }
+        }
+        .SlideTransAfterStep(d) => {
+            if s.slides.active < s.slides.slides.len() {
+                let cur = s.slides.slides[s.slides.active].trans_after
+                let nd = cur + d.to_f64() * 0.5
+                s.slides.slides[s.slides.active].trans_after = if nd < 0.0 { 0.0 } else { if nd > 60.0 { 60.0 } else { nd } }
+            }
+        }
+        .SlideTransApplyAll => {
+            if s.slides.active < s.slides.slides.len() && s.slides.slides.len() > 1 {
+                s_snapshot(mut s)
+                let src = s.slides.slides[s.slides.active].clone()
+                for i in 0..s.slides.slides.len() {
+                    s.slides.slides[i].transition = src.transition.clone()
+                    s.slides.slides[i].trans_dur = src.trans_dur
+                    s.slides.slides[i].trans_advance = src.trans_advance.clone()
+                    s.slides.slides[i].trans_after = src.trans_after
+                }
+            }
+        }
+        .SlideAnim(nm) => {
+            if s.slides.active < s.slides.slides.len() {
+                s_snapshot(mut s)
+                s.slides.slides[s.slides.active].anim = nm
+                s.s_dirty = true
+            }
+        }
+        .SlideAnimStart(mode) => {
+            if s.slides.active < s.slides.slides.len() {
+                s.slides.slides[s.slides.active].anim_start = mode
+            }
+        }
+        .SlideAnimDurStep(d) => {
+            if s.slides.active < s.slides.slides.len() {
+                let cur = s.slides.slides[s.slides.active].anim_dur
+                let nd = cur + d.to_f64() * 0.25
+                s.slides.slides[s.slides.active].anim_dur = if nd < 0.25 { 0.25 } else { if nd > 10.0 { 10.0 } else { nd } }
+            }
+        }
+        .SlideAnimDelayStep(d) => {
+            if s.slides.active < s.slides.slides.len() {
+                let cur = s.slides.slides[s.slides.active].anim_delay
+                let nd = cur + d.to_f64() * 0.25
+                s.slides.slides[s.slides.active].anim_delay = if nd < 0.0 { 0.0 } else { if nd > 30.0 { 30.0 } else { nd } }
+            }
+        }
+        .SlideAnimApplyAll => {
+            if s.slides.active < s.slides.slides.len() && s.slides.slides.len() > 1 {
+                s_snapshot(mut s)
+                let src = s.slides.slides[s.slides.active].clone()
+                for i in 0..s.slides.slides.len() {
+                    s.slides.slides[i].anim = src.anim.clone()
+                    s.slides.slides[i].anim_start = src.anim_start.clone()
+                    s.slides.slides[i].anim_dur = src.anim_dur
+                    s.slides.slides[i].anim_delay = src.anim_delay
+                }
+            }
+        }
+        .SlideSetSize(sz) => {
+            if sz == "16:9" || sz == "4:3" {
+                s.slides.size = sz
+                s.s_dirty = true
+            }
+        }
+        .SlideViewMode(m) => { s.slide_view = m }
+        .SlidePen(p) => { s.slide_pen = p; s.slide_draw = true }
+        .SlideDrawToggle => { s.slide_draw = !s.slide_draw }
+        .SlideInkClear => { s.slide_draw = false; s.status = "Ink layer cleared." }
+        .SlideShowFromStart => { if s.slides.slides.len() > 0 { s.slides.active = 0 }; s.presenting = true; s.modal = "" }
+        .SlideClearRecording => { s.slide_recording = ""; s.status = "Recording cleared." }
+        .SlideToggleNotes => { s.notes_open = !s.notes_open }
+        .SlideHideToggle => {
+            if s.slides.active < s.slides.slides.len() {
+                s.slides.slides[s.slides.active].hidden = !s.slides.slides[s.slides.active].hidden
+                s.s_dirty = true
+            }
+        }
         .SlideThemePreset(preset) => {
             if s.slides.active < s.slides.slides.len() {
                 s_snapshot(mut s)
@@ -926,10 +1045,16 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                     1 => ("F4F8FD", "2B6CB0")
                     2 => ("F3FBF6", "2F855A")
                     3 => ("1E1E28", "D62839")
-                    _ => ("B01E2E", "FFFFFF")
+                    4 => ("B01E2E", "FFFFFF")
+                    5 => ("FBF7EF", "A16207")
+                    6 => ("FDF2F8", "BE185D")
+                    7 => ("0B1220", "60A5FA")
+                    _ => ("1E1E28", "D62839")
                 }
                 s.slides.slides[s.slides.active].bg = bg
                 s.slides.slides[s.slides.active].accent = acc
+                let themes: [str; 8] = ["office", "indigo", "forest", "graphite", "ember", "cream", "rose", "midnight"]
+                s.slides.theme = if preset < 8 { themes[preset].clone() } else { "office" }
             }
         }
         .STitleInput(t) => { if s.slides.active < s.slides.slides.len() { s.slides.slides[s.slides.active].title = t; s.s_dirty = true } }

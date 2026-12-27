@@ -210,3 +210,36 @@ test "apply_ui_msg styles pane, inspector, and File ribbon tab" {
     apply_ui_msg(mut s, .RibbonTab("File"))
     assert s.ribbon_tab == "File"
 }
+
+test "apply_ui_msg slide transitions and animations" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .SlideTransition("fade"))
+    assert s.slides.slides[s.slides.active].transition == "fade"
+    apply_ui_msg(mut s, .SlideTransDurStep(1))
+    assert s.slides.slides[s.slides.active].trans_dur > 0.75
+    apply_ui_msg(mut s, .SlideTransAdvance("after"))
+    assert s.slides.slides[s.slides.active].trans_advance == "after"
+    apply_ui_msg(mut s, .SlideTransAfterStep(2))
+    assert s.slides.slides[s.slides.active].trans_after > 0.0
+    apply_ui_msg(mut s, .SlideTransApplyAll)
+    assert s.slides.slides[0].transition == "fade"
+    apply_ui_msg(mut s, .SlideAnim("wipe"))
+    assert s.slides.slides[s.slides.active].anim == "wipe"
+    apply_ui_msg(mut s, .SlideAnimStart("with_previous"))
+    assert s.slides.slides[s.slides.active].anim_start == "with_previous"
+    apply_ui_msg(mut s, .SlideAnimDurStep(1))
+    apply_ui_msg(mut s, .SlideAnimDelayStep(1))
+    assert s.slides.slides[s.slides.active].anim_delay > 0.0
+    apply_ui_msg(mut s, .SlideSetSize("4:3"))
+    assert s.slides.size == "4:3"
+    apply_ui_msg(mut s, .SlideViewMode("sorter"))
+    assert s.slide_view == "sorter"
+    apply_ui_msg(mut s, .SlideHideToggle)
+    assert s.slides.slides[s.slides.active].hidden
+    apply_ui_msg(mut s, .SlidePen("red"))
+    assert s.slide_pen == "red" && s.slide_draw
+    apply_ui_msg(mut s, .SlideInkClear)
+    assert !s.slide_draw
+    apply_ui_msg(mut s, .SlideThemePreset(7))
+    assert s.slides.theme == "midnight"
+}

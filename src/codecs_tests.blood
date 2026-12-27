@@ -353,3 +353,19 @@ test "search counts occurrences and extracts text from files" {
 world"))
     assert md.contains("Hello")
 }
+
+test "pptx roundtrip preserves slide transitions and animations" {
+    let s0 = Slide { title: "One", transition: "fade", trans_dur: 1.25, trans_advance: "after", trans_after: 3.5, anim: "flyIn", anim_dur: 0.75 }
+    let s1 = Slide { title: "Two", transition: "push", anim: "appear" }
+    let d = Deck { title: "FX", slides: [s0, s1] }
+    let back = import_pptx(export_pptx(d)?)?
+    assert back.slides.len() == 2
+    assert back.slides[0].transition == "fade"
+    assert back.slides[0].trans_advance == "after"
+    assert back.slides[0].trans_after > 3.4 && back.slides[0].trans_after < 3.6
+    assert back.slides[0].anim == "flyIn"
+    assert back.slides[1].transition == "push"
+    assert back.slides[1].anim == "appear"
+    let raw = export_pptx(d)?
+    assert raw.len() > 100
+}
