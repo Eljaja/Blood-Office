@@ -237,6 +237,22 @@ def fix_pe_tls_bounds(exe_path: Path) -> None:
     exe_path.write_bytes(data)
 
 
+
+def fix_pe_subsystem(exe_path: Path) -> None:
+    """Mark the executable as a Windows GUI app so double-clicking it never
+    opens a console; the CRT attaches one on demand for CLI runs."""
+    data = bytearray(exe_path.read_bytes())
+    pe_off = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe_off:pe_off + 4] != b"PE\0\0":
+        return
+    opt_off = pe_off + 24
+    if struct.unpack_from("<H", data, opt_off)[0] != 0x20B:
+        return
+    if struct.unpack_from("<H", data, opt_off + 68)[0] == 3:
+        struct.pack_into("<H", data, opt_off + 68, 2)
+        exe_path.write_bytes(data)
+
+
 def blood_cmd(env: dict[str, str], args: list[str]) -> int:
     r = subprocess.run(["blood"] + args, cwd=str(ROOT), env=env)
     return r.returncode
@@ -277,6 +293,7 @@ def main() -> int:
             return rc
         actual_out = Path(b_args[b_args.index("-o") + 1]).resolve()
         fix_pe_tls_bounds(actual_out)
+        fix_pe_subsystem(actual_out)
         print(f"Built and TLS-verified: {actual_out}")
         return 0
     if cmd == "run":

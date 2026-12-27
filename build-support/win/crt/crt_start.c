@@ -30,6 +30,29 @@ __declspec(allocate(".CRT$XCZ")) crt_init_fn __xc_z = 0;
 
 extern int main(int argc, char **argv);
 
+/*
+ * GUI launches (no command-line arguments) must not show a console window,
+ * while CLI runs (`--convert`, `--version`) still need one when launched from
+ * an interactive terminal. Called before Blood's main with the parsed argc.
+ */
+static void blood_console_setup(int argc) {
+    if (argc <= 1) {
+        FreeConsole();
+        return;
+    }
+    if (GetStdHandle(STD_OUTPUT_HANDLE) == NULL) {
+        if (AttachConsole(ATTACH_PARENT_PROCESS)) {
+            HANDLE out = CreateFileW(L"CONOUT$", GENERIC_WRITE, FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            HANDLE in = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
+            if (out != INVALID_HANDLE_VALUE) {
+                SetStdHandle(STD_OUTPUT_HANDLE, out);
+                SetStdHandle(STD_ERROR_HANDLE, out);
+            }
+            if (in != INVALID_HANDLE_VALUE) SetStdHandle(STD_INPUT_HANDLE, in);
+        }
+    }
+}
+
 void __cdecl mainCRTStartup(void) {
     for (crt_init_fn *p = (crt_init_fn *)(void *)(&__xc_a + 1); (void *)p < (void *)&__xc_z; ++p) {
         if (*p != NULL) (*p)();
@@ -49,6 +72,7 @@ void __cdecl mainCRTStartup(void) {
         }
         LocalFree(wargv);
     }
+    blood_console_setup(argc);
     int rc = main(argc, argv != NULL ? argv : NULL);
     exit(rc);
 }

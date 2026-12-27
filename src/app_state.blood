@@ -22,6 +22,8 @@ pub enum Msg {
     NewBlank
     NewSample
     OpenDialog
+    CheckUpdates
+    OpenUrl(str)
     Save
     SaveAs
     ExportPrimary
@@ -571,7 +573,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .PresentToggle => { s.presenting = !s.presenting; s.modal = "" }
         .PresentNext => { if s.slides.active + 1 < s.slides.slides.len() { s.slides.active += 1 } else { s.presenting = false } }
         .PresentPrev => { if s.slides.active > 0 { s.slides.active -= 1 } }
-        .OpenDialog | .Save | .SaveAs | .ExportPrimary => {}
+        .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) => {}
     }
 }
 

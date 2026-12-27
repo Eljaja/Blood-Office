@@ -5,11 +5,20 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
     v.row("top-chrome", ui.Box { w: .Fill, h: .Fixed(48.0), gap: 8.0, align: .Center, style: bar }) { mut v =>
         let logo_st = v.style(ui.Style {
             bg: .Some(ucol(theme_accent()))
-            color: .Some(ucol(0xFFFFFF))
+            hover_bg: .Some(ucol(0xFFFFFFu32))
+            color: .Some(ucol(0xFFFFFFu32))
+            hover_color: .Some(ucol(theme_accent()))
+            pressed_bg: .Some(ucol(0xB01E2Eu32))
             font: ui.Font.sized(16.0, ui.FACE_BOLD)
             text_align: .Some(ui.TextAlign.Center)
             pad: ui.Insets.xy(8.0, 2.0)
             radius: 6.0
+            border_w: 1.0
+            border: .Some(ucol(theme_accent()))
+            hover_border: .Some(ucol(theme_accent()))
+            shadow_alpha: 0.35
+            shadow_blur: 12.0
+            shadow_dy: 0.0
         })
         v.button_styled("brand-badge", "B", logo_st, .OpenModal("about"))
         lbl_b(mut v, "BLOOD OFFICE", theme_text(), 13.5)
@@ -18,30 +27,37 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
         tool_btn(mut v, "tab-calc", "Calc", s.active == TAB_CALC, .SwitchApp(TAB_CALC))
         tool_btn(mut v, "tab-slides", "Slides", s.active == TAB_SLIDES, .SwitchApp(TAB_SLIDES))
         vsep(mut v, "top-sep2")
-        lbl(mut v, active_file_label(s), theme_muted(), 12.0)
-        v.space()
-        sec_btn(mut v, "tb-undo", "↶ Undo", .Undo)
-        sec_btn(mut v, "tb-redo", "↷ Redo", .Redo)
-        vsep(mut v, "tb-sep3")
-        sec_btn(mut v, "tb-new", "New", .OpenModal("new"))
-        sec_btn(mut v, "tb-open", "Open…", .OpenDialog)
+        sec_btn(mut v, "tb-new", "+ New", .OpenModal("new"))
+        sec_btn(mut v, "tb-open", "Open", .OpenDialog)
         tool_btn(mut v, "tb-save", "Save", false, .Save)
-        sec_btn(mut v, "tb-saveas", "Save As…", .SaveAs)
         let exp_label = if s.active == TAB_WRITER { "Export PDF" } else if s.active == TAB_CALC { "Export CSV" } else { "Export PPTX" }
         prim_btn(mut v, "tb-export", exp_label, .ExportPrimary)
-        sec_btn(mut v, "tb-about", "About", .OpenModal("about"))
     }
 }
 
+fn sb_sep(mut v: ui.View<Msg>, key: str) {
+    let st = v.style(ui.Style { bg: .Some(ucol(theme_border())) })
+    v.rect(key, ui.Box { w: .Fixed(1.0), h: .Fixed(14.0), style: st })
+}
+
 fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
-    let st = v.style(st_box(theme_chrome(), 12.0, 4.0, 0.0))
-    v.row("status-bar", ui.Box { w: .Fill, h: .Fixed(26.0), gap: 10.0, align: .Center, style: st }) { mut v =>
-        let dot_st = v.style(ui.Style { bg: .Some(ucol(theme_accent())) })
-        v.rect("status-dot", ui.Box { w: .Fixed(6.0), h: .Fixed(6.0), style: dot_st })
-        lbl(mut v, s.status, 0xD6DAE8u32, 11.0)
-        v.space()
-        lbl(mut v, "Blood 0.0.22  •  Native GPU UI  •  OOXML OpenXML", theme_muted(), 10.5)
-        lbl(mut v, "v${app_version()}", theme_muted(), 10.5)
+    let st = v.style(st_box(theme_chrome(), 10.0, 4.0, 0.0))
+    v.row("status-bar", ui.Box { w: .Fill, h: .Hug, min_h: 30.0, gap: 10.0, align: .Center, style: st }) { mut v =>
+        let dot_st = v.style(ui.Style {
+            bg: .Some(ucol(if active_dirty(s) { theme_accent() } else { 0x2EA043u32 }))
+            radius: 3.5
+        })
+        v.rect("status-dot", ui.Box { w: .Fixed(7.0), h: .Fixed(7.0), style: dot_st })
+        lbl(mut v, s.status, theme_text(), 11.5)
+        sb_sep(mut v, "sb-sep0")
+        sec_btn(mut v, "sb-undo", "↶", .Undo)
+        sec_btn(mut v, "sb-redo", "↷", .Redo)
+        sec_btn(mut v, "sb-upd", "↻", .CheckUpdates)
+        sec_btn(mut v, "sb-about", "ⓘ", .OpenModal("about"))
+        sb_sep(mut v, "sb-sep1")
+        lbl(mut v, active_file_label(s), theme_muted(), 11.0)
+        sb_sep(mut v, "sb-sep2")
+        lbl(mut v, "v${app_version()}", theme_muted(), 11.0)
     }
 }
 
@@ -60,13 +76,34 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
             pad: ui.Insets.xy(24.0, 22.0)
             overlay: true
         })
-        v.col("modal-card", ui.Box { w: .Fixed(470.0), h: .Hug, gap: 12.0, style: card }) { mut v =>
+        v.col("modal-card", ui.Box { w: .Fixed(if s.modal == "about" { 560.0 } else { 470.0 }), h: .Hug, gap: 12.0, style: card }) { mut v =>
             if s.modal == "about" {
-                lbl_b(mut v, "Blood Office", theme_text(), 22.0)
-                lbl(mut v, "Version ${app_version()} — written entirely in the Blood programming language.", theme_muted(), 12.0)
+                v.col("ab-head", ui.Box { w: .Fill, gap: 10.0, align: .Center }) { mut v =>
+                    let mark = v.style(ui.Style {
+                        bg: .Some(ucol(theme_accent()))
+                        color: .Some(ucol(0xFFFFFFu32))
+                        font: ui.Font.sized(30.0, ui.FACE_BOLD)
+                        text_align: .Some(ui.TextAlign.Center)
+                        pad: ui.Insets.xy(20.0, 10.0)
+                        radius: 14.0
+                        shadow_alpha: 0.4
+                        shadow_blur: 18.0
+                        shadow_dy: 3.0
+                    })
+                    v.col("ab-mark-box", ui.Box { w: .Hug, h: .Hug, align: .Center, justify: .Center, style: mark }) { mut v =>
+                        lbl_b(mut v, "B", 0xFFFFFFu32, 30.0)
+                    }
+                    lbl_b(mut v, "Blood Office", theme_text(), 30.0)
+                    lbl(mut v, "Version ${app_version()} — written entirely in the Blood programming language.", theme_muted(), 12.5)
+                }
+                v.rect("ab-rule", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border())) }) })
                 lbl(mut v, "Writer, Calc, and Slides sharing one native GPU-accelerated shell on Blood's ui toolkit (Direct3D 12 + DirectWrite on Windows).", theme_text(), 12.5)
                 lbl(mut v, "Formats: .docx, .xlsx, .pptx OpenXML, .pdf, .csv/.tsv, .md, and native .bdoc/.bsheet/.bslides JSON formats.", theme_text(), 12.0)
-                lbl(mut v, "Shortcuts: Ctrl+S Save  •  Ctrl+Z Undo  •  Ctrl+Y Redo  •  Arrows in Calc  •  Arrow keys & Esc in Present.", theme_muted(), 11.5)
+                lbl(mut v, "Shortcuts: Ctrl+S Save  •  Ctrl+O Open  •  Ctrl+N New  •  Ctrl+Z Undo  •  Ctrl+Y Redo  •  Arrows in Calc  •  Arrow keys & Esc in Present.", theme_muted(), 11.5)
+                v.row("ab-links", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "ab-repo", "GitHub Repo", .OpenUrl("https://github.com/saboorsarem/Blood-Office"))
+                    sec_btn(mut v, "ab-rel", "Get Updates", .OpenUrl("https://github.com/saboorsarem/Blood-Office/releases/latest"))
+                }
                 v.row("about-btns", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
                     prim_btn(mut v, "ab-close", "Close", .CloseModal)
                     sec_btn(mut v, "ab-samples", "Load Sample Doc", .NewSample)
@@ -103,10 +140,10 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     v.stack("app-stack", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.col("app-main", ui.Box { w: .Fill, h: .Fill, style: root_bg }) { mut v =>
             draw_top_chrome(mut v, s)
+            draw_status_bar(mut v, s)
             if s.active == TAB_WRITER { draw_writer(s, mut v) }
             else if s.active == TAB_CALC { draw_calc(s, mut v) }
             else { draw_slides(s, mut v) }
-            draw_status_bar(mut v, s)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true }, .Save)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true, shift: true }, .SaveAs)
             v.key(ui.KeyIn.Char { ch: 'o' }, ui.Mods { cmd: true }, .OpenDialog)
@@ -132,6 +169,28 @@ pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.
         }
         .SaveAs => handle_file_action(mut s, FileAction.SaveAs)
         .ExportPrimary => handle_file_action(mut s, FileAction.Export)
+        .CheckUpdates => {
+            try {
+                ui.desktop.open_url("https://github.com/saboorsarem/Blood-Office/releases/latest")?
+                s.status = "Opened the releases page — the newest build is at the top. This app is v${app_version()}."
+            } catch {
+                ui.desktop.Error.Unsupported => { s.status = "Opening links is not supported on this platform — get updates at github.com/saboorsarem/Blood-Office/releases." }
+                ui.desktop.Error.InvalidUrl { .. } => { s.status = "The releases link is invalid — get updates at github.com/saboorsarem/Blood-Office/releases." }
+                ui.desktop.Error.InvalidInput { .. } => { s.status = "The releases link is invalid — get updates at github.com/saboorsarem/Blood-Office/releases." }
+                ui.desktop.Error.Failed { .. } => { s.status = "Could not open a browser — get updates at github.com/saboorsarem/Blood-Office/releases." }
+            }
+        }
+        .OpenUrl(url) => {
+            try {
+                ui.desktop.open_url(url)?
+                s.status = "Opened the link."
+            } catch {
+                ui.desktop.Error.Unsupported => { s.status = "Opening links is not supported on this platform — the link is on the GitHub repo page." }
+                ui.desktop.Error.InvalidUrl { .. } => { s.status = "The link is invalid — it is on the GitHub repo page." }
+                ui.desktop.Error.InvalidInput { .. } => { s.status = "The link is invalid — it is on the GitHub repo page." }
+                ui.desktop.Error.Failed { .. } => { s.status = "Could not open a browser — the link is on the GitHub repo page." }
+            }
+        }
         other => apply_ui_msg(mut s, move other)
     }
 }
@@ -141,6 +200,7 @@ fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.En
     st.presenting = present_mode
     let args = std.os.args()
     for a in args { if a == "--headless-render" { st.headless = true } }
+    if std.sys.Env.var("BLOOD_OFFICE_ABOUT") is .Some(_) { st.modal = "about" }
     st
 }
 
