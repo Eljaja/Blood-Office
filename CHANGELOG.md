@@ -6,13 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-27
+
 ### Added
 
 - **Byte-preserving DOCX re-save:** opening a `.docx` now anchors the document model to the source XML. Re-saving copies every untouched package part byte-for-byte (from the original ZIP compressed bytes) and reuses the original `word/document.xml` block for every paragraph whose modelled fields are unchanged; only edited or newly inserted blocks are regenerated. `WriterDoc` carries `src_zip` / `src_prefix` / `src_suffix` and each `WPara` carries `orig_xml` / `orig_key`.
 - **GenOffice feature-port gap analysis:** `GAP_ANALYSIS.md` maps the 11 GenOffice feature areas to the current `src/` modules.
 
 - **Writer formatting:** strikethrough, subscript/superscript, highlight colour, font family, left indent, and line spacing — modelled on `WPara` (`strike`, `vert`, `highlight`, `font`, `indent_left`, `indent_right`, `indent_first`, `line`), exported as `w:strike`/`w:vertAlign`/`w:shd`/`w:rFonts`/`w:ind`/`w:spacing`, imported back, and wired to ribbon/inspector controls plus a Clear Formatting action.
-
 - **Local search (CLI):** `blood-office search <dir> <query>` scans a folder's `.docx`/`.xlsx`/`.pptx`/`.md`/`.txt`/`.csv`/`.html`/native files, extracts their text, and returns JSON hit counts per file. New `src/search.blood` with `count_occurrences`, `extract_search_text`, and `search_ext_supported`.
 - **CLI parity additions:** `blood-office create doc|sheet|slides <out> [title]` writes a blank document, spreadsheet, or deck in the extension's format, and `blood-office slides audit <file>` reports empty titles, over-long bodies, and missing speaker notes as JSON. Help text updated.
 - **Writer mail-merge preview:** a new Mailings ribbon tab opens a modal that loads a recipients CSV, steps through records, and shows the merged document text per record via `writer_merge_template`; `State` gains `mm_path`, `mm_rec`, `mm_records`.
@@ -24,9 +25,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Writer UI shell (part 1):** tabbed ribbon (Home / Insert / Layout / Review / View), a Track Changes toggle in the Review tab, and an extended Writer status bar showing page X of Y, word/character counts, and track-changes state. `State` gains `ribbon_tab` and `track_changes`.
 - **GAP_ANALYSIS:** research-scale items (in-place PDF editing, PDF→OOXML layout analysis, OCR, `.glb` PowerPoint 3D, whiteboard/Visio import) marked BLOCKED with design notes.
 
+### Changed
+
+- **Version:** bumped to `0.6.0` across `package.blood`, `app_version()`, the About modal, status strip, and CLI output.
+
 ### Tests
 
-- VM suite now covers byte-preserving DOCX re-save (unchanged document.xml + untouched parts identical) and edited-paragraph regenerates only its own block (59 tests, up from 46).
+- VM suite now has 59 tests (up from 46) covering byte-preserving DOCX re-save, formatting round-trips, tracked revisions, comments, multi-document tabs, layout, mail merge, xlsx charts, deck audit, and search.
 
 ## [0.5.0] - 2026-12-27
 
