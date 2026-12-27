@@ -170,6 +170,37 @@ pub fn export_pdf(doc: WriterDoc) -> Vec<u8> {
         }
         y -= if p.style == "Title" || p.style == "Heading 1" || p.style == "Heading 2" { 10.0 } else { 5.0 }
     }
+    if doc.footnotes.len() > 0 || doc.citations.len() > 0 {
+        if y - 30.0 < 62.0 {
+            pages.push(page_buf.to_str() ?? "")
+            page_buf = std.bytes.Bytes.new()
+            y = page_h - margin_x
+        }
+        let ys0 = format_decimal(y, 1, true)
+        page_buf.push_str("BT /F1 9 Tf 0.4 0.4 0.45 rg 1 0 0 1 56 ${ys0} Tm (----------------------------------------) Tj ET
+")
+        y -= 16.0
+        for i in 0..doc.footnotes.len() {
+            let line = "${i + 1}. ${doc.footnotes[i]}"
+            let ys = format_decimal(y, 1, true)
+            page_buf.push_str("BT /F1 9 Tf 0.4 0.4 0.45 rg 1 0 0 1 56 ${ys} Tm (${pdf_literal_text(line)}) Tj ET
+")
+            y -= 12.0
+        }
+        if doc.citations.len() > 0 {
+            let ysr = format_decimal(y - 4.0, 1, true)
+            page_buf.push_str("BT /F2 9 Tf 0.4 0.4 0.45 rg 1 0 0 1 56 ${ysr} Tm (References) Tj ET
+")
+            y -= 18.0
+            for i in 0..doc.citations.len() {
+                let line = "[${i + 1}] ${doc.citations[i]}"
+                let ys = format_decimal(y, 1, true)
+                page_buf.push_str("BT /F1 9 Tf 0.4 0.4 0.45 rg 1 0 0 1 56 ${ys} Tm (${pdf_literal_text(line)}) Tj ET
+")
+                y -= 12.0
+            }
+        }
+    }
     pages.push(page_buf.to_str() ?? "")
 
     let num_pages = pages.len()

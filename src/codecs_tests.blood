@@ -369,3 +369,25 @@ test "pptx roundtrip preserves slide transitions and animations" {
     let raw = export_pptx(d)?
     assert raw.len() > 100
 }
+
+test "docx roundtrip keeps footnotes and citations" {
+    let doc = WriterDoc { title: "Refs", paragraphs: [WPara { text: "Body paragraph" }], footnotes: ["First note text", "Second note"], citations: ["Sarem 2026"] }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    assert back.footnotes.len() == 2
+    assert back.footnotes[0] == "First note text"
+    assert back.footnotes[1] == "Second note"
+    assert back.citations.len() == 1
+    assert back.citations[0] == "Sarem 2026"
+    assert back.paragraphs.len() == 1
+    assert back.paragraphs[0].text == "Body paragraph"
+}
+
+test "pdf export includes footnotes and citations" {
+    let doc = WriterDoc { title: "Refs", paragraphs: [WPara { text: "Body" }], footnotes: ["Footnote alpha"], citations: ["Sarem 2026"] }
+    let pdf = export_pdf(doc)
+    let text = std.text.from_utf8_lossy(pdf.view_of())
+    assert text.contains("Footnote alpha")
+    assert text.contains("Sarem 2026")
+    assert text.contains("References")
+}
