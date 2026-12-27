@@ -112,6 +112,25 @@ fn pptx_slide_xml(s: Slide) -> str {
     "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:sld ${pptx_ns_decl()}><p:cSld><p:bg><p:bgPr><a:solidFill><a:srgbClr val=\"${s.bg}\"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>${shapes}</p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>"
 }
 
+fn pptx_notes_paragraphs(notes: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let lines = notes.split("\n")
+    for line in lines {
+        out.push_str("<a:p><a:r><a:rPr lang=\"en-US\" sz=\"1200\"/><a:t>${xml_escape(line)}</a:t></a:r></a:p>")
+    }
+    out.to_str() ?? ""
+}
+
+fn pptx_notes_xml(s: Slide) -> str {
+    let paras = pptx_notes_paragraphs(s.notes)
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:notes ${pptx_ns_decl()}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr><p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Notes Placeholder\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>${paras}</p:txBody></p:sp></p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>"
+}
+
+fn pptx_notes_master_xml() -> str {
+    let st = pptx_group_sp_tree_empty()
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:notesMaster ${pptx_ns_decl()}><p:cSld>${st}</p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle><a:lvl1pPr><a:defRPr sz=\"1200\"/></a:lvl1pPr></p:notesStyle></p:notesMaster>"
+}
+
 fn pptx_theme_xml() -> str {
     """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -134,7 +153,10 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
     let pres = std.bytes.Bytes.new()
     pres.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><p:presentation ")
     pres.push_str(pptx_ns_decl())
-    pres.push_str("><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst><p:sldIdLst>")
+    let has_notes = deck_has_notes(deck)
+    let nm_rid = n + 3
+    let nm_lst = if has_notes { "<p:notesMasterIdLst><p:notesMasterId r:id=\"rId${nm_rid}\"/></p:notesMasterIdLst>" } else { "" }
+    pres.push_str("><p:sldMasterIdLst><p:sldMasterId id=\"2147483648\" r:id=\"rId1\"/></p:sldMasterIdLst>${nm_lst}<p:sldIdLst>")
     let rels = std.bytes.Bytes.new()
     rels.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideMaster\" Target=\"slideMasters/slideMaster1.xml\"/>")
     let mut_ct = ""
@@ -146,10 +168,21 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
         mut_ct.push("<Override PartName=\"/ppt/slides/slide${i + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slide+xml\"/>")
     }
     let theme_rid = n + 2
-    rels.push_str("<Relationship Id=\"rId${theme_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/></Relationships>")
+    rels.push_str("<Relationship Id=\"rId${theme_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"theme/theme1.xml\"/>")
+    if has_notes {
+        rels.push_str("<Relationship Id=\"rId${nm_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster\" Target=\"notesMasters/notesMaster1.xml\"/>")
+    }
+    rels.push_str("</Relationships>")
     pres.push_str("</p:sldIdLst><p:sldSz cx=\"12192000\" cy=\"6858000\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/></p:presentation>")
 
-    let ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${mut_ct}</Types>"
+    let notes_slide_ct = std.bytes.Bytes.new()
+    for i in 0..n {
+        if !deck.slides[i].notes.is_empty() {
+            notes_slide_ct.push_str("<Override PartName=\"/ppt/notesSlides/notesSlide${i + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml\"/>")
+        }
+    }
+    let nm_ct = if has_notes { "<Override PartName=\"/ppt/notesMasters/notesMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml\"/>${notes_slide_ct.to_str() ?? ""}" } else { "" }
+    let ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${mut_ct}${nm_ct}</Types>"
 
     let master_rels = """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -180,9 +213,28 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
     let out_parts = parts.clone()
     for i in 0..n {
         out_parts.push(ZipEntryText { path: "ppt/slides/slide${i + 1}.xml", text: pptx_slide_xml(deck.slides[i]) })
-        out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${i + 1}.xml.rels", text: slide_rels.clone() })
+        let num = i + 1
+        if deck.slides[i].notes.is_empty() {
+            out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: slide_rels.clone() })
+        } else {
+            out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide${num}.xml\"/></Relationships>" })
+            out_parts.push(ZipEntryText { path: "ppt/notesSlides/notesSlide${num}.xml", text: pptx_notes_xml(deck.slides[i]) })
+            out_parts.push(ZipEntryText { path: "ppt/notesSlides/_rels/notesSlide${num}.xml.rels", text: "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide\" Target=\"../slides/slide${num}.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesMaster\" Target=\"../notesMasters/notesMaster1.xml\"/></Relationships>" })
+            notes_slide_ct.push_str("<Override PartName=\"/ppt/notesSlides/notesSlide${num}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesSlide+xml\"/>")
+        }
+    }
+    if has_notes {
+        out_parts.push(ZipEntryText { path: "ppt/notesMasters/notesMaster1.xml", text: pptx_notes_master_xml() })
+        out_parts.push(ZipEntryText { path: "ppt/notesMasters/_rels/notesMaster1.xml.rels", text: "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme\" Target=\"../theme/theme1.xml\"/></Relationships>" })
     }
     zip_write_text_entries(out_parts)?
+}
+
+fn deck_has_notes(deck: Deck) -> bool {
+    for s in deck.slides {
+        if !s.notes.is_empty() { return true }
+    }
+    false
 }
 
 priv fn normalize_ppt_target(target: str) -> str {
@@ -293,6 +345,69 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     slide
 }
 
+fn parse_notes_body_text(xml_text: str) -> str fails { xml.Error } {
+    let lines: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_sp = false
+    let cur_ph = ""
+    let in_t = false
+    let cur_p = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let emp = token.kind is .EmptyTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "sp") {
+                    in_sp = true
+                    cur_ph = ""
+                } else if in_sp && (st || emp) && token.named(buf, "ph") {
+                    cur_ph = xml_attr(buf, token, "type")
+                } else if in_sp && cur_ph == "body" && st && token.named(buf, "t") {
+                    in_t = true
+                    cur_p = ""
+                } else if token.kind is .EndTag && token.named(buf, "t") {
+                    in_t = false
+                } else if in_t && token.kind is .Text {
+                    cur_p.push(xml_text_content(buf, token))
+                } else if in_sp && en && token.named(buf, "p") {
+                    let cleaned = cur_p.trim()
+                    if !cleaned.is_empty() { lines.push(cleaned.clone()) }
+                    cur_p = ""
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    std.text.join(lines, "\n")
+}
+
+fn slide_rels_path(slide_path: str) -> str {
+    let cut: u64 = 0
+    for i in 0..slide_path.len() {
+        if slide_path.byte(i) == 47u8 { cut = i + 1 }
+    }
+    "${slide_path[0..cut]}_rels/${slide_path[cut..slide_path.len()]}.rels"
+}
+
+fn parse_slide_notes(arch: zip.Archive, slide_path: str) -> str fails { xml.Error } {
+    let rels_text = zip_read_text(arch, slide_rels_path(slide_path))
+    let target = ""
+    for r in parse_relationships(rels_text)? {
+        if r.target.contains("notesSlides") { target = normalize_ppt_target(r.target.replace("../", "")) }
+    }
+    if target.is_empty() { return "" }
+    if zip_read_bytes(arch, target) is .Some(data) {
+        return parse_notes_body_text(std.text.from_utf8_lossy(data.view_of()))?
+    }
+    ""
+}
+
 pub fn import_pptx(raw: [u8]) -> Deck fails { OError } {
     import_pptx_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid PPTX package XML" } }
 }
@@ -319,7 +434,9 @@ priv fn import_pptx_inner(raw: [u8]) -> Deck fails { OError, xml.Error } {
         let path = normalize_ppt_target(target)
         if zip_read_bytes(arch, path) is .Some(data) {
             let txt = std.text.from_utf8_lossy(data.view_of())
-            slides.push(parse_slide_pptx(txt)?)
+            let slide = parse_slide_pptx(txt)?
+            slide.notes = parse_slide_notes(arch, path)?
+            slides.push(slide)
         }
     }
     if slides.is_empty() { slides.push(slide_blank("Imported Presentation", "title")) }

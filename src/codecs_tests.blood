@@ -121,6 +121,25 @@ test "merged template exports to pdf with filled fields" {
 }
 
 
+test "pptx speaker notes export import roundtrip" {
+    let d = Deck { title: "Notes Deck", author: "Blood", slides: [
+        Slide { title: "One", body: "Point", notes: "Remember to smile
+Second line" }
+        Slide { title: "Two", body: "Other" }
+    ] }
+    let bytes = export_pptx(d)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("ppt/notesSlides/notesSlide1.xml") is .Some(_)
+    assert arch.find("ppt/notesSlides/notesSlide2.xml") is .None
+    assert arch.find("ppt/notesMasters/notesMaster1.xml") is .Some(_)
+    let back = import_pptx(bytes)?
+    assert back.slides.len() == 2
+    assert back.slides[0].notes == "Remember to smile
+Second line"
+    assert back.slides[1].notes == ""
+    assert back.slides[0].title == "One"
+}
+
 test "docx table roundtrip keeps rows cells and header" {
     let t = table_from_grid([
         [WCell { text: "Studio", bold: true }, WCell { text: "Opens", bold: true }],
@@ -139,3 +158,4 @@ test "docx table roundtrip keeps rows cells and header" {
     assert table_cell_text(tb.table, 0, 0) == "Studio"
     assert table_cell_text(tb.table, 2, 1) == ".xlsx .csv"
 }
+
