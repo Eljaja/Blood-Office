@@ -580,3 +580,58 @@ test "xlsx roundtrip keeps charts with kind title and range" {
     assert back.sheets[0].charts[2].kind == "pie"
     assert back.sheets[0].charts[2].title == "Share"
 }
+
+fn sample_chart_xml(kind: str, title: str) -> str {
+    let inner = if kind == "pie" {
+        "<c:pieChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$$B$$2:$$B$$4</c:f></c:numRef></c:val></c:ser></c:pieChart>"
+    } else if kind == "line" {
+        "<c:lineChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$$B$$2:$$B$$4</c:f></c:numRef></c:val></c:ser></c:lineChart>"
+    } else {
+        "<c:barChart><c:barDir val=\"col\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$$B$$2:$$B$$4</c:f></c:numRef></c:val></c:ser></c:barChart>"
+    }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>${title}</a:t></a:r></a:p></c:rich></c:tx></c:title>${inner}</c:chart></c:chartSpace>"
+}
+
+test "pptx roundtrip keeps charts with kind title and data" {
+    let deck = deck_sample()
+    let s0 = deck.slides[0]
+    let shapes: Vec<Shape> = [
+        Shape { id: 11, kind: "chart", x: 40.0, y: 60.0, w: 400.0, h: 220.0, chart_xml: sample_chart_xml("column", "Revenue"), chart_kind: "column", chart_title: "Revenue" }
+        Shape { id: 12, kind: "chart", x: 40.0, y: 320.0, w: 400.0, h: 220.0, chart_xml: sample_chart_xml("pie", "Share"), chart_kind: "pie", chart_title: "Share" }
+        Shape { id: 13, kind: "body", x: 480.0, y: 60.0, w: 300.0, h: 60.0, text: "Chart slide" }
+    ]
+    let d = Deck { title: deck.title.clone(), slides: [Slide { title: s0.title.clone(), body: s0.body.clone(), shapes }], size: deck.size.clone() }
+    let bytes = export_pptx(d)?
+    let back = import_pptx(bytes)?
+    let charts: Vec<Shape> = []
+    for sh in back.slides[0].shapes {
+        if sh.kind == "chart" { charts.push(sh.clone()) }
+    }
+    assert charts.len() == 2
+    assert charts[0].chart_kind == "column"
+    assert charts[0].chart_title == "Revenue"
+    assert charts[0].chart_xml.contains("barChart")
+    assert charts[1].chart_kind == "pie"
+    assert charts[1].chart_title == "Share"
+    assert charts[1].chart_xml.contains("pieChart")
+    assert back.slides[0].body.contains("Chart slide")
+}
+
+test "pdf export writes an outline for headings" {
+    let doc = WriterDoc {
+        title: "Outline Doc"
+        paragraphs: [
+            WPara { text: "Overview", style: "Heading 1", size_pt: 22, bold: true }
+            WPara { text: "Body text under the heading." }
+            WPara { text: "Details", style: "Heading 2", size_pt: 17, bold: true }
+            WPara { text: "More body text." }
+        ]
+    }
+    let bytes = export_pdf(doc)
+    let raw = std.text.from_utf8_lossy(bytes.view_of())
+    assert raw.contains("/Outlines")
+    assert raw.contains("/Count 2")
+    assert raw.contains("/Title (Overview)")
+    assert raw.contains("/Title (Details)")
+    assert raw.contains("/XYZ 56")
+}

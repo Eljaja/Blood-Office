@@ -55,6 +55,10 @@ pub struct Shape {
     pub cols: u64 = 0
     pub cells: Vec<str> = []
     pub header: bool = true
+    /// Chart part XML for a `chart` shape, preserved verbatim through a roundtrip.
+    pub chart_xml: str = ""
+    pub chart_kind: str = "chart"
+    pub chart_title: str = ""
 }
 
 @derive(std.Json, Eq)

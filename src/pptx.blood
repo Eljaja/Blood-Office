@@ -126,6 +126,14 @@ fn pptx_table_xml(sh: Shape) -> str {
     out.to_str() ?? ""
 }
 
+fn pptx_chart_frame_xml(sh: Shape) -> str {
+    let x = (sh.x * 12700.0).to_u64()
+    let y = (sh.y * 12700.0).to_u64()
+    let cx = (sh.w * 12700.0).to_u64()
+    let cy = (sh.h * 12700.0).to_u64()
+    "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"${sh.id}\" name=\"Chart ${sh.id}\"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"${x}\" y=\"${y}\"/><a:ext cx=\"${cx}\" cy=\"${cy}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" r:id=\"rIdChart${sh.id}\"/></a:graphicData></a:graphic></p:graphicFrame>"
+}
+
 fn shape_one_xml(s: Slide, sh: Shape, pics: Vec<Shape>, dark_bg: bool, fg_c: str, muted_c: str, accent_c: str) -> str {
     if sh.kind == "picture" {
         let mut_rid = "rIdImg0"
@@ -136,6 +144,7 @@ fn shape_one_xml(s: Slide, sh: Shape, pics: Vec<Shape>, dark_bg: bool, fg_c: str
         return pptx_rect_shape(sh.id, (sh.x * 12700.0).to_u64(), (sh.y * 12700.0).to_u64(), (sh.w * 12700.0).to_u64(), (sh.h * 12700.0).to_u64(), "D9D9D9")
     }
     if sh.kind == "table" { return pptx_table_xml(sh) }
+    if sh.kind == "chart" { return pptx_chart_frame_xml(sh) }
     let x = (sh.x * 12700.0).to_u64()
     let y = (sh.y * 12700.0).to_u64()
     let cx = (sh.w * 12700.0).to_u64()
@@ -380,7 +389,8 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
         }
     }
     let nm_ct = if has_notes { "<Override PartName=\"/ppt/notesMasters/notesMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.notesMaster+xml\"/>${notes_slide_ct.to_str() ?? ""}" } else { "" }
-    let ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${mut_ct}${nm_ct}</Types>"
+    let chart_ct = ""
+    let ct = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Default Extension=\"png\" ContentType=\"image/png\"/><Default Extension=\"jpeg\" ContentType=\"image/jpeg\"/><Default Extension=\"gif\" ContentType=\"image/gif\"/><Override PartName=\"/ppt/presentation.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml\"/><Override PartName=\"/ppt/slideMasters/slideMaster1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideMaster+xml\"/><Override PartName=\"/ppt/slideLayouts/slideLayout1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.presentationml.slideLayout+xml\"/><Override PartName=\"/ppt/theme/theme1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${mut_ct}${nm_ct}${chart_ct}</Types>"
 
     let master_rels = """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -420,6 +430,14 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
             let ext = image_ext(pics[k].data.clone())
             out_bins.push(ZipEntryBytes { path: "ppt/media/image${num}_${k}.${ext}", data: pics[k].data.clone() })
             mut_media.push("<Relationship Id=\"rIdImg${k}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/image${num}_${k}.${ext}\"/>")
+        }
+        for sh in deck.slides[i].shapes {
+            if sh.kind == "chart" && !sh.chart_xml.is_empty() {
+                let cpath = "ppt/charts/chart_s${num}_${sh.id}.xml"
+                out_parts.push(ZipEntryText { path: cpath.clone(), text: sh.chart_xml.clone() })
+                mut_media.push("<Relationship Id=\"rIdChart${sh.id}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart_s${num}_${sh.id}.xml\"/>")
+                chart_ct.push("<Override PartName=\"/${cpath}\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>")
+            }
         }
         if deck.slides[i].notes.is_empty() {
             out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: "${slide_rels.trim()}${mut_media}</Relationships>" })
@@ -678,14 +696,40 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     slide
 }
 
+pub fn pptx_chart_kind(xml_text: str) -> str {
+    if xml_text.contains("barChart") {
+        if xml_text.contains("barDir val=\"bar\"") { return "bar" }
+        return "column"
+    }
+    if xml_text.contains("lineChart") { return "line" }
+    if xml_text.contains("pieChart") || xml_text.contains("doughnutChart") { return "pie" }
+    if xml_text.contains("areaChart") { return "area" }
+    "chart"
+}
+
+pub fn pptx_chart_title(xml_text: str) -> str {
+    let i = xml_text.find("<a:t>") ?? 0u64
+    if i == 0u64 { return "" }
+    let from = i + 5u64
+    let j = xml_text.find("</a:t>") ?? 0u64
+    if j <= from { return "" }
+    xml_text[from..j].clone()
+}
+
 fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str, mut out_groups: Vec<GroupNode>) -> Vec<Shape> fails { xml.Error } {
     let out: Vec<Shape> = []
     let media_rids: Vec<(str, Vec<u8>)> = []
+    let chart_rids: Vec<(str, str)> = []
     let rels_text = zip_read_text(arch, slide_rels_path(slide_path))
     for r in parse_relationships(rels_text)? {
         if r.target.contains("media") {
             let mp = normalize_ppt_target(r.target.replace("../", ""))
             if zip_read_bytes(arch, mp) is .Some(data) { media_rids.push((r.id.clone(), data)) }
+        }
+        if r.target.contains("charts/") {
+            let cp = normalize_ppt_target(r.target.replace("../", ""))
+            let cx = zip_read_text(arch, cp)
+            if !cx.is_empty() { chart_rids.push((r.id.clone(), cx)) }
         }
     }
     let s = xml.Scanner.new()
@@ -699,6 +743,7 @@ fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str, mut out
     let cur_embed: str = ""
     let in_gf = false
     let in_tbl = false
+    let chart_rid = ""
     let in_tc = false
     let in_t = false
     let cell_buf: str = ""
@@ -778,13 +823,30 @@ fn parse_slide_extras(xml_text: str, arch: zip.Archive, slide_path: str, mut out
                     cur_h = 0.0
                     cells = []
                     rows = 0
+                    chart_rid = ""
+                } else if in_gf && !in_tbl && (st || emp) && token.named(buf, "chart") {
+                    for nm in ["r:id", "id"] {
+                        if token.attr_qualified(buf, nm) is .Some(a2) {
+                            let v = a2.value(buf)
+                            if !v.is_empty() { chart_rid = v.clone() }
+                            break
+                        }
+                    }
                 } else if en && token.named(buf, "graphicFrame") {
                     let cols = if rows > 0 { cells.len() / rows } else { 0 }
                     if cells.len() > 0 && cols > 0 {
                         out.push(Shape { id: cur_id, kind: "table", x: cur_x, y: cur_y, w: cur_w, h: cur_h, rows: rows, cols: cols, cells: cells.clone(), header: true, group: cur_group })
+                    } else if !chart_rid.is_empty() {
+                        for (crid, cxml) in chart_rids {
+                            if crid == chart_rid {
+                                out.push(Shape { id: cur_id, kind: "chart", x: cur_x, y: cur_y, w: cur_w, h: cur_h, group: cur_group,
+                                                chart_xml: cxml.clone(), chart_kind: pptx_chart_kind(cxml.clone()), chart_title: pptx_chart_title(cxml.clone()) })
+                            }
+                        }
                     }
                     in_gf = false
                     in_tbl = false
+                    chart_rid = ""
                 } else if in_gf && !in_tbl && (st || emp) && token.named(buf, "cNvPr") {
                     cur_id = std.num.parse_u64(xml_attr(buf, token, "id")) ?? 0
                 } else if in_gf && !in_tbl && (st || emp) && token.named(buf, "off") {

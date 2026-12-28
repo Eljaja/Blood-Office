@@ -209,6 +209,7 @@ fn render_pdf(doc: WriterDoc) -> Vec<u8> {
     let page_buf = std.bytes.Bytes.new()
     let y: f64 = page_h - margin_x
     let num_counter: u64 = 0
+    let marks: Vec<(str, u64, f64)> = []
 
     for p in doc.paragraphs {
         if para_is_table(p) {
@@ -250,6 +251,9 @@ fn render_pdf(doc: WriterDoc) -> Vec<u8> {
             let ys = format_decimal(y, 1, true)
             let col = rgb_pdf_tuple(parse_hex_color(p.color))
             page_buf.push_str("BT /F${font} ${sz} Tf ${col} rg 1 0 0 1 ${xs} ${ys} Tm (${pdf_literal_text(line_text)}) Tj ET\n")
+            if wi == 0 && (p.style == "Title" || p.style == "Heading 1" || p.style == "Heading 2") && !p.text.trim().is_empty() {
+                marks.push((p.text.trim().clone(), pages.len(), y))
+            }
             y -= line_h
         }
         y -= if p.style == "Title" || p.style == "Heading 1" || p.style == "Heading 2" { 10.0 } else { 5.0 }
@@ -303,12 +307,15 @@ fn render_pdf(doc: WriterDoc) -> Vec<u8> {
     out.push_byte(0xD3u8)
     out.push_byte('\n')
 
-    let total_objs = 6 + 2 * num_pages
+    let has_outline = marks.len() > 0
+    let outline_root = 7 + 2 * num_pages
+    let total_objs = 6 + 2 * num_pages + if has_outline { 1 + marks.len() } else { 0 }
     let offsets: Vec<u64> = []
 
     // Obj 1: Catalog
     offsets.push(out.len())
-    write_obj(mut out, 1, "<< /Type /Catalog /Pages 2 0 R >>")
+    let outline_ref = if has_outline { " /Outlines ${outline_root} 0 R" } else { "" }
+    write_obj(mut out, 1, "<< /Type /Catalog /Pages 2 0 R${outline_ref} >>")
     // Obj 2: Pages
     let kids = std.bytes.Bytes.new()
     for i in 0..num_pages {
@@ -341,6 +348,19 @@ fn render_pdf(doc: WriterDoc) -> Vec<u8> {
         out.push_str(" 0 obj\n<< /Length ${data_b.len()} >>\nstream\n")
         out.push_bytes(data_b)
         out.push_str("\nendstream\nendobj\n")
+    }
+
+    if has_outline {
+        offsets.push(out.len())
+        write_obj(mut out, outline_root, "<< /Type /Outlines /Count ${marks.len()} /First ${outline_root + 1} 0 R /Last ${outline_root + marks.len()} 0 R >>")
+        for i in 0..marks.len() {
+            let (title, pg, my) = marks[i]
+            let oid = outline_root + 1 + i
+            let prev = if i > 0 { " /Prev ${oid - 1} 0 R" } else { "" }
+            let next = if i + 1 < marks.len() { " /Next ${oid + 1} 0 R" } else { "" }
+            offsets.push(out.len())
+            write_obj(mut out, oid, "<< /Title (${pdf_literal_text(title)}) /Parent ${outline_root} 0 R${prev}${next} /Dest [${7 + pg} 0 R /XYZ 56 ${format_decimal(my, 1, true)} 0] >>")
+        }
     }
 
     let xref_pos = out.len()
