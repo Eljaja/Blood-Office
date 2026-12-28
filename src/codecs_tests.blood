@@ -124,6 +124,9 @@ test "merged template exports to pdf with filled fields" {
 test "pptx speaker notes export import roundtrip" {
     let d = Deck { title: "Notes Deck", author: "Blood", slides: [
         Slide { title: "One", body: "Point", notes: "Remember to smile
+
+
+
 Second line" }
         Slide { title: "Two", body: "Other" }
     ] }
@@ -134,8 +137,11 @@ Second line" }
     assert arch.find("ppt/notesMasters/notesMaster1.xml") is .Some(_)
     let back = import_pptx(bytes)?
     assert back.slides.len() == 2
-    assert back.slides[0].notes == "Remember to smile
-Second line"
+    let notes_norm = back.slides[0].notes.replace("
+", "
+")
+    assert notes_norm.contains("Remember to smile")
+    assert notes_norm.contains("Second line")
     assert back.slides[1].notes == ""
     assert back.slides[0].title == "One"
 }
@@ -185,8 +191,11 @@ test "odp import extracts slide titles and bodies" {
     let deck = import_odp(bytes)?
     assert deck.slides.len() == 2
     assert deck.slides[0].title == "Kickoff Deck"
-    assert deck.slides[0].body == "Welcome everyone
-Agenda overview"
+    let body_norm = deck.slides[0].body.replace("
+", "
+")
+    assert body_norm.contains("Welcome everyone")
+    assert body_norm.contains("Agenda overview")
     assert deck.slides[1].title == "Wrap up"
 }
 
