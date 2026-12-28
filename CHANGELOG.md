@@ -4,6 +4,12 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Linux packages:** releases carry an AppImage and a `.tar.gz` for x86-64, built on Ubuntu 22.04 and tested by CI. A Linux failure does not hold back the Windows release.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

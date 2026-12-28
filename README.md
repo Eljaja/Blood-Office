@@ -111,7 +111,23 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 | --- | --- | --- |
 | Windows x64 (10/11, Direct3D 12) | `blood-office-windows-x86_64.zip`, `blood-office-v0.12.0.exe` | Stable |
 | macOS arm64 (15+) | — | Pending — branch `macos-local`, awaiting a verified Apple Silicon / CI run |
-| Linux x86-64 | build from source | Source only |
+| Linux x86-64 (glibc 2.34+, Vulkan) | `blood-office-linux-x86_64.AppImage`, `blood-office-linux-x86_64.tar.gz` | From the next release |
+
+### Prebuilt Linux build
+
+Make the AppImage executable and run it:
+
+```sh
+chmod +x blood-office-linux-x86_64.AppImage
+./blood-office-linux-x86_64.AppImage
+```
+
+The `.tar.gz` holds the same binary with its library, menu entry and icon. To add Blood Office to the menu of your user:
+
+```sh
+mkdir -p ~/.local
+tar -xzf blood-office-linux-x86_64.tar.gz --strip-components=1 -C ~/.local
+```
 
 ### Prebuilt Windows build
 
@@ -204,6 +220,8 @@ The bootstrap provides CRT header shims (including an `intrin.h` that forwards t
 The executable's icon and the runtime window-icon helper are part of the package itself: `package.blood` links `assets/icon/blood-office.res.lib` (compiled from `blood-office.rc` + `blood-office.ico`) and compiles `build-support/icon/window_icon.c`. After changing the logo, regenerate the ICO, resource file, and web branding with `python scripts/build_icon_res.py --web`.
 
 ### macOS and Linux
+
+On Ubuntu 22.04 or newer, `scripts/linux-build-deps.sh` installs what the build needs as root, and `scripts/build-linux.sh` builds the AppImage and the `.tar.gz` in `dist/`.
 
 Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
 
