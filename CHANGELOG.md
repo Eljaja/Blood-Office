@@ -4,6 +4,19 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.13.0] - 2026-12-29
+
+### Added
+
+- **PPTX chart round-trip.** A slide can carry `chart` shapes: the chart part XML is preserved verbatim, written to `ppt/charts/chart_s<slide>_<shape>.xml` with a slide relationship, a content-type override and a `<p:graphicFrame><a:graphicData uri="…/chart"><c:chart r:id="…"/>` referencing it. On import the chart part is read back into the shape, with its kind (column/bar/line/pie) and title parsed for the model. Charts therefore survive a deck round-trip with their original series data.
+- **XLSX chart import.** `import_xlsx` now follows the worksheet drawing and its chart relationships and rebuilds `Chart { kind, title, range }` for column, bar, line and pie charts, so charts round-trip through export → import.
+- **PDF outline (bookmarks).** `export_pdf` writes a `/Outlines` tree over the Title, Heading 1 and Heading 2 paragraphs, each pointing at the page and vertical position where the heading is drawn; viewers show a navigable sidebar.
+
+### Not in this batch
+
+- PDF image embedding and hyperlink annotations stay out: the Writer model has no image or hyperlink fields to carry them (design note in `GAP_ANALYSIS.md`).
+- Excel PivotTable cache: the native pivot summary sheet is unchanged and still exports as a normal sheet, not an Excel PivotTable.
+
 ## [0.12.0] - 2026-12-29
 
 ### Changed

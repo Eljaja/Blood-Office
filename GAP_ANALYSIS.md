@@ -339,3 +339,12 @@ Landed in 0.11.0:
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale. |
 | Presenter View, narration/rehearse recording, freehand ink | **BLOCKED** | No second present window surface, audio capture or pointer-path events in `ui`. |
 | Spelling / thesaurus / translate, OMML equations, SmartArt auto-layout | **BLOCKED** | No local dictionary/translation data or layout engine. |
+
+## 0.13.0 parity batch — design notes
+
+- **PPTX charts (shipped):** chart shapes keep the chart part XML verbatim (`Shape.chart_xml`), so a deck round-trip keeps series, caches and styling exactly as PowerPoint wrote them. The chart is not rendered on the slide canvas; it is preserved, re-anchored and re-labelled by kind/title.
+- **XLSX charts (shipped):** `import_xlsx` reads `xl/drawings`, resolves chart relationships and rebuilds `Chart { kind, title, range }` from the value/category formulas. A `bar` chart exported by Blood Office is written with `barDir="col"`, so it returns as `column`.
+- **PDF images and hyperlinks — BLOCKED:** the Writer model (`WPara`) has no image or hyperlink field, so there is nothing to place into a PDF XObject or link annotation. Adding them means extending the DOCX import/export and the Writer model first; the PDF writer already wraps table cells and writes an outline of Title/Heading 1/Heading 2 paragraphs.
+- **PDF font embedding — BLOCKED in pure Blood for this batch:** the writer uses the 14 PDF base fonts (Helvetica, Helvetica-Bold, Helvetica-Oblique, Courier) with WinAnsi encoding. Embedding a subset needs a TrueType parser and a CID/Widths table; out of scope here.
+- **Excel PivotTable cache — BLOCKED (unchanged):** the native pivot summary sheet is exported as a plain sheet; `pivotCacheDefinition`/`pivotCacheRecords` parts are not written.
+- **macOS — pending:** branch `macos-local` (rebuilt on 0.0.26) carries `scripts/build-macos.sh` and `.github/workflows/macos.yml`; the hosted macOS runner has not scheduled, so no macOS asset is published.
