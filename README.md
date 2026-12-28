@@ -107,6 +107,12 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 
 ## Download and quick start
 
+| Platform | Asset | Status |
+| --- | --- | --- |
+| Windows x64 (10/11, Direct3D 12) | `blood-office-windows-x86_64.zip`, `blood-office-v0.12.0.exe` | Stable |
+| macOS arm64 (15+) | — | Pending — branch `macos-local`, awaiting a verified Apple Silicon / CI run |
+| Linux x86-64 | build from source | Source only |
+
 ### Prebuilt Windows build
 
 1. Download **`blood-office-windows-x86_64.zip`** from the [latest release](https://github.com/saboorsarem/Blood-Office/releases/latest).

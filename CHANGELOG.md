@@ -4,11 +4,23 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.12.0] - 2026-12-29
 
 ### Changed
 
-- **Blood 0.0.26:** the compiler pin in `package.blood`, the dependency lock and the CI/build scripts moved from 0.0.25 to 0.0.26. `blood check`, `blood lint src/` and the 106-test VM suite pass on the new toolchain.
+- **Blood 0.0.26:** the compiler pin, the dependency lock, both CI workflows, the Windows build helper, the version the binary prints, the docs, the localized readmes and the badges moved to 0.0.26. Of the 0.0.26 API changes only the `image` additions are used: `image.tga_encode`/`image.tga_decode` and TIFF decoding, so `picture_decode` now also reads TGA and TIFF pictures on the Slides canvas (new VM test). Nothing else in 0.0.26 changes what Blood Office calls; check, lint and the VM suite pass unchanged.
+
+### Fixed
+
+- **Writer: Enter starts a new paragraph (#5).** The paragraph editor is a single-line field, so Enter only ended the edit. Enter is now bound in the Writer studio (when no modal is open): it snapshots undo, inserts an empty paragraph after the current one with the same style, list kind and font, and moves the selection to it.
+- **MCP `tools/list` returned invalid JSON (#3).** The `docs_compare` description was emitted without its opening quote; it is a proper string now.
+- **`--convert` wrote the wrong format and reported success (#3).** Writer accepts `.docx .pdf .md .txt .bdoc`, Calc `.xlsx .csv .tsv .bsheet`, Slides `.pptx .bslides`; anything else fails with the reason instead of writing CSV or bslides JSON to a `.pdf` path.
+- **CLI `slides read` hung (#3).** The subcommand did not exist and fell through to the GUI launch. It is implemented and prints the same JSON as MCP `slides_read`.
+- **Picture/group/table PPTX wrote invalid OOXML (#3).** Slide relationships were emitted after `</Relationships>`; both branches now place them inside.
+- **PPTX roundtrip lost shape fills (#3).** Solid fills of autoshapes are read on import and written back as a filled rectangle behind the shape's text. Chart parts are still not carried through a roundtrip.
+- **XLSX roundtrip lost merged cells and column widths (#4).** Both load into the sheet model and are written back. The row and cell grouping in the writer no longer rescans the sheet per row.
+- **`docs read` and `docs_apply` table-cell gaps (#4).** `docs read` items carry a `cells` array with the table text; `replace_text` now edits table cells and counts them.
+- **PDF tables were clipped (#4).** Table cells wrap onto as many lines as they need with the row growing to fit, which restores DOCX and Markdown table text in PDF export.
 
 ## [0.11.0] - 2026-12-28
 
