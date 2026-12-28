@@ -208,9 +208,9 @@ The executable's icon and the runtime window-icon helper are part of the package
 Use the standard Blood flow (`blood pkg lock && blood test --engine vm --all-reaching && blood build office.main -o blood-office`) with upstream `pkg/ui` requirements:
 
 - **macOS 15+ Apple Silicon:** Xcode Command Line Tools 16.3+.
-- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, and Fontconfig.
+- **Linux x86-64:** Clang 19+, a Vulkan driver, `wgpu-native` v29, and development packages for Wayland, XCB, xkbcommon, FreeType, HarfBuzz, Fontconfig, and D-Bus.
 
-Native file dialogs via `ui.desktop` are implemented on Windows and macOS. On Linux, upstream `ui.desktop` returns `Unsupported` for dialogs, so use `--convert` and `--write-samples` there.
+Native file dialogs and links go through `ui.desktop` on Windows and macOS, and through `xdg-desktop-portal` on Linux, so the desktop's own file chooser opens. Linux needs the portal service and a file chooser backend, which GNOME and KDE install by default.
 
 ---
 
@@ -259,6 +259,7 @@ src/
   gui_calc.blood       Calc ribbon, formula bar, grid, sheet tabs
   gui_slides.blood     Slides ribbon, thumbnails, 16:9 canvas, inspector, Present mode
   gui.blood            App shell, modals, status bar, shortcuts, update loop
+  linux_portal.blood   LinuxPortal service: file dialogs and links over xdg-desktop-portal
   win_icon.blood       WindowIcon service: applies the exe icon to the native window at startup
 assets/icon/           Logo source, multi-size .ico, .rc and compiled icon resource (.res.lib)
 build-support/win/     Optional CRT bootstrap and header shims for minimal Windows hosts

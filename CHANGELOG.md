@@ -4,6 +4,12 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Linux file dialogs and links:** Open, Save As, Export and Insert Picture open the desktop's file chooser through `xdg-desktop-portal`, and links open in the browser. The window keeps drawing while the dialog is open and Esc cancels it.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

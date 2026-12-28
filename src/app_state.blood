@@ -11,7 +11,7 @@ pub const CALC_AXIS_ROW: u64 = 0
 pub const CALC_AXIS_COL: u64 = 1
 
 @derive(Eq, Copy)
-pub enum FileAction { Open, SaveAs, Export }
+pub enum FileAction { Open, SaveAs, Export, Picture }
 
 @derive(std.Json, Eq)
 pub struct DocTab {
@@ -131,6 +131,7 @@ pub enum Msg {
     ToggleInspector
     WinClose
     WinMaximize
+    DialogPoll
     WInsertBelow
     WDelete
     WMoveUp
@@ -269,6 +270,7 @@ pub struct State {
     pub c_freeze_row: u64 = 0
     pub c_pivot_agg: str = "sum"
 
+    pub dialog: Option<FileAction> = .None
     pub modal: str = ""
     pub rename_buf: str = ""
     pub rule_buf: str = ""
@@ -1541,7 +1543,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CloseHelpMenu => { s.help_open = false }
         .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
         .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) | .InstallAgentSkill(_) | .MMLoad => {}
-        .WinClose | .WinMaximize => {}
+        .WinClose | .WinMaximize | .DialogPoll => {}
     }
 }
 

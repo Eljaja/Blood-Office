@@ -293,4 +293,4 @@ Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid command-line
 | A formula shows `#NAME?` | Check the function spelling and that the formula starts with `=`. |
 | A formula shows `#CYCLE!` | A cell refers to itself directly or through a chain of references. |
 | A conversion fails silently in a script | Check the exit code (`1` for conversion failure, `2` for usage errors) and confirm both paths are writable. |
-| Export dialog does not appear on Linux | Upstream `ui.desktop` does not implement native dialogs on Linux; use `--convert` and `--write-samples` there. |
+| File dialogs do not appear on Linux | Install `xdg-desktop-portal` and the backend of your desktop, for example `xdg-desktop-portal-gtk` or `xdg-desktop-portal-kde`. |
