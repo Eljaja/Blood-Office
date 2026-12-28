@@ -4,6 +4,12 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Linux symbols and agent skill:** the help, full screen and help menu symbols no longer show as empty boxes on Linux, and Install Agent Skill finds the home folder on Linux and macOS.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

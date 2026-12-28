@@ -62,9 +62,9 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
         sec_btn(mut v, s.dark_mode, "tb-undo", "↶", .Undo)
         sec_btn(mut v, s.dark_mode, "tb-redo", "↷", .Redo)
         sec_btn(mut v, s.dark_mode, "tb-theme", if s.dark_mode { "Light" } else { "Dark" }, .ToggleDarkMode)
-        tool_btn(mut v, s.dark_mode, "tb-help", "ⓘ", s.help_open, .ToggleHelpMenu)
+        tool_btn(mut v, s.dark_mode, "tb-help", symbol("ⓘ", "ℹ"), s.help_open, .ToggleHelpMenu)
         vsep(mut v, s.dark_mode, "top-sep3")
-        sec_btn(mut v, s.dark_mode, "win-max", "⛶", .WinMaximize)
+        sec_btn(mut v, s.dark_mode, "win-max", symbol("⛶", "□"), .WinMaximize)
         sec_btn(mut v, s.dark_mode, "win-close", "✕", .WinClose)
     }
 }
@@ -94,13 +94,13 @@ fn draw_help_dropdown(mut v: ui.View<Msg>, s: State) {
             font: ui.Font.sized(12.5, ui.FACE_REGULAR)
         })
         v.col("help-menu", ui.Box { w: .Fixed(230.0), h: .Hug, gap: 2.0, style: menu }) { mut v =>
-            v.button_styled("hm-docs", "📖  Product docs", item_st, .OpenUrl("https://saboorsarem.github.io/Blood-Office/"))
-            v.button_styled("hm-issue", "💬  Report an issue", item_st, .OpenUrl("https://github.com"))
-            v.button_styled("hm-feat", "💡  Request a feature", item_st, .OpenUrl("https://github.com"))
-            v.button_styled("hm-skill", "🤖  Install Agent Skill", item_st, .OpenModal("skill"))
+            v.button_styled("hm-docs", "${symbol("📖", "≡")}  Product docs", item_st, .OpenUrl("https://saboorsarem.github.io/Blood-Office/"))
+            v.button_styled("hm-issue", "${symbol("💬", "✉")}  Report an issue", item_st, .OpenUrl("https://github.com"))
+            v.button_styled("hm-feat", "${symbol("💡", "✎")}  Request a feature", item_st, .OpenUrl("https://github.com"))
+            v.button_styled("hm-skill", "${symbol("🤖", "⚙")}  Install Agent Skill", item_st, .OpenModal("skill"))
             v.rect("hm-sep", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border(s.dark_mode))) }) })
             v.button_styled("hm-upd", "↻  Check for updates", item_st, .CheckUpdates)
-            v.button_styled("hm-about", "ⓘ  About Blood Office", item_st, .OpenModal("about"))
+            v.button_styled("hm-about", "${symbol("ⓘ", "ℹ")}  About Blood Office", item_st, .OpenModal("about"))
         }
     }
 }
@@ -347,9 +347,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
             }
         }
         .InstallAgentSkill(target) => {
-            let home = std.sys.Env.var("USERPROFILE") ?? ""
+            let home_var = if std.os.target() is .Windows { "USERPROFILE" } else { "HOME" }
+            let home = std.sys.Env.var(home_var) ?? ""
             if home.is_empty() {
-                s.status = "Could not find your home folder — set the USERPROFILE environment variable and try again."
+                s.status = "Could not find your home folder — set the ${home_var} environment variable and try again."
             } else {
                 let dir = "${home}/.${target}/skills/blood-office"
                 try {
