@@ -69,7 +69,8 @@ fn convert_writer_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs, 
     }
     if out_ext == "md" || out_ext == "markdown" { return write_text_file(out_path, writer_to_markdown(doc))? }
     if out_ext == "bdoc" { return write_text_file(out_path, writer_to_json(doc))? }
-    return write_text_file(out_path, writer_plain_text(doc))?
+    if out_ext == "txt" { return write_text_file(out_path, writer_plain_text(doc))? }
+    fail OError.Invalid { message: "Writer cannot write .${out_ext} — use .docx, .pdf, .md, .txt or .bdoc" }
 }
 
 fn convert_calc_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, OError } {
@@ -91,7 +92,8 @@ fn convert_calc_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } f
     if out_ext == "xlsx" { return write_bytes_file(out_path, export_xlsx(book)?)? }
     if out_ext == "bsheet" { return write_text_file(out_path, calc_to_json(book))? }
     if out_ext == "tsv" { return write_text_file(out_path, export_sheet_csv(book, book.active, '\t'))? }
-    return write_text_file(out_path, export_sheet_csv(book, book.active, ','))?
+    if out_ext == "csv" { return write_text_file(out_path, export_sheet_csv(book, book.active, ','))? }
+    fail OError.Invalid { message: "Calc cannot write .${out_ext} — use .xlsx, .csv, .tsv or .bsheet" }
 }
 
 fn convert_deck_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, OError } {
@@ -107,7 +109,8 @@ fn convert_deck_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } f
         deck_from_json(t)?
     }
     if out_ext == "pptx" { return write_bytes_file(out_path, export_pptx(deck)?)? }
-    return write_text_file(out_path, deck_to_json(deck))?
+    if out_ext == "bslides" { return write_text_file(out_path, deck_to_json(deck))? }
+    fail OError.Invalid { message: "Slides cannot write .${out_ext} — use .pptx or .bslides" }
 }
 
 fn convert_any_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
@@ -122,7 +125,14 @@ fn convert_any_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs, std
 }
 
 pub fn convert_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs, std.sys.Stdio } {
-    convert_any_file(in_path, out_path) catch { std.sys.IoError { .. } => false, OError.Invalid { .. } => false }
+    convert_any_file(in_path, out_path) catch {
+        std.sys.IoError { .. } => false,
+        OError.Invalid { message } => {
+            std.sys.Stdio.write_out(std.bytes.of_str("${message}
+")) ?? ()
+            false
+        }
+    }
 }
 
 priv fn write_all_samples(dir: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, OError } {
@@ -198,7 +208,8 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office slides audit <file>             Report empty titles, long bodies, and missing notes\n  blood-office create doc|sheet|slides <out>   Create a blank document, spreadsheet, or deck\n  blood-office search <dir> <query>            Search file text in a folder (docx/xlsx/pptx/md/txt/csv/html)\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides read <file>              Print slides, bodies, and notes as JSON
+  blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office slides audit <file>             Report empty titles, long bodies, and missing notes\n  blood-office create doc|sheet|slides <out>   Create a blank document, spreadsheet, or deck\n  blood-office search <dir> <query>            Search file text in a folder (docx/xlsx/pptx/md/txt/csv/html)\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
     if a0 == "--write-samples" {
@@ -390,6 +401,9 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
     if a0 == "sheet" {
         return .Some(sheet_cmd(args)?)
     }
+    if a0 == "slides" && args.len() >= 2 && args[1] == "read" {
+        return .Some(slides_read_cmd(args)?)
+    }
     if a0 == "slides" && args.len() >= 2 && args[1] == "replace" {
         return .Some(slides_replace_cmd(args)?)
     }
@@ -559,6 +573,21 @@ priv fn slides_replace_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Std
     let applied = apply_deck_ops(mut deck, ops_text)?
     save_deck_any(ext, path, deck)?
     cli_out("{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}\n")?
+    0u8
+}
+
+priv fn slides_read_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    let path = cmd_path(args, 2)
+    if path.is_empty() {
+        cli_out("slides read requires a file path
+")?
+        return 2u8
+    }
+    let raw = std.sys.Fs.read(path)?
+    let ext = file_ext_lower(path)
+    let deck = load_deck_any(ext, raw)?
+    cli_out("${deck_read_json(deck)}
+")?
     0u8
 }
 

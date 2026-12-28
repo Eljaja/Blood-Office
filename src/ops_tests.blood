@@ -68,3 +68,15 @@ test "agent skill markdown embeds cli and mcp surface" {
     assert md.contains("docs read")
     assert md.len() > 4000
 }
+
+test "docs read exposes table cells and replace_text reaches them" {
+    let t0 = table_with_cell(table_new(2, 2), 1, 1, "PENDING review")
+    let doc = WriterDoc { title: "Tables", paragraphs: [WPara { text: "Intro PENDING" }, table_para(t0)] }
+    let json = doc_read_json(doc, 0, 0)
+    assert json.contains("\"cells\":")
+    assert json.contains("PENDING review")
+    let applied = apply_doc_ops(mut doc, "[{\"op\":\"replace_text\",\"find\":\"PENDING\",\"replace\":\"DONE\"}]")?
+    assert applied == 2
+    assert doc.paragraphs[0].text == "Intro DONE"
+    assert doc.paragraphs[1].table.cells[3].text == "DONE review"
+}

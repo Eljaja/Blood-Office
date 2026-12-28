@@ -509,3 +509,26 @@ test "mail merge runs records from csv to docx and pdf" {
     assert merged_docx == 2u64
     assert merged_pdf == 2u64
 }
+
+test "xlsx roundtrip keeps merged cells and column widths" {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Title" }
+        Cell { row: 1, col: 0, raw: "North" }
+    ]
+    let merges: Vec<str> = ["A1:C1", "A3:B3"]
+    let col_widths: Vec<ColWidth> = [
+        ColWidth { col: 0, width: 24.5 }
+        ColWidth { col: 2, width: 12.0 }
+    ]
+    let b = CalcBook { title: "Layout", sheets: [Sheet { name: "Grid", cells, merges, col_widths }], active: 0 }
+    let bytes = export_xlsx(b)?
+    let back = import_xlsx(bytes)?
+    assert back.sheets[0].merges.len() == 2
+    assert back.sheets[0].merges[0] == "A1:C1"
+    assert back.sheets[0].merges[1] == "A3:B3"
+    assert back.sheets[0].col_widths.len() == 2
+    assert back.sheets[0].col_widths[0].col == 0
+    assert back.sheets[0].col_widths[0].width == 24.5
+    assert back.sheets[0].col_widths[1].col == 2
+    assert back.sheets[0].col_widths[1].width == 12.0
+}

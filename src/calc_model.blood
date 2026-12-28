@@ -46,6 +46,13 @@ pub struct RowOutline {
     pub hidden: bool = false
 }
 
+/// A custom column width carried through import/export.
+@derive(std.Json, Eq)
+pub struct ColWidth {
+    pub col: u64 = 0
+    pub width: f64 = 8.43
+}
+
 @derive(std.Json, Eq)
 pub struct Sheet {
     pub name: str = "Sheet1"
@@ -54,6 +61,8 @@ pub struct Sheet {
     pub charts: Vec<Chart> = []
     pub validations: Vec<DataValidation> = []
     pub outline: Vec<RowOutline> = []
+    pub merges: Vec<str> = []
+    pub col_widths: Vec<ColWidth> = []
 }
 
 /// Parses a rule threshold; 9.0e300 marks "not a number" (rules never use it).
@@ -223,7 +232,9 @@ pub fn set_cell(sheet: Sheet, row: u64, col: u64, raw: str) -> Sheet {
     } else if !raw.is_empty() {
         out.push(Cell { row, col, raw: raw.clone() })
     }
-    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(), cells: out }
+    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+            validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+            merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
 }
 
 priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> Sheet {
@@ -240,7 +251,9 @@ priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold
             if !fg_set.is_empty() { out[i].fg = fg_set.clone() }
         }
     }
-    Sheet { name: sheet.name.clone(), cells: out }
+    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+            validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+            merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
 }
 
 pub fn calc_blank(title: str) -> CalcBook {
@@ -381,7 +394,9 @@ pub fn calc_sort_range(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64, col: u64
         }
     }
     let sheets = book.sheets.clone()
-    sheets[sheet_ix] = Sheet { name: sheet.name.clone(), cells: kept }
+    sheets[sheet_ix] = Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+                                validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+                                merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: kept }
     CalcBook { title: book.title.clone(), sheets, active: book.active }
 }
 

@@ -214,7 +214,7 @@ fn mcp_tools_json() -> str {
     out.push_str(",{\"name\":\"sheet_apply\",\"description\":\"Apply atomic ops to a spreadsheet: set_cell, set_rule, clear_rules, rename_sheet\",\"inputSchema\":${schema}}")
     out.push_str(",{\"name\":\"slides_read\",\"description\":\"Read slide titles, bodies, and notes as JSON\",\"inputSchema\":${schema}}")
     out.push_str(",{\"name\":\"slides_replace\",\"description\":\"Apply atomic ops to a deck: set_title, set_body, set_subtitle, set_notes\",\"inputSchema\":${schema}}")
-    out.push_str(",{\"name\":\"docs_compare\",\"description\":Compare two documents and write a tracked-changes redline .docx (w:ins/w:del)\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"docs_compare\",\"description\":\"Compare two documents and write a tracked-changes redline .docx (w:ins/w:del)\",\"inputSchema\":${schema}}")
     out.push_str(",{\"name\":\"convert\",\"description\":\"Convert between supported document formats\",\"inputSchema\":${schema}}")
     out.push_str("]}")
     out.to_str() ?? "{\"tools\":[]}"

@@ -85,8 +85,15 @@ fn render_xlsx_styles(styles: XlsxStyles) -> str {
 fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst: Vec<str>) -> str {
     let sheet = book.sheets[sheet_ix]
     let rows: Vec<u64> = []
+    let by_row = Map.new<u64, Vec<Cell>>()
     for c in sheet.cells {
-        if !c.raw.is_empty() && !rows.contains(c.row) { rows.push(c.row) }
+        if c.raw.is_empty() { continue }
+        let existing: Vec<Cell> = by_row.get(c.row) ?? []
+        if existing.is_empty() { rows.push(c.row) }
+        let grown: Vec<Cell> = []
+        for e in existing { grown.push(e.clone()) }
+        grown.push(c.clone())
+        by_row.insert(c.row, grown)
     }
     for i in 0..sheet.outline.len() {
         let orow = sheet.outline[i].row
@@ -98,17 +105,30 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
     let max_level = xlsx_max_outline_level(sheet.clone())
     let outline_attr = if max_level > 0u64 { " outlineLevelRow=\"${max_level}\"" } else { "" }
     out.push_str("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"${outline_attr}/>")
-    out.push_str("<cols><col min=\"1\" max=\"26\" width=\"18\" customWidth=\"1\"/></cols><sheetData>")
+    if sheet.col_widths.is_empty() {
+        out.push_str("<cols><col min=\"1\" max=\"26\" width=\"18\" customWidth=\"1\"/></cols>")
+    } else {
+        out.push_str("<cols>")
+        for cw in sheet.col_widths {
+            out.push_str("<col min=\"${cw.col + 1}\" max=\"${cw.col + 1}\" width=\"${format_decimal(cw.width, 4, false)}\" customWidth=\"1\"/>")
+        }
+        out.push_str("</cols>")
+    }
+    out.push_str("<sheetData>")
     for r in rows {
         let rn = r + 1
         out.push_str("<row r=\"${rn}\"${xlsx_row_outline_attrs(sheet.outline.view_of(), r)}>")
+        let row_cells: Vec<Cell> = by_row.get(r) ?? []
         let cols: Vec<u64> = []
-        for c in sheet.cells {
-            if c.row == r && !c.raw.is_empty() && !cols.contains(c.col) { cols.push(c.col) }
+        for c in row_cells {
+            if !cols.contains(c.col) { cols.push(c.col) }
         }
         cols.sort()
         for col in cols {
-            let cell = get_cell(sheet, r, col)
+            let cell = Cell { row: r, col }
+            for c in row_cells {
+                if c.col == col { cell = c.clone() }
+            }
             let xref = cell_ref(r, col)
             let sidx = xlsx_style_index(mut styles, cell)
             if cell.raw.starts_with("=") {
@@ -139,6 +159,11 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
         out.push_str("</row>")
     }
     out.push_str("</sheetData>")
+    if !sheet.merges.is_empty() {
+        out.push_str("<mergeCells count=\"${sheet.merges.len()}\">")
+        for m in sheet.merges { out.push_str("<mergeCell ref=\"${xml_escape(m)}\"/>") }
+        out.push_str("</mergeCells>")
+    }
     if !sheet.rules.is_empty() && !rows.is_empty() {
         let first_row = rows[0] + 1
         let last_row = rows[rows.len() - 1] + 1
@@ -889,6 +914,55 @@ priv fn unquote_formula(raw: str) -> str {
     t.clone()
 }
 
+fn parse_worksheet_col_widths(xml_bytes: Vec<u8>) -> Vec<ColWidth> fails { xml.Error } {
+    let out: Vec<ColWidth> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "col") {
+                    let mn = std.num.parse_u64(xml_attr(buf, token, "min")) ?? 0
+                    let mx = std.num.parse_u64(xml_attr(buf, token, "max")) ?? mn
+                    let w = std.num.parse_f64(xml_attr(buf, token, "width")) ?? 0.0
+                    if mn >= 1u64 && w > 0.0 {
+                        let last = if mx > mn + 64u64 { mn + 64u64 } else { mx }
+                        for c in mn..=last { out.push(ColWidth { col: c - 1u64, width: w }) }
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_worksheet_merges(xml_bytes: Vec<u8>) -> Vec<str> fails { xml.Error } {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "mergeCell") {
+                    let r = xml_attr(buf, token, "ref")
+                    if !r.is_empty() { out.push(r.clone()) }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
 fn parse_worksheet_outline(xml_bytes: Vec<u8>) -> Vec<RowOutline> fails { xml.Error } {
     let out: Vec<RowOutline> = []
     let s = xml.Scanner.new()
@@ -955,7 +1029,9 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
             let rules = parse_worksheet_rules(data, dxf_colors)?
             let validations = parse_worksheet_validations(data)?
             let outline = parse_worksheet_outline(data)?
-            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules, validations, outline })
+            let merges = parse_worksheet_merges(data)?
+            let col_widths = parse_worksheet_col_widths(data)?
+            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules, validations, outline, merges, col_widths })
         }
     }
     if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }

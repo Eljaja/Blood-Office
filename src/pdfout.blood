@@ -104,23 +104,40 @@ priv struct PdfTextLine {
 fn pdf_table_stream(mut page_buf: std.bytes.Bytes, t: WTable, x0: f64, mut y: f64, width: f64, bottom: f64, start_row: u64) -> (f64, u64) {
     let cols = if t.cols < 1 { 1u64 } else { t.cols }
     let col_w = width / cols.to_f64()
-    let row_h = 20.0
+    let line_h = 11.0
     let r = start_row
     loop {
         if r >= t.rows { return (y - 6.0, t.rows) }
-        if y - row_h < bottom { return (y, r) }
+        let row_lines: Vec<Vec<str>> = []
+        let n_lines: u64 = 1
         for c in 0..cols {
             let ix = r * cols + c
             let cell = if ix < t.cells.len() { t.cells[ix].clone() } else { WCell { text: "" } }
+            let is_head = t.header && r == 0
+            let font = if is_head || cell.bold { 2u64 } else { 1u64 }
+            let wrapped = wrap_para_words(cell.text, 9, font, col_w - 8.0)
+            if wrapped.len() > n_lines { n_lines = wrapped.len() }
+            row_lines.push(wrapped)
+        }
+        let row_h = 9.0 + n_lines.to_f64() * line_h
+        if y - row_h < bottom { return (y, r) }
+        for c in 0..cols {
             let cx = x0 + c.to_f64() * col_w
             let is_head = t.header && r == 0
-            if is_head { page_buf.push_str("0.69 0.12 0.18 rg ${format_decimal(cx, 1, true)} ${format_decimal(y - row_h, 1, true)} ${format_decimal(col_w, 1, true)} ${format_decimal(row_h, 1, true)} re f\n") }
-            page_buf.push_str("0.79 0.8 0.86 RG 0.7 w ${format_decimal(cx, 1, true)} ${format_decimal(y - row_h, 1, true)} ${format_decimal(col_w, 1, true)} ${format_decimal(row_h, 1, true)} re S\n")
-            let budget = ((col_w - 10.0) / 4.6).to_u64()
-            let txt = if cell.text.len() > budget { cell.text[0..budget].clone() } else { cell.text.clone() }
-            let font = if is_head || cell.bold { 2u64 } else { 1u64 }
+            let ix = r * cols + c
+            let bold = if ix < t.cells.len() { t.cells[ix].bold } else { false }
+            let font = if is_head || bold { 2u64 } else { 1u64 }
+            if is_head { page_buf.push_str("0.69 0.12 0.18 rg ${format_decimal(cx, 1, true)} ${format_decimal(y - row_h, 1, true)} ${format_decimal(col_w, 1, true)} ${format_decimal(row_h, 1, true)} re f
+") }
+            page_buf.push_str("0.79 0.8 0.86 RG 0.7 w ${format_decimal(cx, 1, true)} ${format_decimal(y - row_h, 1, true)} ${format_decimal(col_w, 1, true)} ${format_decimal(row_h, 1, true)} re S
+")
             let col = if is_head { "1 1 1" } else { "0.12 0.12 0.16" }
-            page_buf.push_str("BT /F${font} 9 Tf ${col} rg 1 0 0 1 ${format_decimal(cx + 4.0, 1, true)} ${format_decimal(y - row_h + 6.0, 1, true)} Tm (${pdf_literal_text(txt)}) Tj ET\n")
+            let lines = row_lines[c]
+            for li in 0..lines.len() {
+                let ty = y - 4.0 - (li + 1).to_f64() * line_h + 3.0
+                page_buf.push_str("BT /F${font} 9 Tf ${col} rg 1 0 0 1 ${format_decimal(cx + 4.0, 1, true)} ${format_decimal(ty, 1, true)} Tm (${pdf_literal_text(lines[li])}) Tj ET
+")
+            }
         }
         y -= row_h
         r += 1

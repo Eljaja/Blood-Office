@@ -143,6 +143,7 @@ fn shape_one_xml(s: Slide, sh: Shape, pics: Vec<Shape>, dark_bg: bool, fg_c: str
     if sh.kind == "rect" {
         return pptx_rect_shape(sh.id, x, y, cx, cy, if sh.fill.is_empty() { accent_c } else { sh.fill.clone() })
     }
+    let bg_rect = if sh.fill.is_empty() || sh.kind == "title" || sh.kind == "subtitle" { "" } else { pptx_rect_shape(sh.id + 900000u64, x, y, cx, cy, sh.fill.clone()) }
     let ph = if sh.kind == "title" { (if s.layout == "title" { "ctrTitle" } else { "title" }) } else if sh.kind == "subtitle" { "subTitle" } else if sh.kind == "body" { "body" } else { "" }
     let tsz = if sh.kind == "title" {
         if s.layout == "title" { 44u64 } else if s.layout == "section" { 40u64 } else { 32u64 }
@@ -167,7 +168,7 @@ fn shape_one_xml(s: Slide, sh: Shape, pics: Vec<Shape>, dark_bg: bool, fg_c: str
         let lines: Vec<str> = if sh.text.is_empty() { [] } else { sh.text.lines() }
         pptx_paragraphs(lines, tsz, col, bold, align)
     }
-    pptx_text_box(sh.id, sh.kind, ph, x, y, cx, cy, paras, anchor)
+    "${bg_rect}${pptx_text_box(sh.id, sh.kind, ph, x, y, cx, cy, paras, anchor)}"
 }
 
 fn slide_shapes_xml(s: Slide, size: str) -> str {
@@ -391,7 +392,7 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
 """
     let slide_rels = """
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/></Relationships>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout" Target="../slideLayouts/slideLayout1.xml"/>
 """
 
     let parts: Vec<ZipEntryText> = [
@@ -421,7 +422,7 @@ pub fn export_pptx(deck: Deck) -> Vec<u8> fails { OError } {
             mut_media.push("<Relationship Id=\"rIdImg${k}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\" Target=\"../media/image${num}_${k}.${ext}\"/>")
         }
         if deck.slides[i].notes.is_empty() {
-            out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: "${slide_rels.trim()}${mut_media}" })
+            out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: "${slide_rels.trim()}${mut_media}</Relationships>" })
         } else {
             out_parts.push(ZipEntryText { path: "ppt/slides/_rels/slide${num}.xml.rels", text: "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/slideLayout\" Target=\"../slideLayouts/slideLayout1.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/notesSlide\" Target=\"../notesSlides/notesSlide${num}.xml\"/>${mut_media}</Relationships>" })
             out_parts.push(ZipEntryText { path: "ppt/notesSlides/notesSlide${num}.xml", text: pptx_notes_xml(deck.slides[i]) })
@@ -504,6 +505,8 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
     let cur_group: u64 = 0
     let grp_stack: Vec<u64> = []
     let grp_nodes: Vec<GroupNode> = []
+    let cur_fill = ""
+    let in_sppr = false
 
     loop {
         let step = s.next()?
@@ -593,6 +596,8 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                     in_sp = true
                     cur_ph = ""
                     cur_lines = []
+                    cur_fill = ""
+                    in_sppr = false
                     cur_id = 0
                     cur_x = 0.0
                     cur_y = 0.0
@@ -614,6 +619,13 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                         cur_w = (std.num.parse_f64(cxv) ?? 0.0) / 12700.0
                         cur_h = (std.num.parse_f64(xml_attr(buf, token, "cy")) ?? 0.0) / 12700.0
                     }
+                } else if in_sp && st && token.named(buf, "spPr") {
+                    in_sppr = true
+                } else if in_sp && en && token.named(buf, "spPr") {
+                    in_sppr = false
+                } else if in_sp && in_sppr && (st || emp) && token.named(buf, "srgbClr") {
+                    let fv = xml_attr(buf, token, "val")
+                    if fv.len() == 6 { cur_fill = fv }
                 } else if in_sp && (st || emp) && token.named(buf, "ph") {
                     cur_ph = xml_attr(buf, token, "type")
                 } else if in_sp && st && token.named(buf, "t") {
@@ -642,7 +654,7 @@ fn parse_slide_pptx(xml_text: str) -> Slide fails { xml.Error } {
                         }
                     }
                     let kd = if cur_ph == "title" || cur_ph == "ctrTitle" { "title" } else if cur_ph == "subTitle" { "subtitle" } else if cur_ph == "body" { "body" } else { "text" }
-                    shapes.push(Shape { id: cur_id, kind: kd.clone(), x: cur_x, y: cur_y, w: cur_w, h: cur_h, rot: cur_rot, text: text_joined.clone(), group: cur_group })
+                    shapes.push(Shape { id: cur_id, kind: kd.clone(), x: cur_x, y: cur_y, w: cur_w, h: cur_h, rot: cur_rot, text: text_joined.clone(), fill: cur_fill.clone(), group: cur_group })
                     in_sp = false
                     cur_ph = ""
                     cur_lines = []
