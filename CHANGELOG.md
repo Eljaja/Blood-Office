@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Calc grid:** it fills the window instead of stopping at 12 columns and 21 rows, scrolls with the mouse wheel, and follows the name box. Freeze Panes now keeps the frozen rows in sight; before, it only drew a line.
+
 ### Fixed
 
 - **Documents keep all their parts while they are edited.** Opening a file, or adding, deleting or replacing a paragraph, dropped the header, footer, margins, watermark, footnotes and comments that the document had, and adding or moving a slide set the deck back to 16:9 and the Office theme. Page settings changed in an opened `.docx` are now saved too.

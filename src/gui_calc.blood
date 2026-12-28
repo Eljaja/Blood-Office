@@ -127,9 +127,36 @@ fn draw_calc_formula_bar(mut v: ui.View<Msg>, s: State) {
     }
 }
 
-fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
+const CALC_CHROME_H: f32 = 196.0
+const CALC_FBAR_H: f32 = 46.0
+const CALC_CHART_W: f32 = 260.0
+
+fn calc_window_view(mut v: ui.View<Msg>, s: State) -> GridView {
+    let bar = if s.c_show_fbar { CALC_FBAR_H } else { 0.0 }
+    let chart = if s.calc.sheets[s.calc.active].charts.len() > 0 { CALC_CHART_W } else { 0.0 }
+    grid_view(v.width() - chart, v.height() - CALC_CHROME_H - bar, zoom_scale(s.zoom), s.c_show_headings)
+}
+
+fn calc_visible_cells(sheet: Sheet, s: State, rows: u64, cols: u64) -> Vec<Option<u64>> {
+    let out: Vec<Option<u64>> = Vec.filled(rows * cols, Option<u64>.None)
+    let frozen = s.c_freeze_row
+    let top = grid_row(s, frozen)
+    for i in 0..sheet.cells.len() {
+        let row = sheet.cells[i].row
+        let col = sheet.cells[i].col
+        if col < s.c_left || col >= s.c_left + cols { continue }
+        let at = if row < frozen { row } else if row >= top { row - top + frozen } else { continue }
+        if at < rows { out[at * cols + col - s.c_left] = .Some(i) }
+    }
+    out
+}
+
+fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
     let zc = zoom_scale(s.zoom)
     let sheet = s.calc.sheets[s.calc.active]
+    let rows = view.rows + 1
+    let cols = view.cols + 1
+    let visible = calc_visible_cells(sheet, s, rows, cols)
     let grid_bg = v.style(st_box(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, 0.0, 0.0, 0.0))
     v.col("c-grid-outer", ui.Box { w: .Fill, h: .Fill, style: grid_bg }) { mut v =>
         let hdr_bg = v.style(st_box((if s.dark_mode { 0x16171Fu32 } else { 0xE9ECF5u32 }), 0.0, 0.0, 0.0))
@@ -139,7 +166,7 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
             if s.c_show_headings {
                 v.text_box("c-corner", "  #", .Fixed(46.0 * zc), .Fixed(28.0 * zc), csid)
             }
-            for ci in 0..12u64 {
+            for ci in 0..cols {
                 if !s.c_show_headings { break }
                 let col = s.c_left + ci
                 let is_cur = col == s.c_col
@@ -154,8 +181,8 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
         }
         let body_rows = v.style(st_box(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, 0.0, 0.0, 0.0))
         v.scroll("c-grid-scroll", ui.Box { w: .Fill, h: .Fill, style: body_rows }) { mut v =>
-            for ri in 0..21u64 {
-                let r = s.c_top + ri
+            for ri in 0..rows {
+                let r = grid_row(s, ri)
                 let is_row_cur = r == s.c_row
                 v.row_ix(ri, ui.Box { w: .Fill, h: .Fixed(27.0 * zc), gap: 1.0, style: grid_bg }) { mut v =>
                     let rn_st = v.style(ui.Style {
@@ -169,10 +196,11 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                         let rlabel = if grouped { "▪ ${r + 1}" } else { "${r + 1}" }
                         v.button_box("c-rn-${r}", rlabel, .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
                     }
-                    for ci in 0..12u64 {
+                    for ci in 0..cols {
                         let c = s.c_left + ci
-                        let cell = get_cell(sheet, r, c)
-                        let disp = cell_display(s.calc, s.calc.active, r, c)
+                        let slot = visible[ri * cols + ci]
+                        let cell = if slot is .Some(i) { sheet.cells[i].clone() } else { Cell { row: r, col: c } }
+                        let disp = if cell.raw.is_empty() { "" } else { cell_display(s.calc, s.calc.active, r, c) }
                         let is_sel = s.c_row == r && s.c_col == c
                         let rule_hex = rule_color_for(sheet, c, disp.clone())
                         let bg_hex = if !rule_hex.is_empty() { rule_hex } else if s.dark_mode { if cell.bg == "F3E6E8" { "2A1519" } else if cell.bg.is_empty() { "0B0B0E" } else { "1A1C24" } } else if cell.bg.is_empty() { "FFFFFF" } else { cell.bg }
@@ -195,6 +223,16 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State) {
                 }
             }
         }
+    }
+    let row_h = CALC_ROW_H * zc
+    let col_w = CALC_COL_W * zc
+    v.on_input_masked(ui.InputMask.of(.Wheel)) { move e =>
+        if e.kind is .Wheel { dx, dy, precise } {
+            let speed: f32 = if precise { 1000.0 } else { 2000.0 }
+            let along = (dy / row_h * speed).to_i64()
+            let across = (dx / col_w * speed).to_i64()
+            .Send(if e.mods.shift { Msg.CalcWheel(0, along) } else { Msg.CalcWheel(along, across) })
+        } else { .Pass }
     }
 }
 
@@ -315,25 +353,26 @@ fn draw_calc_sheet_tabs(mut v: ui.View<Msg>, s: State) {
 }
 
 pub fn draw_calc(s: State, mut v: ui.View<Msg>) {
+    let view = calc_window_view(mut v, s)
     v.col("calc-root", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         draw_calc_ribbon(mut v, s)
         if s.c_show_fbar { draw_calc_formula_bar(mut v, s) }
         let body = v.style(st_box(theme_panel(s.dark_mode), 0.0, 0.0, 0.0))
         let charts = s.calc.sheets[s.calc.active].charts
         v.row("calc-mid", ui.Box { w: .Fill, h: .Fill, style: body }) { mut v =>
-            draw_calc_grid(mut v, s)
+            draw_calc_grid(mut v, s, view)
             if charts.len() > 0 {
                 draw_calc_charts(mut v, s, charts[0])
             }
         }
         draw_calc_sheet_tabs(mut v, s)
-        v.key(ui.KeyIn.Up, ui.Mods {}, .CalcNav(0))
-        v.key(ui.KeyIn.Down, ui.Mods {}, .CalcNav(1))
-        v.key(ui.KeyIn.Left, ui.Mods {}, .CalcNav(2))
-        v.key(ui.KeyIn.Right, ui.Mods {}, .CalcNav(3))
+        v.key(ui.KeyIn.Up, ui.Mods {}, .CalcMove(-1, 0, view))
+        v.key(ui.KeyIn.Down, ui.Mods {}, .CalcMove(1, 0, view))
+        v.key(ui.KeyIn.Left, ui.Mods {}, .CalcMove(0, -1, view))
+        v.key(ui.KeyIn.Right, ui.Mods {}, .CalcMove(0, 1, view))
         v.key(ui.KeyIn.Enter, ui.Mods {}, .CommitBar)
         v.key(ui.KeyIn.Escape, ui.Mods {}, .CalcSelect(s.c_row, s.c_col))
-        v.key(ui.KeyIn.PageUp, ui.Mods {}, .CalcPageNav(false))
-        v.key(ui.KeyIn.PageDown, ui.Mods {}, .CalcPageNav(true))
+        v.key(ui.KeyIn.PageUp, ui.Mods {}, .CalcMove(0 - view.rows.to_i64(), 0, view))
+        v.key(ui.KeyIn.PageDown, ui.Mods {}, .CalcMove(view.rows.to_i64(), 0, view))
     }
 }
