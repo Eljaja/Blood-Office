@@ -532,3 +532,25 @@ test "xlsx roundtrip keeps merged cells and column widths" {
     assert back.sheets[0].col_widths[1].col == 2
     assert back.sheets[0].col_widths[1].width == 12.0
 }
+
+test "pptx roundtrip keeps shape fills" {
+    let deck = deck_sample()
+    let s0 = deck.slides[0]
+    let shapes: Vec<Shape> = [
+        Shape { id: 5, kind: "rect", x: 40.0, y: 60.0, w: 300.0, h: 22.0, fill: "B01E2E" }
+        Shape { id: 6, kind: "body", x: 40.0, y: 120.0, w: 300.0, h: 40.0, text: "Tile", fill: "2B6CB0" }
+    ]
+    let d = Deck { title: deck.title.clone(), slides: [Slide { title: s0.title.clone(), body: s0.body.clone(), shapes }], size: deck.size.clone() }
+    let back = import_pptx(export_pptx(d)?)?
+    let found_rect = false
+    let found_fill = false
+    let found_text = false
+    for sh in back.slides[0].shapes {
+        if sh.fill == "B01E2E" { found_rect = true }
+        if sh.fill == "2B6CB0" { found_fill = true }
+        if sh.text.contains("Tile") { found_text = true }
+    }
+    assert found_rect
+    assert found_fill
+    assert found_text
+}
