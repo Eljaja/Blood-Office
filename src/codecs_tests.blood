@@ -554,3 +554,29 @@ test "pptx roundtrip keeps shape fills" {
     assert found_fill
     assert found_text
 }
+
+test "xlsx roundtrip keeps charts with kind title and range" {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Month" }
+        Cell { row: 0, col: 1, raw: "Sales" }
+        Cell { row: 1, col: 0, raw: "Jan" }
+        Cell { row: 1, col: 1, raw: "10" }
+        Cell { row: 2, col: 0, raw: "Feb" }
+        Cell { row: 2, col: 1, raw: "20" }
+    ]
+    let charts: Vec<Chart> = [
+        Chart { kind: "column", title: "Quarterly", range: "A1:B3" }
+        Chart { kind: "line", title: "Trend", range: "A1:B3" }
+        Chart { kind: "pie", title: "Share", range: "A1:B3" }
+    ]
+    let b = CalcBook { title: "Charts", sheets: [Sheet { name: "Data", cells, charts }], active: 0 }
+    let back = import_xlsx(export_xlsx(b)?)?
+    assert back.sheets[0].charts.len() == 3
+    assert back.sheets[0].charts[0].kind == "column"
+    assert back.sheets[0].charts[0].title == "Quarterly"
+    assert back.sheets[0].charts[0].range == "A1:B3"
+    assert back.sheets[0].charts[1].kind == "line"
+    assert back.sheets[0].charts[1].title == "Trend"
+    assert back.sheets[0].charts[2].kind == "pie"
+    assert back.sheets[0].charts[2].title == "Share"
+}

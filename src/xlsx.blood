@@ -914,6 +914,141 @@ priv fn unquote_formula(raw: str) -> str {
     t.clone()
 }
 
+/// Chart references (r:id) in a drawing part, in document order.
+fn parse_drawing_chart_ids(xml_text: str) -> Vec<str> fails { xml.Error } {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let emp = token.kind is .EmptyTag
+                if (st || emp) && token.named(buf, "chart") {
+                    for nm in ["r:id", "id"] {
+                        if token.attr_qualified(buf, nm) is .Some(a) {
+                            let v = a.value(buf)
+                            if !v.is_empty() { out.push(v.clone()) }
+                            break
+                        }
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn xlsx_chart_kind(xml_text: str) -> str {
+    if xml_text.contains("barChart") {
+        if xml_text.contains("barDir val=\"col\"") { return "column" }
+        return "bar"
+    }
+    if xml_text.contains("lineChart") { return "line" }
+    if xml_text.contains("pieChart") { return "pie" }
+    if xml_text.contains("areaChart") { return "area" }
+    if xml_text.contains("scatterChart") { return "scatter" }
+    "bar"
+}
+
+fn xlsx_chart_body_text(xml_text: str) -> str {
+    let tag = "<a:t>"
+    let open = find_str_sub(xml_text, 0u64, tag)
+    if open is .None { return "" }
+    let start = open ?? 0u64
+    let from = start + tag.len()
+    let close = find_str_sub(xml_text, from, "</a:t>")
+    if close is .None { return "" }
+    let end = close ?? from
+    xlsx_text_decode(xml_text[from..end].clone())
+}
+
+fn xlsx_text_decode(s: str) -> str {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+fn find_str_sub(hay: str, from: u64, needle: str) -> Option<u64> {
+    if needle.is_empty() || from >= hay.len() { return .None }
+    let s = hay[from..hay.len()].clone()
+    let pos = s.find(needle) ?? 0u64
+    return .Some(from + pos)
+    .None
+}
+
+fn parse_chart_range(xml_text: str) -> str {
+    let first = chart_formula_at(xml_text, 0u64)
+    let val_at = 0u64
+    if find_str_sub(xml_text, 0u64, "<c:val>") is .Some(p0) { val_at = p0 }
+    let second = chart_formula_at(xml_text, val_at)
+    if first.is_empty() { return second }
+    if second.is_empty() { return first }
+    let first_parts: Vec<str> = []
+    for s in first.split(":") { first_parts.push(s.trim().clone()) }
+    let a0 = if first_parts.len() > 0u64 { first_parts[0].clone() } else { first.clone() }
+    let parts: Vec<str> = []
+    for s in second.split(":") { parts.push(s.trim().clone()) }
+    let b0 = if parts.len() > 1u64 { parts[1].clone() } else { second.clone() }
+    "${a0.trim()}:${b0}"
+}
+
+fn chart_formula_at(xml_text: str, from: u64) -> str {
+    let at = find_str_sub(xml_text, from, "<c:f>")
+    if at is .None { return "" }
+    let start = (at ?? 0u64) + 5u64
+    let rel = find_str_sub(xml_text, start, "</c:f>")
+    if rel is .None { return "" }
+    let raw = xlsx_text_decode(xml_text[start..(rel ?? start)].clone())
+    let cut: u64 = 0u64
+    for i in 0..raw.len() {
+        if raw.byte(i) == 33u8 { cut = i + 1u64 }
+    }
+    raw[cut..raw.len()].clone().replace("$", "")
+}
+
+/// Charts of a worksheet: sheet rels -> drawing -> chart relationships -> chart parts.
+fn parse_worksheet_charts(arch: zip.Archive, sheet_num: u64) -> Vec<Chart> fails { xml.Error } {
+    let out: Vec<Chart> = []
+    let sheet_rels = zip_read_text(arch, "xl/worksheets/_rels/sheet${sheet_num}.xml.rels")
+    if sheet_rels.is_empty() { return out }
+    let drawing = ""
+    for r in parse_relationships(sheet_rels)? {
+        if r.target.contains("drawings/") { drawing = normalize_xl_target(r.target.replace("../", "")) }
+    }
+    if drawing.is_empty() { return out }
+    let drawing_xml = zip_read_text(arch, drawing)
+    if drawing_xml.is_empty() { return out }
+    let cut: u64 = 0u64
+    for i in 0..drawing.len() {
+        if drawing.byte(i) == 47u8 { cut = i + 1u64 }
+    }
+    let drawing_name = drawing[cut..drawing.len()].clone()
+    let drawing_rels = zip_read_text(arch, "xl/drawings/_rels/${drawing_name}.rels")
+    if drawing_rels.is_empty() { return out }
+    let rels = parse_relationships(drawing_rels)?
+    let ids = parse_drawing_chart_ids(drawing_xml)?
+    for id in ids {
+        let target = ""
+        for r in rels {
+            if r.id == id { target = r.target.clone() }
+        }
+        if target.is_empty() { continue }
+        let cpath = "xl/${target.replace("../", "")}"
+        let chart_xml = zip_read_text(arch, cpath)
+        if chart_xml.is_empty() { continue }
+        out.push(Chart {
+            kind: xlsx_chart_kind(chart_xml.clone())
+            title: xlsx_chart_body_text(chart_xml.clone())
+            range: parse_chart_range(chart_xml.clone())
+        })
+    }
+    out
+}
+
 fn parse_worksheet_col_widths(xml_bytes: Vec<u8>) -> Vec<ColWidth> fails { xml.Error } {
     let out: Vec<ColWidth> = []
     let s = xml.Scanner.new()
@@ -1031,7 +1166,8 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
             let outline = parse_worksheet_outline(data)?
             let merges = parse_worksheet_merges(data)?
             let col_widths = parse_worksheet_col_widths(data)?
-            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules, validations, outline, merges, col_widths })
+            let charts = parse_worksheet_charts(arch, sheets.len() + 1u64)?
+            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules, charts, validations, outline, merges, col_widths })
         }
     }
     if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }
