@@ -297,6 +297,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
             v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods { cmd: true }, .ZoomReset)
             v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar)
+            if s.active == TAB_WRITER && s.modal.is_empty() { v.key(ui.KeyIn.Enter, ui.Mods {}, .WNewLine) }
             v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
             if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
         }

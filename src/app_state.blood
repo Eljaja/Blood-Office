@@ -49,6 +49,7 @@ pub enum Msg {
 
     WSelect(u64)
     WTextInput(str)
+    WNewLine
     WStyle(str)
     WToggleBold
     WToggleItalic
@@ -507,6 +508,25 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if s.w_sel < s.writer.paragraphs.len() {
                 s.writer.paragraphs[s.w_sel].text = t
                 s.w_dirty = true
+            }
+        }
+        .WNewLine => {
+            if s.w_sel < s.writer.paragraphs.len() && !para_is_table(s.writer.paragraphs[s.w_sel]) {
+                w_snapshot(mut s)
+                let cur = s.writer.paragraphs[s.w_sel].clone()
+                let next = WPara {
+                    style: cur.style.clone()
+                    align: cur.align.clone()
+                    bold: cur.bold
+                    italic: cur.italic
+                    underline: cur.underline
+                    size_pt: cur.size_pt
+                    color: cur.color.clone()
+                    list_kind: cur.list_kind.clone()
+                    font: cur.font.clone()
+                }
+                s.writer = writer_insert_para(s.writer.clone(), s.w_sel + 1, next)
+                s.w_sel = s.w_sel + 1
             }
         }
         .WStyle(st) => {

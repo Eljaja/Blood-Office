@@ -382,3 +382,17 @@ test "apply_ui_msg slide shape group table and group move" {
     apply_ui_msg(mut s, .ShapeUngroup)
     assert shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 2).group == 0
 }
+
+test "writer Enter inserts a paragraph after the current one" {
+    let s = State { writer: writer_sample(), w_sel: 0 }
+    apply_ui_msg(mut s, .WTextInput("First line"))
+    let before = s.writer.paragraphs.len()
+    apply_ui_msg(mut s, .WNewLine)
+    assert s.writer.paragraphs.len() == before + 1
+    assert s.writer.paragraphs[0].text == "First line"
+    assert s.writer.paragraphs[1].text == ""
+    assert s.w_sel == 1
+    apply_ui_msg(mut s, .WTextInput("Second line"))
+    assert s.writer.paragraphs[0].text == "First line"
+    assert s.writer.paragraphs[1].text == "Second line"
+}
