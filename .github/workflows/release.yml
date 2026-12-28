@@ -82,17 +82,16 @@ jobs:
           print(body + footer)
           PY
 
-      - name: Create GitHub release
+      - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          gh release create "$tag" \
-            dist/blood-office-windows-x86_64.zip \
-            "dist/blood-office-${tag}.exe" \
-            dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Blood Office ${tag}" \
-            --notes-file dist/RELEASE_NOTES.md \
-            --verify-tag
+          assets=(dist/blood-office-windows-x86_64.zip "dist/blood-office-${tag}.exe" dist/SHA256SUMS.txt)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Blood Office ${tag}" --notes-file dist/RELEASE_NOTES.md
+          else
+            gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --title "Blood Office ${tag}" --notes-file dist/RELEASE_NOTES.md --verify-tag
+          fi
