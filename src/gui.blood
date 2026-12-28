@@ -391,12 +391,16 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
     }
 }
 
-fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.Env } {
+fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.Env, std.sys.Fs } {
     let st = initial_state(initial_tab)
     st.presenting = present_mode
     let args = std.os.args()
     for a in args { if a == "--headless-render" { st.headless = true } }
     for a in args { if a == "--demo-slides" { st.slides = deck_showcase() } }
+    if gui_file_from_args(args) is .Some(path) {
+        st.active = studio_for_ext(file_ext_lower(path)) ?? st.active
+        let _ = open_active_from(mut st, path)
+    }
     if std.sys.Env.var("BLOOD_OFFICE_ABOUT") is .Some(_) { st.modal = "about" }
     st
 }

@@ -4,6 +4,12 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Open a file from the command line:** `blood-office report.docx` opens the document in its studio, so file managers can use Blood Office for a double click.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added

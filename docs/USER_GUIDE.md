@@ -11,6 +11,7 @@ This guide covers everyday use of Blood Office: the three studios, keyboard shor
 | Action | Command |
 |---|---|
 | Start in Writer (default) | `blood-office` |
+| Open a document | `blood-office report.docx`; the studio follows the extension |
 | Start on a specific studio | `blood-office --tab calc` or `blood-office --tab slides` |
 | Start directly in slide show mode | `blood-office slides --present` |
 | Show version | `blood-office --version` |
@@ -242,6 +243,7 @@ Undo history is maintained separately for Writer, Calc, and Slides, so undoing a
 
 ```text
 blood-office                           Launch the GUI (Writer)
+blood-office <file>                    Open a document in the GUI
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
