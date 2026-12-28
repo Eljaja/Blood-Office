@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Blood 0.0.26:** the compiler pin in `package.blood`, the dependency lock and the CI/build scripts moved from 0.0.25 to 0.0.26. `blood check`, `blood lint src/` and the 106-test VM suite pass on the new toolchain.
+
 ## [0.11.0] - 2026-12-28
 
 ### Added

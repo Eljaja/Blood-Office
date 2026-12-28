@@ -8,7 +8,7 @@
 [![Release](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![License: MIT](../assets/badges/license.svg)](../../LICENSE)
-[![Blood 0.0.25](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
 [![Project site](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **ชุดโปรแกรมสำนักงานบนเดสก์ท็อปแบบเนทีฟ — Writer, Calc และ Slides — เขียนด้วยภาษาโปรแกรม [Blood](https://github.com/anomalyco/blood)**
@@ -25,7 +25,7 @@
 
 Blood Office รันสตูดิโอเอกสารครบวงจรสามแห่งไว้ภายในหน้าต่างเดียวที่เร่งด้วย GPU บนแพ็กเกจ `ui` / `ui.app` / `ui.desktop` ของ Blood เอง (Win32 + Direct3D 12 + DirectWrite บน Windows) โมเดลเอกสาร เอนจินสูตรของสเปรดชีต ตัวแปลงรหัส OpenXML การรองรับ CSV/Markdown และตัวเขียน PDF 1.4 เป็นไฟล์ซอร์สโค้ด Blood ล้วน ๆ — ไม่มี Electron ไม่มีเอนจินเบราว์เซอร์ และไม่มีรันไทม์ C# หรือ Python ในตัวแอป
 
-> **สถานะภาษา:** Blood ยังอยู่ในช่วง pre-alpha Blood Office ล็อกคอมไพเลอร์และแพ็กเกจไว้ที่เวอร์ชัน **`0.0.25`** ใน `package.blood` และ `package.lock`
+> **สถานะภาษา:** Blood ยังอยู่ในช่วง pre-alpha Blood Office ล็อกคอมไพเลอร์และแพ็กเกจไว้ที่เวอร์ชัน **`0.0.26`** ใน `package.blood` และ `package.lock`
 
 
 ---
@@ -135,7 +135,7 @@ blood-office --help                    Show help
 
 ## การคอมไพล์จากซอร์สโค้ด
 
-ตัวจัดการแพ็กเกจของ Blood จะดึง `ui`, `ui.app`, `ui.desktop`, `zip` และ `xml` จาก `anomalyco/blood` ที่แท็ก `v0.0.25` (`source: .Blood`, ล็อกไว้ใน `package.lock`) ส่วน `pdf` เป็น dependency สำหรับการทดสอบเท่านั้น ใช้สำหรับตรวจสอบไฟล์ PDF ที่ส่งออกแบบข้ามเครื่องมือ
+ตัวจัดการแพ็กเกจของ Blood จะดึง `ui`, `ui.app`, `ui.desktop`, `zip` และ `xml` จาก `anomalyco/blood` ที่แท็ก `v0.0.26` (`source: .Blood`, ล็อกไว้ใน `package.lock`) ส่วน `pdf` เป็น dependency สำหรับการทดสอบเท่านั้น ใช้สำหรับตรวจสอบไฟล์ PDF ที่ส่งออกแบบข้ามเครื่องมือ
 
 ### Windows — Visual Studio C++ Build Tools (วิธีมาตรฐาน)
 
@@ -298,4 +298,4 @@ Blood Office เป็นแอปแบบเนทีฟที่มีขน�
 
 [สัญญาอนุญาต MIT](../../LICENSE).
 
-สร้างขึ้นเพื่อระบบนิเวศของภาษา [Blood](https://github.com/anomalyco/blood) (Blood อยู่ภายใต้สัญญาอนุญาต MIT, `anomalyco/blood`, คอมไพเลอร์และแพ็กเกจ `v0.0.25`) ใช้แพ็กเกจรันไทม์อย่างเป็นทางการของ Blood ได้แก่ `ui`, `ui.app`, `ui.desktop`, `zip` และ `xml` และใช้แพ็กเกจ `pdf` สำหรับการตรวจสอบการทดสอบ
+สร้างขึ้นเพื่อระบบนิเวศของภาษา [Blood](https://github.com/anomalyco/blood) (Blood อยู่ภายใต้สัญญาอนุญาต MIT, `anomalyco/blood`, คอมไพเลอร์และแพ็กเกจ `v0.0.26`) ใช้แพ็กเกจรันไทม์อย่างเป็นทางการของ Blood ได้แก่ `ui`, `ui.app`, `ui.desktop`, `zip` และ `xml` และใช้แพ็กเกจ `pdf` สำหรับการตรวจสอบการทดสอบ
