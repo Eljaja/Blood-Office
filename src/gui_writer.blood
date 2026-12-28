@@ -239,6 +239,10 @@ priv fn draw_writer_page_table(mut v: ui.View<Msg>, s: State, ix: u64) {
     }
 }
 
+pub fn writer_edit_id(ix: u64) -> ui.Id {
+    ui.key("app-stack").child("app-main").child("w-body").child("w-desk").child("w-page-scroll").child("w-page").index(ix).child("w-edit")
+}
+
 fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
     if ix >= s.writer.paragraphs.len() { return }
     let p = s.writer.paragraphs[ix]
@@ -272,6 +276,7 @@ fn draw_writer_page_para(mut v: ui.View<Msg>, s: State, ix: u64, num_n: u64) {
             let fst = v.style(fstyle)
             let spec = ui.FieldSpec { w: .Fill, h: .Fixed(font_sz + 14.0), font: .Some(fstyle.font), style: fst }
             v.field("w-edit", "Paragraph text", p.text, spec, { move text => .WTextInput(text) })
+            v.on_key(ui.KeyIn.Enter, ui.Mods {}, .WNewLine)
         } else {
             let tst = v.style(ui.Style {
                 font: ui.Font.sized(font_sz, face)

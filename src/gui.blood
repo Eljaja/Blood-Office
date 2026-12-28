@@ -297,7 +297,6 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
             v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods { cmd: true }, .ZoomReset)
             v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar)
-            if s.active == TAB_WRITER && s.modal.is_empty() { v.key(ui.KeyIn.Enter, ui.Mods {}, .WNewLine) }
             v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
             if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
         }
@@ -386,6 +385,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
                     std.sys.IoError { .. } => { s.status = "Could not read the CSV — check the path and try again." }
                 }
             }
+        }
+        .WNewLine => {
+            apply_ui_msg(mut s, .WNewLine)
+            cmds.focus(writer_edit_id(s.w_sel))
         }
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }

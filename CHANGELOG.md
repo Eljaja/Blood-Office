@@ -4,6 +4,12 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Writer: typing goes on after Enter (#5).** Enter added the new paragraph but left it without the cursor, so what was typed next was lost until it was clicked. The new paragraph now takes the cursor, and Enter in Find, Replace or the header and footer fields no longer adds a paragraph.
+
 ## [0.13.0] - 2026-12-29
 
 ### Added
