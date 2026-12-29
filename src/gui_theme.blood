@@ -18,6 +18,9 @@ pub fn theme_input(dark: bool) -> u32 { if dark { 0x1F1F1Fu32 } else { 0xFFFFFFu
 pub fn theme_present() -> u32 { 0x0B0B12u32 }
 pub fn app_version() -> str { "0.14.0" }
 
+/// The modifier that `ui.Mods { cmd: true }` stands for on this platform.
+pub fn shortcut_mod() -> str { if std.os.target() is .MacOs { "Cmd" } else { "Ctrl" } }
+
 pub fn st_tool(dark: bool, active: bool) -> ui.Style {
     ui.Style {
         bg: .Some(ucol(if active { theme_accent() } else { theme_ribbon(dark) }))

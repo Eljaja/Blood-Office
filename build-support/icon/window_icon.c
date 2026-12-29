@@ -85,3 +85,7 @@ void blood_office_set_dark_titlebar(int dark) {
 void blood_office_install_window_icon(void) {}
 void blood_office_set_dark_titlebar(int dark) { (void)dark; }
 #endif
+
+#ifndef __APPLE__
+void blood_office_zoom_window(void) {}
+#endif

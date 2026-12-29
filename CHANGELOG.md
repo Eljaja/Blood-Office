@@ -4,6 +4,19 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **macOS app:** `scripts/build_macos_app.py` builds `Blood Office.app` for Apple Silicon (macOS 15+), and releases carry it as `blood-office-macos-arm64.zip`. A macOS failure does not hold back the Windows release.
+- **Redo with Ctrl+Shift+Z**, or Cmd+Shift+Z on macOS, next to Ctrl+Y.
+- **Calc File tab** with New, Open, Save, Save As and Export, like Writer and Slides.
+- **Double click on the top bar** zooms or minimises the window on macOS, as set in System Settings.
+
+### Fixed
+
+- The About window and the sample document name the Cmd key on macOS instead of Ctrl.
+
 ## [0.14.0] - 2026-12-29
 
 First release with Linux packages, with contributions from [@tryingtoaec](https://github.com/tryingtoaec).
