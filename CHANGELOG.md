@@ -4,6 +4,12 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- **Documents keep all their parts while they are edited.** Opening a file, or adding, deleting or replacing a paragraph, dropped the header, footer, margins, watermark, footnotes and comments that the document had, and adding or moving a slide set the deck back to 16:9 and the Office theme. Page settings changed in an opened `.docx` are now saved too.
+
 ## [0.14.0] - 2026-12-29
 
 First release with Linux packages, with contributions from [@tryingtoaec](https://github.com/tryingtoaec).
