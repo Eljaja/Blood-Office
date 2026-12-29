@@ -102,6 +102,7 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 - Type to replace the selected cell. A double click or `F2` edits what it has, and the formula bar does the same.
 - `Enter` and `Tab` keep what was typed and move down or right, with `Shift` up or left. A click on another cell keeps it too. `Escape` drops it.
 - `Delete` clears the selected cells and leaves their format.
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste blocks, also to and from Excel and LibreOffice. Inside Blood Office a paste keeps formulas and formats, and moves the references of a copied formula unless they have `$`. One copied cell fills the whole selection.
 - `Ctrl` with an arrow key goes to the edge of the data. `Home` goes to column A, and `Ctrl+Home` to A1.
 - **PageUp / PageDown** jump the selection by pages.
 - The grid fills the window. The mouse wheel scrolls it, sideways with `Shift`, and **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** do the same. **Freeze Panes** keeps the rows above the selected cell in sight, up to 12. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
@@ -240,6 +241,7 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 | `F2` | Calc | Edit the selected cell |
 | `Delete` | Calc | Clear the selected cells |
 | `Ctrl+A` | Calc | Select the whole sheet |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Calc | Copy, cut and paste the selected cells |
 | `Home` / `Ctrl+Home` | Calc | Go to column A / to A1 |
 | `PageUp` / `PageDown` | Calc | Move the selection by one page |
 | `→` / `←` / `PageDown` / `PageUp` | Present mode | Navigate slides |

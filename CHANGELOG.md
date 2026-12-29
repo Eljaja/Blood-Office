@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - **Calc selection and typing:** drag, Shift and the headers select blocks, rows and columns. Typing goes straight into the cell, Enter and Tab keep it and move on, F2 or a double click edits, Delete clears the selection, and Ctrl with an arrow goes to the edge of the data.
+- **Calc copy, cut and paste:** blocks go through the system clipboard as tab separated text, so they work with Excel and LibreOffice. Inside Blood Office they keep formulas and formats, and references without `$` move with the copy.
 
 ### Changed
 

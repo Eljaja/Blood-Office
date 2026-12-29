@@ -1,0 +1,178 @@
+namespace office
+
+const CLIP_MAX_CELLS: u64 = 200000
+
+@derive(Eq)
+pub struct CalcClip {
+    pub text: str = ""
+    pub sheet: u64 = 0
+    pub area: CellRange = CellRange {}
+    pub cells: Vec<Cell> = []
+    pub cut: bool = false
+}
+
+fn is_ref_byte(b: u8) -> bool {
+    (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '$' || b == '_' || b == '.'
+}
+
+fn shift_axis(at: u64, by: i64, high: u64) -> Option<u64> {
+    let next = at.to_i64() + by
+    if next < 0 || next > high.to_i64() { .None } else { .Some(next.to_u64()) }
+}
+
+fn shift_ref(word: str, rows: i64, cols: i64) -> str {
+    let Option.Some((row, col)) = parse_cell_ref(word) else { return word.clone() }
+    let fixed_col = word.starts_with("$")
+    let fixed_row = word[1..word.len()].contains("$")
+    let Option.Some(to_row) = (if fixed_row { .Some(row) } else { shift_axis(row, rows, CALC_MAX_ROW) }) else { return "#REF!" }
+    let Option.Some(to_col) = (if fixed_col { .Some(col) } else { shift_axis(col, cols, CALC_MAX_COL) }) else { return "#REF!" }
+    "${if fixed_col { "$$" } else { "" }}${col_letters(to_col)}${if fixed_row { "$$" } else { "" }}${to_row + 1}"
+}
+
+pub fn shift_formula(raw: str, rows: i64, cols: i64) -> str {
+    if !raw.starts_with("=") || (rows == 0 && cols == 0) { return raw.clone() }
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 0
+    let quote: u8 = 0
+    while i < raw.len() {
+        let b = raw.byte(i)
+        if quote != 0 || b == '"' || b == '\'' {
+            if quote == 0 { quote = b } else if b == quote { quote = 0 }
+            out.push_byte(b)
+            i += 1
+            continue
+        }
+        if !is_ref_byte(b) {
+            out.push_byte(b)
+            i += 1
+            continue
+        }
+        let end = i
+        while end < raw.len() && is_ref_byte(raw.byte(end)) { end += 1 }
+        let word = raw[i..end].clone()
+        let is_name = end < raw.len() && (raw.byte(end) == '(' || raw.byte(end) == '!')
+        out.push_str(if is_name { word } else { shift_ref(word, rows, cols) })
+        i = end
+    }
+    out.to_str() ?? raw.clone()
+}
+
+pub fn calc_copy(mut s: State, cut: bool) {
+    let sheet_ix = s.calc.active
+    let sheet = s.calc.sheets[sheet_ix].clone()
+    let area = used_range(sheet, selection_range(s))
+    let cols = area.c1 - area.c0 + 1
+    if (area.r1 - area.r0 + 1) * cols > CLIP_MAX_CELLS {
+        s.status = "The selection is too large to copy."
+        return
+    }
+    let cells: Vec<Cell> = []
+    let shown: Vec<str> = Vec.filled((area.r1 - area.r0 + 1) * cols, "")
+    for cell in sheet.cells {
+        if !range_contains(area, cell.row, cell.col) { continue }
+        cells.push(cell.clone())
+        if !cell.raw.is_empty() { shown[(cell.row - area.r0) * cols + cell.col - area.c0] = format_cell_display(cell, cell_value(s.calc, sheet_ix, cell)) }
+    }
+    let out = std.bytes.Bytes.new()
+    for i in 0..shown.len() {
+        if i > 0 { out.push_byte(if i % cols == 0 { '\n' } else { '\t' }) }
+        out.push_str(csv_quote_field(shown[i], '\t'))
+    }
+    let text = out.to_str() ?? ""
+    s.c_clip = CalcClip { text: text.clone(), sheet: sheet_ix, area, cells, cut }
+    s.clip_out = .Some(text)
+    s.status = "${selection_label(s)} ${if cut { "cut" } else { "copied" }}."
+}
+
+fn put_cell(mut book: CalcBook, sheet_ix: u64, cell: Cell) {
+    if find_cell_index(book.sheets[sheet_ix], cell.row, cell.col) is .Some(i) {
+        book.sheets[sheet_ix].cells[i] = cell.clone()
+    } else {
+        book.sheets[sheet_ix].cells.push(cell.clone())
+    }
+}
+
+fn drop_range(mut book: CalcBook, sheet_ix: u64, area: CellRange) {
+    let kept: Vec<Cell> = []
+    for cell in book.sheets[sheet_ix].cells {
+        if !range_contains(area, cell.row, cell.col) { kept.push(cell.clone()) }
+    }
+    book.sheets[sheet_ix].cells = kept
+}
+
+fn paste_block(mut s: State, clip: CalcClip, at_row: u64, at_col: u64) {
+    let rows = at_row.to_i64() - clip.area.r0.to_i64()
+    let cols = at_col.to_i64() - clip.area.c0.to_i64()
+    let target = CellRange { r0: at_row, c0: at_col, r1: at_row + clip.area.r1 - clip.area.r0, c1: at_col + clip.area.c1 - clip.area.c0 }
+    drop_range(mut s.calc, s.calc.active, target)
+    for cell in clip.cells {
+        let next = cell.clone()
+        next.row = cell.row - clip.area.r0 + at_row
+        next.col = cell.col - clip.area.c0 + at_col
+        if next.row > CALC_MAX_ROW || next.col > CALC_MAX_COL { continue }
+        if !clip.cut { next.raw = shift_formula(cell.raw, rows, cols) }
+        s.calc.sheets[s.calc.active].cells.push(next)
+    }
+}
+
+fn paste_target(s: State, rows: u64, cols: u64) -> CellRange {
+    let rng = selection_range(s)
+    let area = used_range(s.calc.sheets[s.calc.active], rng)
+    let high = area.r1 - area.r0 + 1
+    let wide = area.c1 - area.c0 + 1
+    let fits = high % rows == 0 && wide % cols == 0 && high * wide <= CLIP_MAX_CELLS
+    if fits { area } else { CellRange { r0: rng.r0, c0: rng.c0, r1: rng.r0 + rows - 1, c1: rng.c0 + cols - 1 } }
+}
+
+fn paste_cells(mut s: State, clip: CalcClip) {
+    let rows = clip.area.r1 - clip.area.r0 + 1
+    let cols = clip.area.c1 - clip.area.c0 + 1
+    let rng = selection_range(s)
+    let target = if clip.cut { CellRange { r0: rng.r0, c0: rng.c0, r1: rng.r0 + rows - 1, c1: rng.c0 + cols - 1 } } else { paste_target(s, rows, cols) }
+    if clip.cut { drop_range(mut s.calc, clip.sheet, clip.area) }
+    let row = target.r0
+    while row <= target.r1 {
+        let col = target.c0
+        while col <= target.c1 {
+            paste_block(mut s, clip, row, col)
+            col += cols
+        }
+        row += rows
+    }
+    if clip.cut { s.c_clip = CalcClip {} }
+    calc_mark(mut s, target)
+}
+
+fn paste_text(mut s: State, text: str) {
+    let lines = parse_csv_rows(text, '\t')
+    while lines.len() > 1 && lines[lines.len() - 1].len() <= 1 && (lines[lines.len() - 1].len() == 0 || lines[lines.len() - 1][0].is_empty()) { lines.truncate(lines.len() - 1) }
+    if lines.is_empty() { return }
+    let cols: u64 = 1
+    for line in lines { if line.len() > cols { cols = line.len() } }
+    let target = paste_target(s, lines.len(), cols)
+    for row in target.r0..=target.r1 {
+        let line = lines[(row - target.r0) % lines.len()]
+        for col in target.c0..=target.c1 {
+            if row > CALC_MAX_ROW || col > CALC_MAX_COL { continue }
+            let at = (col - target.c0) % cols
+            let next = get_cell(s.calc.sheets[s.calc.active], row, col)
+            next.raw = if at < line.len() { line[at].clone() } else { "" }
+            put_cell(mut s.calc, s.calc.active, next)
+        }
+    }
+    calc_mark(mut s, target)
+}
+
+fn calc_mark(mut s: State, area: CellRange) {
+    calc_select(mut s, area.r0, area.c0)
+    s.c_end_row = if area.r1 > CALC_MAX_ROW { CALC_MAX_ROW } else { area.r1 }
+    s.c_end_col = if area.c1 > CALC_MAX_COL { CALC_MAX_COL } else { area.c1 }
+}
+
+pub fn calc_paste(mut s: State, text: str) {
+    if text.is_empty() { return }
+    c_snapshot(mut s)
+    let clip = s.c_clip.clone()
+    if clip.text == text && clip.sheet < s.calc.sheets.len() { paste_cells(mut s, clip) } else { paste_text(mut s, text) }
+    s.status = "Pasted into ${selection_label(s)}."
+}

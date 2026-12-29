@@ -228,7 +228,13 @@ pub fn calc_key(key: ui.KeyIn, mods: ui.Mods, view: GridView) -> Option<Msg> {
             .Left => .Some(Msg.CalcJump(0, -1, ext))
             .Right => .Some(Msg.CalcJump(0, 1, ext))
             .Home => .Some(Msg.CalcMove(0 - CALC_MAX_ROW.to_i64(), 0 - CALC_MAX_COL.to_i64(), ext, view))
-            .Char { ch } => if ch == 'a' { .Some(Msg.CalcSelectAll) } else { .None }
+            .Char { ch } => match ch {
+                'a' => .Some(Msg.CalcSelectAll)
+                'c' => .Some(Msg.CalcCopy)
+                'x' => .Some(Msg.CalcCut)
+                'v' => .Some(Msg.CalcPasteAsk)
+                _ => .None
+            }
             _ => .None
         }
     }
