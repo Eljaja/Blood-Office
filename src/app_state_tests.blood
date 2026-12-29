@@ -4,6 +4,7 @@ test "apply_ui_msg writer style bold and undo redo" {
     let s0 = initial_state(0)
     let s1 = apply_ui_msg_copy(s0, .WSelect(3))
     assert s1.w_sel == 3
+    apply_ui_msg(mut s1, .WPage(0, .Pick(WPos { para: 3, at: 0 }, WPos { para: 3, at: 999 })))
     apply_ui_msg(mut s1, .WToggleBold)
     assert s1.w_dirty && s1.w_undo.len() == 1
     apply_undo(mut s1)
@@ -67,6 +68,7 @@ test "apply_ui_msg ribbon tabs track changes and new formatting" {
     apply_ui_msg(mut s, .WToggleTrackChanges)
     assert s.track_changes
     apply_ui_msg(mut s, .WSelect(3))
+    apply_ui_msg(mut s, .WPage(0, .Pick(WPos { para: 3, at: 0 }, WPos { para: 3, at: 999 })))
     apply_ui_msg(mut s, .WToggleStrike)
     assert s.writer.paragraphs[3].strike
     apply_ui_msg(mut s, .WToggleVertAlign("sup"))
@@ -385,14 +387,15 @@ test "apply_ui_msg slide shape group table and group move" {
 
 test "writer Enter inserts a paragraph after the current one" {
     let s = State { writer: writer_sample(), w_sel: 0 }
-    apply_ui_msg(mut s, .WTextInput("First line"))
+    apply_ui_msg(mut s, .WPage(0, .Pick(WPos {}, WPos { para: 0, at: 999 })))
+    apply_ui_msg(mut s, .WPage(0, .Type("First line")))
     let before = s.writer.paragraphs.len()
-    apply_ui_msg(mut s, .WNewLine)
+    apply_ui_msg(mut s, .WPage(0, .Enter))
     assert s.writer.paragraphs.len() == before + 1
     assert s.writer.paragraphs[0].text == "First line"
     assert s.writer.paragraphs[1].text == ""
     assert s.w_sel == 1
-    apply_ui_msg(mut s, .WTextInput("Second line"))
+    apply_ui_msg(mut s, .WPage(0, .Type("Second line")))
     assert s.writer.paragraphs[0].text == "First line"
     assert s.writer.paragraphs[1].text == "Second line"
 }
@@ -405,7 +408,7 @@ test "editing paragraphs keeps the rest of the document" {
     s.writer.footnotes = ["note"]
     s.writer.comments = [WComment { para: 0, author: "Ana", text: "check" }]
     apply_ui_msg(mut s, .WSelect(1))
-    apply_ui_msg(mut s, .WNewLine)
+    apply_ui_msg(mut s, .WPage(0, .Enter))
     apply_ui_msg(mut s, .WInsertTable)
     apply_ui_msg(mut s, .WDelete)
     apply_ui_msg(mut s, .WFindInput("suite"))

@@ -13,7 +13,7 @@ test "leaving asks only for documents with changes and shows the first one" {
 
 test "closing a changed tab asks, also from another tab" {
     let s = initial_state(TAB_WRITER)
-    apply_ui_msg(mut s, .WTextInput("changed"))
+    apply_ui_msg(mut s, .WPage(0, .Type("changed")))
     apply_ui_msg(mut s, .WTabNew)
     assert !ask_before(mut s, .Tab(1))
     assert ask_before(mut s, .Tab(0))

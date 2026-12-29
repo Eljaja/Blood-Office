@@ -1,0 +1,361 @@
+namespace office
+
+pub const PAGE_GAP: f32 = 24.0
+pub const PT_PX: f32 = 96.0 / 72.0
+const TWIP_PX: f32 = 96.0 / 1440.0
+
+@derive(Eq, Copy)
+pub enum LineKind { Text, Row, Note }
+
+@derive(Eq, Copy)
+pub struct WLine {
+    pub kind: LineKind = .Text
+    pub para: u64 = 0
+    pub from: u64 = 0
+    pub to: u64 = 0
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub stretch: f32 = 0.0
+    pub no: u64 = 0
+    pub last: bool = false
+}
+
+@derive(Eq, Copy)
+pub struct WPage {
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub top: f32 = 0.0
+    pub left: f32 = 0.0
+    pub right: f32 = 0.0
+    pub bottom: f32 = 0.0
+    pub cols: u64 = 1
+    pub zoom: f32 = 1.0
+}
+
+pub struct WLayout {
+    pub page: WPage = WPage {}
+    pub lines: Vec<WLine> = []
+    pub pages: u64 = 1
+    pub notes: Vec<str> = []
+}
+
+pub struct Widths {
+    pub fonts: Vec<ui.Font> = []
+    pub adv: Vec<f32> = []
+    pub rare: Vec<(u64, str, f32)> = []
+}
+
+@derive(Copy)
+struct Pen {
+    page: u64 = 0
+    col: u64 = 0
+    y: f32 = 0.0
+}
+
+pub fn fmt_font(p: WPara, fmt: WFmt, zoom: f32, faces: Vec<str>) -> ui.Font {
+    let size = fmt.size_pt.to_f32() * PT_PX * zoom * (if fmt.vert.is_empty() { 1.0 } else { 0.65 })
+    let plain = if p.style == "Code" { ui.FACE_MONO } else if fmt.bold { ui.FACE_BOLD } else { ui.FACE_REGULAR }
+    let key = face_key(fmt)
+    let face = plain
+    if !key.is_empty() && p.style != "Code" { for i in 0..faces.len() { if faces[i] == key { face = ui.FACE_USER + i.to_u8() } } }
+    ui.Font.sized(size, face)
+}
+
+pub fn face_key(fmt: WFmt) -> str {
+    if fmt.font.is_empty() && !fmt.italic { return "" }
+    "${if fmt.font.is_empty() { "sans-serif" } else { fmt.font }}${if fmt.bold { ":bold" } else { "" }}${if fmt.italic { ":italic" } else { "" }}"
+}
+
+fn font_slot(mut w: Widths, font: ui.Font) -> u64 {
+    for i in 0..w.fonts.len() { if w.fonts[i].size_pt == font.size_pt && w.fonts[i].face == font.face { return i } }
+    w.fonts.push(font)
+    for _i in 0..128u64 { w.adv.push(-1.0) }
+    w.fonts.len() - 1
+}
+
+fn advance(mut w: Widths, slot: u64, text: str, at: u64, end: u64, measure: |str, ui.Font| -> f32) -> f32 {
+    if end - at == 1 {
+        let ix = slot * 128 + text.byte(at).to_u64()
+        if w.adv[ix] < 0.0 { w.adv[ix] = measure(text[at..end].clone(), w.fonts[slot]) }
+        return w.adv[ix]
+    }
+    let ch = text[at..end].clone()
+    for known in w.rare { if known.0 == slot && known.1 == ch { return known.2 } }
+    let wide = measure(ch, w.fonts[slot])
+    w.rare.push((slot, ch, wide))
+    wide
+}
+
+pub fn next_char(text: str, at: u64) -> u64 { 
+    let to = at + 1
+    while to < text.len() && text.floor_char_boundary(to) != to { to += 1 }
+    if to > text.len() { text.len() } else { to }
+ }
+
+pub fn prev_char(text: str, at: u64) -> u64 { if at == 0 { 0 } else { text.floor_char_boundary(at - 1) } }
+
+pub fn page_of(doc: WriterDoc, zoom: f32) -> WPage {
+    let wide = doc.orientation == "landscape"
+    let long = 16838.0 * TWIP_PX * zoom
+    let short = 11906.0 * TWIP_PX * zoom
+    WPage {
+        w: if wide { long } else { short }
+        h: if wide { short } else { long }
+        top: doc.margin_top.to_f32() * TWIP_PX * zoom
+        left: doc.margin_left.to_f32() * TWIP_PX * zoom
+        right: doc.margin_right.to_f32() * TWIP_PX * zoom
+        bottom: doc.margin_bottom.to_f32() * TWIP_PX * zoom
+        cols: if doc.columns == 0 { 1 } else { doc.columns }
+        zoom
+    }
+}
+
+fn col_gap(page: WPage) -> f32 { 48.0 * page.zoom }
+
+pub fn col_width(page: WPage) -> f32 {
+    let room = page.w - page.left - page.right - col_gap(page) * (page.cols - 1).to_f32()
+    if room < 60.0 { 60.0 } else { room / page.cols.to_f32() }
+}
+
+fn place(mut pen: Pen, page: WPage, h: f32) -> (f32, f32) {
+    let room = page.h - page.top - page.bottom
+    if pen.y > 0.0 && pen.y + h > room {
+        pen.y = 0.0
+        pen.col += 1
+        if pen.col >= page.cols {
+            pen.col = 0
+            pen.page += 1
+        }
+    }
+    let x = page.left + pen.col.to_f32() * (col_width(page) + col_gap(page))
+    let y = pen.page.to_f32() * (page.h + PAGE_GAP) + page.top + pen.y
+    pen.y += h
+    (x, y)
+}
+
+pub fn para_indent(p: WPara, zoom: f32) -> f32 {
+    let list: f32 = if p.list_kind == "none" { 0.0 } else { 36.0 }
+    list * zoom + p.indent_left.to_f32() * TWIP_PX * zoom
+}
+
+@derive(Copy)
+struct Breaker {
+    start: u64 = 0
+    x: f32 = 0.0
+    ink: f32 = 0.0
+    size: u64 = 0
+    cut: u64 = 0
+    cut_x: f32 = 0.0
+    cut_ink: f32 = 0.0
+    cut_size: u64 = 0
+}
+
+fn tab_width(x: f32, zoom: f32) -> f32 {
+    let step = 48.0 * zoom
+    step - (x - std.f32.floor(x / step) * step)
+}
+
+pub fn wrap_para(mut w: Widths, p: WPara, room: f32, first: f32, zoom: f32, faces: Vec<str>, measure: |str, ui.Font| -> f32) -> Vec<WLine> {
+    let out: Vec<WLine> = []
+    let factor = 1.2 * (if p.line == 0 { 1.15 } else { p.line.to_f32() / 240.0 }) * PT_PX * zoom
+    let at = Breaker { x: first, ink: first }
+    for seg in para_segments(p, 0, p.text.len()) {
+        let slot = font_slot(mut w, fmt_font(p, seg.fmt, zoom, faces))
+        let i = seg.from
+        while i < seg.to {
+            let end = next_char(p.text, i)
+            let b = p.text.byte(i)
+            if b == '\n' {
+                let size = if at.size == 0 { seg.fmt.size_pt } else { at.size }
+                out.push(WLine { from: at.start, to: i, w: at.ink, h: size.to_f32() * factor, last: true })
+                at = Breaker { start: end, cut: end }
+                i = end
+                continue
+            }
+            let wide = if b == '\t' { tab_width(at.x, zoom) } else { advance(mut w, slot, p.text, i, end, measure) }
+            if at.x + wide > room && b != ' ' && i > at.start {
+                if at.cut > at.start {
+                    out.push(WLine { from: at.start, to: at.cut, w: at.cut_ink, h: at.cut_size.to_f32() * factor })
+                    at = Breaker { start: at.cut, cut: at.cut, x: at.x - at.cut_x, ink: at.x - at.cut_x, size: seg.fmt.size_pt }
+                } else {
+                    out.push(WLine { from: at.start, to: i, w: at.ink, h: at.size.to_f32() * factor })
+                    at = Breaker { start: i, cut: i }
+                }
+            }
+            at.x += wide
+            if seg.fmt.size_pt > at.size { at.size = seg.fmt.size_pt }
+            if b != ' ' { at.ink = at.x }
+            if b == ' ' || b == '\t' || b == '-' {
+                at.cut = end
+                at.cut_x = at.x
+                at.cut_ink = at.ink
+                at.cut_size = at.size
+            }
+            i = end
+        }
+    }
+    let size = if at.size == 0 { p.size_pt } else { at.size }
+    out.push(WLine { from: at.start, to: p.text.len(), w: at.ink, h: size.to_f32() * factor, last: true })
+    if out.len() > 0 { out[0].w -= first }
+    out
+}
+
+fn count_spaces(text: str, from: u64, to: u64) -> u64 {
+    let n: u64 = 0
+    let end = to
+    while end > from && text.byte(end - 1) == ' ' { end -= 1 }
+    for i in from..end { if text.byte(i) == ' ' { n += 1 } }
+    n
+}
+
+pub fn cell_para(t: WTable, r: u64, c: u64) -> WPara {
+    WPara { text: table_cell_text(t, r, c), align: table_cell_align(t, r, c), bold: table_cell_bold(t, r, c) || t.header && r == 0, line: 240 }
+}
+
+pub fn cell_pad(zoom: f32) -> f32 { 7.0 * zoom }
+
+pub fn row_height(mut w: Widths, t: WTable, r: u64, col_w: f32, zoom: f32, faces: Vec<str>, measure: |str, ui.Font| -> f32) -> f32 {
+    let tall: f32 = 0.0
+    for c in 0..t.cols {
+        let sum: f32 = 0.0
+        for line in wrap_para(mut w, cell_para(t, r, c), col_w - cell_pad(zoom) * 2.0, 0.0, zoom, faces, measure) { sum += line.h }
+        if sum > tall { tall = sum }
+    }
+    tall + cell_pad(zoom) * 1.4
+}
+
+pub fn lay_out(mut w: Widths, doc: WriterDoc, zoom: f32, faces: Vec<str>, measure: |str, ui.Font| -> f32) -> WLayout {
+    let page = page_of(doc, zoom)
+    let lines: Vec<WLine> = []
+    let pen = Pen {}
+    let col_w = col_width(page)
+    let no: u64 = 0
+    for pi in 0..doc.paragraphs.len() {
+        let p = doc.paragraphs[pi]
+        if para_is_table(p) {
+            for r in 0..p.table.rows {
+                let h = row_height(mut w, p.table, r, col_w / p.table.cols.to_f32(), zoom, faces, measure)
+                let (x, y) = place(mut pen, page, h)
+                lines.push(WLine { kind: .Row, para: pi, from: r, x, y, w: col_w, h })
+            }
+            pen.y += 8.0 * PT_PX * zoom
+            continue
+        }
+        let indent = para_indent(p, zoom)
+        let room = col_w - indent - p.indent_right.to_f32() * TWIP_PX * zoom
+        let first = p.indent_first.to_f32() * TWIP_PX * zoom
+        let wide = if room < 40.0 { 40.0 } else { room }
+        let rows = wrap_para(mut w, p, wide, first, zoom, faces, measure)
+        for li in 0..rows.len() {
+            let line = rows[li]
+            let (x, y) = place(mut pen, page, line.h)
+            let lead: f32 = if li == 0 { first } else { 0.0 }
+            let free = wide - lead - line.w
+            let slack = if free > 0.0 { free } else { 0.0 }
+            let gaps = if p.align == "justify" && !line.last { count_spaces(p.text, line.from, line.to) } else { 0 }
+            no += 1
+            line.para = pi
+            line.no = no
+            line.x = x + indent + lead + (if p.align == "center" { slack / 2.0 } else if p.align == "right" { slack } else { 0.0 })
+            line.y = y
+            line.stretch = if gaps > 0 { slack / gaps.to_f32() } else { 0.0 }
+            lines.push(line)
+        }
+        pen.y += 8.0 * PT_PX * zoom
+    }
+    let notes: Vec<str> = []
+    for i in 0..doc.footnotes.len() { notes.push("${i + 1}. ${doc.footnotes[i]}") }
+    for cite in doc.citations { notes.push("[${cite}]") }
+    for ni in 0..notes.len() {
+        let p = note_para(notes[ni])
+        let rows = wrap_para(mut w, p, col_w, 0.0, zoom, faces, measure)
+        for row in rows {
+            let line = row
+            let (x, y) = place(mut pen, page, line.h)
+            line.kind = .Note
+            line.para = ni
+            line.x = x
+            line.y = y
+            lines.push(line)
+        }
+    }
+    WLayout { page, lines, pages: pen.page + 1, notes }
+}
+
+pub fn note_para(text: str) -> WPara { WPara { text: text.clone(), size_pt: 9, color: "8A8F9C" } }
+
+pub fn doc_height(lay: WLayout) -> f32 { lay.pages.to_f32() * (lay.page.h + PAGE_GAP) - PAGE_GAP }
+
+pub fn line_of(lay: WLayout, para: u64, at: u64) -> Option<u64> {
+    let found: Option<u64> = .None
+    for i in 0..lay.lines.len() {
+        let line = lay.lines[i]
+        if !(line.kind is .Text) || line.para != para { if found is .Some(_) { break } else { continue } }
+        if at >= line.from { found = .Some(i) } else { break }
+    }
+    found
+}
+
+pub fn stops(mut w: Widths, p: WPara, line: WLine, zoom: f32, faces: Vec<str>, measure: |str, ui.Font| -> f32) -> Vec<(u64, f32)> {
+    let out: Vec<(u64, f32)> = [(line.from, 0.0)]
+    let x: f32 = 0.0
+    for seg in para_segments(p, line.from, line.to) {
+        let slot = font_slot(mut w, fmt_font(p, seg.fmt, zoom, faces))
+        let i = seg.from
+        while i < seg.to {
+            let end = next_char(p.text, i)
+            let b = p.text.byte(i)
+            x += if b == '\t' { tab_width(x, zoom) } else { advance(mut w, slot, p.text, i, end, measure) }
+            if b == ' ' { x += line.stretch }
+            out.push((end, x))
+            i = end
+        }
+    }
+    out
+}
+
+pub fn stop_at(points: Vec<(u64, f32)>, x: f32) -> u64 {
+    let best = points[0].0
+    for i in 1..points.len() {
+        if (points[i - 1].1 + points[i].1) / 2.0 > x { break }
+        best = points[i].0
+    }
+    best
+}
+
+pub fn stop_x(points: Vec<(u64, f32)>, at: u64) -> f32 {
+    let x: f32 = 0.0
+    for p in points { if p.0 <= at { x = p.1 } }
+    x
+}
+
+pub fn line_end(p: WPara, line: WLine) -> u64 {
+    if line.last || line.to == line.from { line.to } else { prev_char(p.text, line.to) }
+}
+
+fn nearest_line(lay: WLayout, x: f32, y: f32) -> Option<u64> {
+    let best: Option<u64> = .None
+    let near: f32 = 1.0e9
+    for i in 0..lay.lines.len() {
+        let line = lay.lines[i]
+        if !(line.kind is .Text) { continue }
+        let dy = if y < line.y { line.y - y } else if y > line.y + line.h { y - line.y - line.h } else { 0.0 }
+        let dx = if lay.page.cols == 1 { 0.0 } else if x < line.x { line.x - x } else if x > line.x + line.w { x - line.x - line.w } else { 0.0 }
+        let away = dy + dx * 4.0
+        if away < near {
+            near = away
+            best = .Some(i)
+        }
+    }
+    best
+}
+
+pub fn line_at(lay: WLayout, x: f32, y: f32) -> Option<u64> {
+    for i in 0..lay.lines.len() {
+        let line = lay.lines[i]
+        if line.kind is .Row && y >= line.y && y < line.y + line.h && x >= line.x && x < line.x + line.w { return .Some(i) }
+    }
+    nearest_line(lay, x, y)
+}

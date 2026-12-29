@@ -1,0 +1,163 @@
+namespace office
+
+fn doc_of(lines: Vec<str>) -> State {
+    let paras: Vec<WPara> = []
+    for line in lines { paras.push(WPara { text: line.clone() }) }
+    let s = State { writer: WriterDoc { paragraphs: paras }, w_sel: 0 }
+    writer_sync(mut s)
+    s
+}
+
+fn act(mut s: State, move a: WAct) { apply_ui_msg(mut s, .WPage(0, move a)) }
+
+fn at(para: u64, at: u64) -> WPos { WPos { para, at } }
+
+fn texts(s: State) -> str {
+    let out: Vec<str> = []
+    for p in s.writer.paragraphs { out.push(p.text.clone()) }
+    std.text.join(out, "|")
+}
+
+test "typing, Enter and Backspace work as one text" {
+    let s = doc_of(["Hello world"])
+    act(mut s, .Go(at(0, 5), false))
+    act(mut s, .Enter)
+    assert texts(s) == "Hello| world" && s.w_ed.caret == at(1, 0)
+    act(mut s, .Type("á"))
+    act(mut s, .Back(false))
+    act(mut s, .Back(false))
+    assert texts(s) == "Hello world" && s.w_ed.caret == at(0, 5)
+    act(mut s, .Del(false))
+    assert texts(s) == "Helloworld"
+    act(mut s, .Back(true))
+    assert texts(s) == "world"
+}
+
+test "a selection over paragraphs is replaced, and undo brings it back" {
+    let s = doc_of(["one two", "middle", "three four"])
+    act(mut s, .Pick(at(0, 4), at(2, 6)))
+    act(mut s, .Type("X"))
+    assert texts(s) == "one Xfour" && s.w_ed.caret == at(0, 5)
+    act(mut s, .Type("Y"))
+    apply_ui_msg(mut s, .Undo)
+    assert texts(s) == "one two|middle|three four"
+    apply_ui_msg(mut s, .Redo)
+    assert texts(s) == "one XYfour" && s.w_ed.caret == at(0, 10)
+}
+
+test "copy and paste keep formats and paragraphs" {
+    let s = doc_of(["one two", "end"])
+    act(mut s, .Pick(at(0, 4), at(0, 7)))
+    apply_ui_msg(mut s, .WToggleBold)
+    act(mut s, .Pick(at(0, 4), at(1, 1)))
+    act(mut s, .Copy)
+    let text = if s.clip_out is .Some(t) { t.clone() } else { "" }
+    assert text == "two\ne"
+    act(mut s, .Go(at(1, 3), false))
+    act(mut s, .Paste(text))
+    assert texts(s) == "one two|endtwo|e"
+    assert para_fmt_at(s.writer.paragraphs[1], 5).bold && !para_fmt_at(s.writer.paragraphs[1], 2).bold
+    act(mut s, .Paste("x\r\ny\r\n"))
+    assert texts(s) == "one two|endtwo|ex|y"
+}
+
+test "a format waits for the next letters, or takes the word under the cursor" {
+    let s = doc_of(["one "])
+    act(mut s, .Go(at(0, 4), false))
+    apply_ui_msg(mut s, .WToggleBold)
+    assert writer_fmt(s).bold
+    act(mut s, .Type("t"))
+    act(mut s, .Type("wo"))
+    assert para_fmt_at(s.writer.paragraphs[0], 7).bold && !para_fmt_at(s.writer.paragraphs[0], 4).bold
+    act(mut s, .Go(at(0, 1), false))
+    apply_ui_msg(mut s, .WColor("B01E2E"))
+    assert para_fmt_at(s.writer.paragraphs[0], 3).color == "B01E2E" && para_fmt_at(s.writer.paragraphs[0], 4).color == "1E1E28"
+}
+
+test "lists continue, end on an empty line and Backspace takes the mark away" {
+    let s = doc_of(["milk"])
+    apply_ui_msg(mut s, .WListToggle("bullet"))
+    act(mut s, .Go(at(0, 4), false))
+    act(mut s, .Enter)
+    assert s.writer.paragraphs[1].list_kind == "bullet"
+    act(mut s, .Enter)
+    assert s.writer.paragraphs.len() == 2 && s.writer.paragraphs[1].list_kind == "none"
+    act(mut s, .Go(at(0, 0), false))
+    act(mut s, .Back(false))
+    assert s.writer.paragraphs[0].list_kind == "none" && texts(s) == "milk|"
+}
+
+test "a table between paragraphs is not deleted by Backspace" {
+    let s = doc_of(["a", "b"])
+    s.writer.paragraphs = [WPara { text: "a" }, table_para(table_new(2, 2)), WPara { text: "b" }]
+    act(mut s, .Go(at(2, 0), false))
+    act(mut s, .Back(false))
+    assert s.writer.paragraphs.len() == 3
+    act(mut s, .Pick(at(0, 1), at(2, 0)))
+    act(mut s, .Del(false))
+    assert texts(s) == "ab"
+}
+
+test "bold and alignment work on the chosen table cell" {
+    let s = doc_of(["a"])
+    s.writer.paragraphs = [WPara { text: "a" }, table_para(table_new(2, 2))]
+    apply_ui_msg(mut s, .WTableCell(1, 1, 0))
+    assert !writer_fmt(s).bold
+    apply_ui_msg(mut s, .WToggleBold)
+    apply_ui_msg(mut s, .WAlign("center"))
+    let t = s.writer.paragraphs[1].table
+    assert writer_fmt(s).bold && table_cell_bold(t, 1, 0) && !table_cell_bold(t, 1, 1)
+    assert table_cell_align(t, 1, 0) == "center" && table_cell_align(t, 1, 1) == "left"
+}
+
+test "find goes from match to match and selects it" {
+    let s = doc_of(["a cat and a Cat", "cat"])
+    s.w_find = "cat"
+    act(mut s, .Go(at(0, 0), false))
+    apply_ui_msg(mut s, .WFindNext)
+    assert writer_range(s) == (at(0, 2), at(0, 5))
+    apply_ui_msg(mut s, .WFindNext)
+    assert writer_range(s) == (at(0, 12), at(0, 15))
+    apply_ui_msg(mut s, .WFindNext)
+    assert writer_range(s) == (at(1, 0), at(1, 3))
+    apply_ui_msg(mut s, .WFindNext)
+    assert writer_range(s) == (at(0, 2), at(0, 5))
+}
+
+fn ten(text: str, _font: ui.Font) -> f32 { text.len().to_f32() * 10.0 }
+
+test "lines break at spaces, and long words break too" {
+    let book = Widths {}
+    let p = WPara { text: "aaa bbb ccc\nabcdefghijkl" }
+    let lines = wrap_para(mut book, p, 80.0, 0.0, 1.0, [], |t, f| ten(t, f))
+    let out: Vec<str> = []
+    for line in lines { out.push(p.text[line.from..line.to].clone()) }
+    assert std.text.join(out, "|") == "aaa bbb |ccc|abcdefgh|ijkl"
+    assert lines[0].w == 70.0 && !lines[0].last && lines[1].last
+}
+
+test "pages fill to the bottom margin and columns fill side by side" {
+    let lines: Vec<str> = []
+    for _i in 0..60u64 { lines.push("line") }
+    let doc = doc_of(lines).writer
+    let book = Widths {}
+    let lay = lay_out(mut book, doc, 1.0, [], |t, f| ten(t, f))
+    assert lay.pages == 2
+    for line in lay.lines {
+        let y = line.y - (if line.y > lay.page.h { lay.page.h + PAGE_GAP } else { 0.0 })
+        assert y > lay.page.top - 0.1 && y + line.h < lay.page.h - lay.page.bottom + 0.1
+    }
+    doc.columns = 2
+    assert lay_out(mut book, doc, 1.0, [], |t, f| ten(t, f)).pages == 1
+}
+
+test "a cursor at a break belongs to the next line, and clicks round to a letter" {
+    let doc = doc_of(["aaaa bbbb"]).writer
+    let book = Widths {}
+    let p = doc.paragraphs[0]
+    let rows = wrap_para(mut book, p, 60.0, 0.0, 1.0, [], |t, f| ten(t, f))
+    let lay = WLayout { lines: rows }
+    assert line_of(lay, 0, 4) == .Some(0) && line_of(lay, 0, 5) == .Some(1) && line_of(lay, 0, 9) == .Some(1)
+    let points = stops(mut book, p, lay.lines[1], 1.0, [], |t, f| ten(t, f))
+    assert stop_at(points, 14.0) == 6 && stop_at(points, 16.0) == 7 && stop_x(points, 7) == 20.0
+}

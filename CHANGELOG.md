@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Calc grid:** it fills the window instead of stopping at 12 columns and 21 rows, scrolls with the mouse wheel, and follows the name box. Freeze Panes now keeps the frozen rows in sight; before, it only drew a line.
 - **Calc buttons act on the selection:** bold, number format, alignment, fill, row insert and delete, AutoSum, new charts, and the sum, average and count of the status bar. The totals of the status bar now add the values and not their rounded text.
+- **Writer is one continuous page now.** Paragraphs were separate one-line boxes; the text is now edited in place, on real pages with the margins, orientation, columns, header, footer and watermark of the document. A selection can run over many paragraphs, by mouse or keyboard, and bold, color, size and font apply to it, to the word under the cursor, or to what is typed next. Copy, cut and paste keep formats inside Writer. Italic and the chosen fonts are drawn.
 
 ### Fixed
 
@@ -27,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Slides text in the dark theme:** the text of a white slide was drawn black on black. The editor now picks a readable colour, and the slide show uses the real colours of the slide.
 - **Calc formulas follow their cells.** Inserting, deleting or sorting rows left every formula pointing at the old place, so totals could be wrong without a sign. Formulas in all sheets, chart ranges, rules, validations, merges and widths now move, and a reference to a deleted cell says `#REF!`.
 - **Bold, color and size of single words survive in Word files.** A paragraph had one format, so a `.docx` with one bold word lost it, or turned the whole paragraph bold, as soon as the paragraph was edited. Each word now keeps its format when it is opened, edited, replaced and saved, in `.docx` and `.bdoc`, and shows in the PDF.
+- **Writer: Find Next** stops at every match and selects it. It jumped to the last matching paragraph.
 
 ## [0.14.0] - 2026-12-29
 

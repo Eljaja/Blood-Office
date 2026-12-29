@@ -1,6 +1,6 @@
 namespace office
 
-fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
+fn draw_status_bar(mut v: ui.View<Msg>, s: State, page: u64, pages: u64) {
     let bar = v.style(ui.Style {
         bg: .Some(ucol(theme_chrome(s.dark_mode)))
         border_w: 1.0
@@ -18,10 +18,8 @@ fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
         lbl(mut v, active_file_label(s), theme_muted(s.dark_mode), 11.0)
         if s.active == TAB_WRITER {
             vsep(mut v, s.dark_mode, "sb-sep-w")
-            let total_pages = if s.writer.paragraphs.len() == 0 { 1 } else { (s.writer.paragraphs.len() + 27) / 28 }
-            let cur_page = s.w_sel / 28 + 1
             let tc_lbl = if s.track_changes { "On" } else { "Off" }
-            lbl(mut v, "Page ${cur_page} of ${total_pages}  •  ${word_count(s.writer)} words  •  ${char_count(s.writer)} chars  •  Track changes: ${tc_lbl}", theme_muted(s.dark_mode), 11.0)
+            lbl(mut v, "Page ${page} of ${pages}  •  ${word_count(s.writer)} words  •  ${char_count(s.writer)} chars  •  Track changes: ${tc_lbl}", theme_muted(s.dark_mode), 11.0)
         }
         if s.active == TAB_CALC {
             vsep(mut v, s.dark_mode, "sb-sep-c")
@@ -122,6 +120,7 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
             pad: ui.Insets.xy(24.0, 22.0)
             overlay: true
         })
+        v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
         v.col("modal-card", ui.Box { w: .Fixed(if s.modal == "about" { 560.0 } else { 470.0 }), h: .Hug, gap: 12.0, style: card }) { mut v =>
             if s.modal == "about" {
                 v.col("ab-head", ui.Box { w: .Fill, gap: 10.0, align: .Center }) { mut v =>
@@ -293,10 +292,12 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     v.stack("app-stack", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.col("app-main", ui.Box { w: .Fill, h: .Fill, style: root_bg }) { mut v =>
             draw_top_chrome(mut v, s)
-            if s.active == TAB_WRITER { draw_writer(s, mut v) }
+            let book = Widths {}
+            let lay = if s.active == TAB_WRITER { writer_layout(mut v, mut book, s) } else { WLayout {} }
+            if s.active == TAB_WRITER { draw_writer(s, mut v, mut book, lay) }
             else if s.active == TAB_CALC { draw_calc(s, mut v) }
             else { draw_slides(s, mut v) }
-            draw_status_bar(mut v, s)
+            draw_status_bar(mut v, s, caret_page(s, lay), lay.pages)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true }, .Save)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true, shift: true }, .SaveAs)
             v.key(ui.KeyIn.Char { ch: 'o' }, ui.Mods { cmd: true }, .OpenDialog)
@@ -308,7 +309,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: '=' }, ui.Mods { cmd: true }, .ZoomIn)
             v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
             v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods { cmd: true }, .ZoomReset)
-            if s.active != TAB_CALC { v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar) }
+            if s.active == TAB_SLIDES { v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar) }
             v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
             if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
         }
@@ -322,13 +323,13 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-fn save_active(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, LinuxPortal } {
+fn save_active(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, ui.desktop.Host, LinuxPortal } {
     let p = active_path(s)
     if p.is_empty() { handle_file_action(mut s, FileAction.SaveAs, mut cmds) }
     else { let _ = save_active_to(mut s, p) }
 }
 
-fn leave(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, LinuxPortal } {
+fn leave(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, ui.desktop.Host, LinuxPortal } {
     match s.leave {
         .App => cmds.quit()
         .Open => handle_file_action(mut s, FileAction.Open, mut cmds)
@@ -349,6 +350,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
         return
     }
     let refocus = !calc_keeps_focus(msg)
+    let to_page = writer_takes_focus(msg)
     if !calc_menu_stays(msg) { s.c_menu = .None }
     if s.active == TAB_CALC && calc_ends_edit(msg) && !calc_settle(mut s) { return }
     match move msg {
@@ -434,13 +436,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
                 }
             }
         }
-        .WNewLine => {
-            apply_ui_msg(mut s, .WNewLine)
-            cmds.focus(writer_edit_id(s.w_sel))
-        }
         .CalcField(edit) => calc_field_edit(mut s, edit)
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }
+    writer_sync(mut s)
+    if to_page && s.active == TAB_WRITER && s.modal.is_empty() { cmds.focus(writer_focus_id(s)) }
     calc_load_field(mut s)
     if refocus && s.active == TAB_CALC && s.modal.is_empty() { cmds.focus(calc_focus_id(s)) }
 }
@@ -463,7 +463,7 @@ fn send_msg(mut r: ui.app.Runner<ui.app.Main, Msg>, mut s: State, move msg: Msg)
     let _ = r.send(mut s, ui.app.MAIN, move msg, { (mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) -> () => on(mut s, move msg, mut cmds) })
 }
 
-pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, LinuxPortal, WindowIcon } {
+pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Process, std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, LinuxPortal, WindowIcon } {
     install_window_icon()
     let s = start_state(initial_tab, present_mode)
     calc_load_field(mut s)
@@ -484,9 +484,11 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
             if !r.is_open(ui.app.MAIN) { return 2 }
             started = true
             if s.active == TAB_CALC { send_msg(mut r, mut s, .CalcRelease) }
+            if s.active == TAB_WRITER { send_msg(mut r, mut s, .WPage(0, .Release)) }
         }
+        if load_faces(mut r, mut s) { send_msg(mut r, mut s, .Noop) }
         let host = r.window_handle(ui.app.MAIN)
-        let pointer = if s.active == TAB_CALC { s.c_pointer } else { ui.PointerCursor.Default }
+        let pointer = if s.active == TAB_CALC { s.c_pointer } else if s.active == TAB_WRITER && s.w_ed.over { ui.PointerCursor.Text } else { ui.PointerCursor.Default }
         if pointer != shown_pointer {
             let _ = ui.WindowHost.set_cursor(host, pointer.raw())
             shown_pointer = pointer
@@ -497,7 +499,10 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
         }
         if s.clip_ask {
             s.clip_ask = false
-            if ui.engine.host_clipboard_read(host) is .Some(text) { send_msg(mut r, mut s, .CalcPaste(text)) }
+            if ui.engine.host_clipboard_read(host) is .Some(text) {
+                let msg: Msg = if s.active == TAB_WRITER { .WPage(s.w_ed.scroll, .Paste(text)) } else { .CalcPaste(text) }
+                send_msg(mut r, mut s, move msg)
+            }
         }
     }
     0

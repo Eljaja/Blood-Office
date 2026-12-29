@@ -92,17 +92,6 @@ pub fn para_splice(mut p: WPara, from: u64, to: u64, text: str) {
     p.spans = spans
 }
 
-pub fn para_set_text(mut p: WPara, text: str) {
-    let old = p.text.clone()
-    let head: u64 = 0
-    while head < old.len() && head < text.len() && old.byte(head) == text.byte(head) { head += 1 }
-    head = text.floor_char_boundary(head)
-    let tail: u64 = 0
-    while tail < old.len() - head && tail < text.len() - head && old.byte(old.len() - tail - 1) == text.byte(text.len() - tail - 1) { tail += 1 }
-    while tail > 0 && text.floor_char_boundary(text.len() - tail) != text.len() - tail { tail -= 1 }
-    para_splice(mut p, head, old.len() - tail, text[head..text.len() - tail].clone())
-}
-
 pub fn para_replace(mut p: WPara, needle: str, text: str, limit: u64) -> u64 {
     let count: u64 = 0
     let at: u64 = 0
@@ -155,4 +144,12 @@ pub fn para_cut(p: WPara, from: u64, to: u64) -> WPara {
         out.orig_key = ""
     }
     out
+}
+
+pub fn para_join(mut p: WPara, next: WPara) {
+    let segs = para_segments(p, 0, p.text.len())
+    let shift = p.text.len()
+    for seg in para_segments(next, 0, next.text.len()) { segs.push(WSpan { from: seg.from + shift, to: seg.to + shift, fmt: seg.fmt.clone() }) }
+    p.text = "${p.text}${next.text}"
+    if segs.len() > 0 { para_set_segments(mut p, segs) }
 }
