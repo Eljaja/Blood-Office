@@ -11,6 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Calc selection and typing:** drag, Shift and the headers select blocks, rows and columns. Typing goes straight into the cell, Enter and Tab keep it and move on, F2 or a double click edits, Delete clears the selection, and Ctrl with an arrow goes to the edge of the data.
 - **Calc copy, cut and paste:** blocks go through the system clipboard as tab separated text, so they work with Excel and LibreOffice. Inside Blood Office they keep formulas and formats, and references without `$` move with the copy.
 - **Calc feel:** the selection has one outline with a handle to fill down or right, which continues a series of numbers, repeats text and moves formulas. Columns resize by dragging the edge of their header, with its pointer, and a double click fits them to their text. The widths of an opened `.xlsx` show in the grid.
+- **Calc columns:** insert and delete columns, next to the row buttons.
 
 ### Changed
 
@@ -22,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Documents keep all their parts while they are edited.** Opening a file, or adding, deleting or replacing a paragraph, dropped the header, footer, margins, watermark, footnotes and comments that the document had, and adding or moving a slide set the deck back to 16:9 and the Office theme. Page settings changed in an opened `.docx` are now saved too.
 - **Slides fit the window.** The canvas and the slide show had a fixed size, so in a small window they covered the panels or left the screen. They now shrink to the space there is, keep 4:3 in the show too, and the slide previews no longer draw outside their card.
 - **Slides text in the dark theme:** the text of a white slide was drawn black on black. The editor now picks a readable colour, and the slide show uses the real colours of the slide.
+- **Calc formulas follow their cells.** Inserting, deleting or sorting rows left every formula pointing at the old place, so totals could be wrong without a sign. Formulas in all sheets, chart ranges, rules, validations, merges and widths now move, and a reference to a deleted cell says `#REF!`.
 
 ## [0.14.0] - 2026-12-29
 

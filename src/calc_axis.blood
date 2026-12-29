@@ -1,0 +1,202 @@
+namespace office
+
+@derive(Eq, Copy)
+pub struct AxisEdit {
+    pub rows: bool = true
+    pub at: u64 = 0
+    pub count: u64 = 1
+    pub remove: bool = false
+}
+
+@derive(Copy)
+struct RefParts {
+    row: u64 = 0
+    col: u64 = 0
+    fixed_row: bool = false
+    fixed_col: bool = false
+}
+
+fn split_ref(word: str) -> Option<RefParts> {
+    let Option.Some((row, col)) = parse_cell_ref(word) else { return .None }
+    .Some(RefParts { row, col, fixed_col: word.starts_with("$"), fixed_row: word[1..word.len()].contains("$") })
+}
+
+fn join_ref(p: RefParts) -> str {
+    let col_mark = if p.fixed_col { "$$" } else { "" }
+    let row_mark = if p.fixed_row { "$$" } else { "" }
+    "${col_mark}${col_letters(p.col)}${row_mark}${p.row + 1}"
+}
+
+fn moved(edit: AxisEdit, at: u64) -> Option<u64> {
+    if at < edit.at { return .Some(at) }
+    if !edit.remove { return .Some(at + edit.count) }
+    if at < edit.at + edit.count { .None } else { .Some(at - edit.count) }
+}
+
+fn moved_span(edit: AxisEdit, from: u64, to: u64) -> Option<(u64, u64)> {
+    let first = moved(edit, from) ?? edit.at
+    let last = if moved(edit, to) is .Some(at) { at } else if edit.at == 0 { return .None } else { edit.at - 1 }
+    if first > last { .None } else { .Some((first, last)) }
+}
+
+fn edit_ref(edit: AxisEdit, word: str) -> str {
+    let Option.Some(p) = split_ref(word) else { return word.clone() }
+    let Option.Some(at) = moved(edit, if edit.rows { p.row } else { p.col }) else { return "#REF!" }
+    join_ref(if edit.rows { RefParts { row: at, col: p.col, fixed_row: p.fixed_row, fixed_col: p.fixed_col } } else { RefParts { row: p.row, col: at, fixed_row: p.fixed_row, fixed_col: p.fixed_col } })
+}
+
+fn edit_span(edit: AxisEdit, left: str, right: str) -> str {
+    let Option.Some(a) = split_ref(left) else { return "${left}:${right}" }
+    let Option.Some(b) = split_ref(right) else { return "${left}:${right}" }
+    let x = if edit.rows { a.row } else { a.col }
+    let y = if edit.rows { b.row } else { b.col }
+    let swap = x > y
+    let Option.Some((first, last)) = moved_span(edit, if swap { y } else { x }, if swap { x } else { y }) else { return "#REF!" }
+    let left_at = if swap { last } else { first }
+    let right_at = if swap { first } else { last }
+    if edit.rows {
+        return "${join_ref(RefParts { row: left_at, col: a.col, fixed_row: a.fixed_row, fixed_col: a.fixed_col })}:${join_ref(RefParts { row: right_at, col: b.col, fixed_row: b.fixed_row, fixed_col: b.fixed_col })}"
+    }
+    "${join_ref(RefParts { row: a.row, col: left_at, fixed_row: a.fixed_row, fixed_col: a.fixed_col })}:${join_ref(RefParts { row: b.row, col: right_at, fixed_row: b.fixed_row, fixed_col: b.fixed_col })}"
+}
+
+fn word_end(raw: str, from: u64) -> u64 {
+    let end = from
+    while end < raw.len() && is_ref_byte(raw.byte(end)) { end += 1 }
+    end
+}
+
+fn quote_end(raw: str, from: u64) -> u64 {
+    let end = from + 1
+    while end < raw.len() && raw.byte(end) != raw.byte(from) { end += 1 }
+    if end < raw.len() { end + 1 } else { end }
+}
+
+pub fn edit_formula(raw: str, home: str, target: str, edit: AxisEdit) -> str {
+    if !raw.starts_with("=") { return raw.clone() }
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 0
+    let sheet = home.clone()
+    while i < raw.len() {
+        let b = raw.byte(i)
+        if b == '"' || b == '\'' {
+            let end = quote_end(raw, i)
+            out.push_str(raw[i..end])
+            if b == '\'' && end < raw.len() && raw.byte(end) == '!' {
+                sheet = raw[i + 1..end - 1].clone()
+                out.push_byte('!')
+                i = end + 1
+            } else { i = end }
+            continue
+        }
+        if !is_ref_byte(b) {
+            out.push_byte(b)
+            i += 1
+            continue
+        }
+        let end = word_end(raw, i)
+        let word = raw[i..end].clone()
+        if end < raw.len() && raw.byte(end) == '!' {
+            out.push_str(word)
+            out.push_byte('!')
+            sheet = word
+            i = end + 1
+            continue
+        }
+        let here = std.text.eq_ignore_ascii_case(sheet, target) && !(end < raw.len() && raw.byte(end) == '(')
+        sheet = home.clone()
+        i = end
+        if !here {
+            out.push_str(word)
+            if end < raw.len() && raw.byte(end) == ':' {
+                let stop = word_end(raw, end + 1)
+                out.push_str(raw[end..stop])
+                i = stop
+            }
+            continue
+        }
+        if end < raw.len() && raw.byte(end) == ':' {
+            let stop = word_end(raw, end + 1)
+            out.push_str(edit_span(edit, word, raw[end + 1..stop].clone()))
+            i = stop
+        } else {
+            out.push_str(edit_ref(edit, word))
+        }
+    }
+    out.to_str() ?? raw.clone()
+}
+
+fn edit_range(edit: AxisEdit, range: str) -> str {
+    let parts = range.split(":")
+    if parts.len() == 2 { edit_span(edit, parts[0].clone(), parts[1].clone()) } else { edit_ref(edit, range) }
+}
+
+fn edit_sheet_parts(mut sheet: Sheet, edit: AxisEdit) {
+    let cells: Vec<Cell> = []
+    for cell in sheet.cells {
+        if moved(edit, if edit.rows { cell.row } else { cell.col }) is .Some(at) {
+            let next = cell.clone()
+            if edit.rows { next.row = at } else { next.col = at }
+            cells.push(next)
+        }
+    }
+    sheet.cells = cells
+    let charts: Vec<Chart> = []
+    for chart in sheet.charts {
+        let range = edit_range(edit, chart.range)
+        if range != "#REF!" { charts.push(Chart { range, ..chart.clone() }) }
+    }
+    sheet.charts = charts
+    let validations: Vec<DataValidation> = []
+    for dv in sheet.validations {
+        let range = edit_range(edit, dv.range)
+        if range != "#REF!" { validations.push(DataValidation { range, ..dv.clone() }) }
+    }
+    sheet.validations = validations
+    let merges: Vec<str> = []
+    for merge in sheet.merges {
+        let range = edit_range(edit, merge)
+        if range != "#REF!" { merges.push(range) }
+    }
+    sheet.merges = merges
+    if edit.rows {
+        let outline: Vec<RowOutline> = []
+        for line in sheet.outline { if moved(edit, line.row) is .Some(row) { outline.push(RowOutline { row, ..line.clone() }) } }
+        sheet.outline = outline
+        return
+    }
+    let widths: Vec<ColWidth> = []
+    for cw in sheet.col_widths { if moved(edit, cw.col) is .Some(col) { widths.push(ColWidth { col, ..cw.clone() }) } }
+    sheet.col_widths = widths
+    let rules: Vec<CondRule> = []
+    for rule in sheet.rules { if moved(edit, rule.col) is .Some(col) { rules.push(CondRule { col, ..rule.clone() }) } }
+    sheet.rules = rules
+}
+
+pub fn calc_edit_axis(book: CalcBook, sheet_ix: u64, edit: AxisEdit) -> CalcBook {
+    let out = book.clone()
+    let target = book.sheets[sheet_ix].name.clone()
+    edit_sheet_parts(mut out.sheets[sheet_ix], edit)
+    for si in 0..out.sheets.len() {
+        let home = out.sheets[si].name.clone()
+        for ci in 0..out.sheets[si].cells.len() {
+            if out.sheets[si].cells[ci].raw.starts_with("=") {
+                out.sheets[si].cells[ci].raw = edit_formula(out.sheets[si].cells[ci].raw, home, target, edit)
+            }
+        }
+    }
+    out
+}
+
+pub fn edit_axis(mut s: State, rows: bool, remove: bool) {
+    let rng = selection_range(s)
+    let (from, to) = if rows {
+        if rng.r1 == CALC_MAX_ROW { (s.c_row, s.c_row) } else { (rng.r0, rng.r1) }
+    } else if rng.c1 == CALC_MAX_COL { (s.c_col, s.c_col) } else { (rng.c0, rng.c1) }
+    let count = to - from + 1
+    c_snapshot(mut s)
+    s.calc = calc_edit_axis(s.calc, s.calc.active, AxisEdit { rows, at: from, count, remove })
+    sync_bar(mut s)
+    let what = if rows { "row(s)" } else { "column(s)" }
+    s.status = "${count} ${what} ${if remove { "deleted" } else { "inserted" }}."
+}
