@@ -396,3 +396,43 @@ test "writer Enter inserts a paragraph after the current one" {
     assert s.writer.paragraphs[0].text == "First line"
     assert s.writer.paragraphs[1].text == "Second line"
 }
+
+test "editing paragraphs keeps the rest of the document" {
+    let s = initial_state(TAB_WRITER)
+    s.writer.watermark = "DRAFT"
+    s.writer.header = "Acme"
+    s.writer.margin_left = 720
+    s.writer.footnotes = ["note"]
+    s.writer.comments = [WComment { para: 0, author: "Ana", text: "check" }]
+    apply_ui_msg(mut s, .WSelect(1))
+    apply_ui_msg(mut s, .WNewLine)
+    apply_ui_msg(mut s, .WInsertTable)
+    apply_ui_msg(mut s, .WDelete)
+    apply_ui_msg(mut s, .WFindInput("suite"))
+    apply_ui_msg(mut s, .WReplInput("tool"))
+    apply_ui_msg(mut s, .WReplaceAll)
+    let doc = s.writer
+    assert doc.watermark == "DRAFT" && doc.header == "Acme" && doc.margin_left == 720
+    assert doc.footnotes.len() == 1 && doc.comments.len() == 1
+}
+
+test "slide edits keep the size and theme of the deck" {
+    let s = initial_state(TAB_SLIDES)
+    apply_ui_msg(mut s, .SlideSetSize("4:3"))
+    s.slides.theme = "indigo"
+    apply_ui_msg(mut s, .SlideAddEnd)
+    apply_ui_msg(mut s, .SlideInsertLayout("quote"))
+    apply_ui_msg(mut s, .SlideDuplicate)
+    apply_ui_msg(mut s, .SlideMove(true))
+    apply_ui_msg(mut s, .SlideDelete)
+    assert s.slides.size == "4:3" && s.slides.theme == "indigo"
+}
+
+test "a header typed into an opened docx is saved" {
+    let source = import_docx(export_docx(writer_sample())?)?
+    let s = initial_state(TAB_WRITER)
+    s.writer = source
+    apply_ui_msg(mut s, .WHeaderInput("Acme"))
+    let back = import_docx(export_docx(s.writer)?)?
+    assert back.header == "Acme"
+}

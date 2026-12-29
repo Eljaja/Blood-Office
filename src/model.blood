@@ -554,7 +554,7 @@ pub fn writer_replace_all(d: WriterDoc, needle: str, replacement: str) -> (Write
             out[i].text = out[i].text.replace(needle, replacement)
         }
     }
-    (WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }, total)
+    (WriterDoc { paragraphs: out, ..d.clone() }, total)
 }
 
 /// Replaces the first occurrence of `needle` at or after paragraph `start_ix`
@@ -567,7 +567,7 @@ pub fn writer_replace_first_from(d: WriterDoc, needle: str, replacement: str, st
     for i in begin..out.len() {
         if out[i].text.contains(needle) {
             out[i].text = out[i].text.replace(needle, replacement)
-            return (WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }, i)
+            return (WriterDoc { paragraphs: out, ..d.clone() }, i)
         }
     }
     (d.clone(), begin)
@@ -581,16 +581,16 @@ pub fn writer_insert_para(d: WriterDoc, at: u64, para: WPara) -> WriterDoc {
         out.push(d.paragraphs[i].clone())
     }
     if pos == d.paragraphs.len() { out.push(para.clone()) }
-    WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }
+    WriterDoc { paragraphs: out, ..d.clone() }
 }
 
 pub fn writer_delete_para(d: WriterDoc, at: u64) -> WriterDoc {
-    if d.paragraphs.len() <= 1 { return WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: [WPara {}] } }
+    if d.paragraphs.len() <= 1 { return WriterDoc { paragraphs: [WPara {}], ..d.clone() } }
     let out: Vec<WPara> = []
     for i in 0..d.paragraphs.len() {
         if i != at { out.push(d.paragraphs[i].clone()) }
     }
-    WriterDoc { title: d.title.clone(), author: d.author.clone(), paragraphs: out }
+    WriterDoc { paragraphs: out, ..d.clone() }
 }
 
 fn html_entity_decode(text: str) -> str {
@@ -776,14 +776,12 @@ pub fn writer_merge_template(doc: WriterDoc, fields: Vec<str>, values: Vec<str>)
             for cell in p.table.cells {
                 cells.push(WCell { text: fill_fields(cell.text.clone(), fields, values), bold: cell.bold, align: cell.align.clone() })
             }
-            let tb = p.table.clone()
-            let filled_table = WTable { rows: tb.rows, cols: tb.cols, header: tb.header, cells: cells }
-            paras.push(WPara { text: p.text.clone(), style: p.style.clone(), align: p.align.clone(), bold: p.bold, italic: p.italic, underline: p.underline, size_pt: p.size_pt, color: p.color.clone(), list_kind: p.list_kind.clone(), table: filled_table })
+            paras.push(WPara { table: WTable { cells, ..p.table.clone() }, ..p.clone() })
         } else {
-            paras.push(WPara { text: fill_fields(p.text.clone(), fields, values), style: p.style.clone(), align: p.align.clone(), bold: p.bold, italic: p.italic, underline: p.underline, size_pt: p.size_pt, color: p.color.clone(), list_kind: p.list_kind.clone(), table: p.table.clone() })
+            paras.push(WPara { text: fill_fields(p.text.clone(), fields, values), ..p.clone() })
         }
     }
-    WriterDoc { title: fill_fields(doc.title.clone(), fields, values), author: doc.author.clone(), paragraphs: paras }
+    WriterDoc { title: fill_fields(doc.title.clone(), fields, values), paragraphs: paras, ..doc.clone() }
 }
 
 /// Accept all tracked changes: drop deleted paragraphs, keep inserted ones as normal.
@@ -795,7 +793,7 @@ pub fn accept_revisions(doc: WriterDoc) -> WriterDoc {
         q.rev = ""
         out.push(q)
     }
-    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone(), comments: doc.comments.clone() }
+    WriterDoc { paragraphs: out, ..doc.clone() }
 }
 
 /// Reject all tracked changes: drop inserted paragraphs, keep deleted ones as normal.
@@ -807,5 +805,5 @@ pub fn reject_revisions(doc: WriterDoc) -> WriterDoc {
         q.rev = ""
         out.push(q)
     }
-    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone(), comments: doc.comments.clone() }
+    WriterDoc { paragraphs: out, ..doc.clone() }
 }

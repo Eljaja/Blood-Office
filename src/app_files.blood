@@ -91,12 +91,7 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
         }
         s.writer = WriterDoc {
             title: if doc.title == "Imported Document" || doc.title == "Untitled Document" { stem } else { doc.title.clone() }
-            author: doc.author.clone()
-            paragraphs: doc.paragraphs.clone()
-            src_zip: doc.src_zip.clone()
-            src_prefix: doc.src_prefix.clone()
-            src_suffix: doc.src_suffix.clone()
-            comments: doc.comments.clone()
+            ..doc.clone()
         }
         s.w_path = path.clone()
         s.w_sel = 0
@@ -137,9 +132,7 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
         }
         s.slides = Deck {
             title: if deck.title == "Imported Presentation" { stem } else { deck.title.clone() }
-            author: deck.author.clone()
-            slides: deck.slides.clone()
-            active: deck.active
+            ..deck.clone()
         }
         s.s_path = path.clone()
         s.s_undo = []

@@ -192,13 +192,13 @@ pub fn deck_showcase() -> Deck {
 pub fn deck_set_slide(deck: Deck, ix: u64, slide: Slide) -> Deck {
     let slides = deck.slides.clone()
     if ix < slides.len() { slides[ix] = slide.clone() }
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+    Deck { slides, ..deck.clone() }
 }
 
 pub fn deck_add_slide(deck: Deck, layout: str) -> Deck {
     let slides = deck.slides.clone()
     slides.push(slide_blank("New Slide", layout))
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+    Deck { slides, ..deck.clone() }
 }
 
 pub fn deck_insert_after(deck: Deck, at: u64, layout: str) -> Deck {
@@ -209,18 +209,18 @@ pub fn deck_insert_after(deck: Deck, at: u64, layout: str) -> Deck {
         if i + 1 == pos { out.push(slide_blank("New Slide", layout)) }
     }
     if pos > deck.slides.len() { out.push(slide_blank("New Slide", layout)) }
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides: out, active: deck.active }
+    Deck { slides: out, ..deck.clone() }
 }
 
 pub fn deck_remove_slide(deck: Deck, ix: u64) -> Deck {
     if deck.slides.len() <= 1 {
-        return Deck { title: deck.title.clone(), author: deck.author.clone(), slides: [slide_blank("New Slide", "title")] }
+        return Deck { slides: [slide_blank("New Slide", "title")], active: 0, ..deck.clone() }
     }
     let out: Vec<Slide> = []
     for i in 0..deck.slides.len() {
         if i != ix { out.push(deck.slides[i].clone()) }
     }
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides: out, active: deck.active }
+    Deck { slides: out, ..deck.clone() }
 }
 
 pub fn deck_move_slide(deck: Deck, ix: u64, up: bool) -> Deck {
@@ -231,7 +231,7 @@ pub fn deck_move_slide(deck: Deck, ix: u64, up: bool) -> Deck {
     let tmp = slides[ix].clone()
     slides[ix] = slides[target].clone()
     slides[target] = tmp
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+    Deck { slides, ..deck.clone() }
 }
 
 pub fn body_bullets(body: str) -> Vec<str> {

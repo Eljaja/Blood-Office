@@ -349,6 +349,12 @@ priv fn c_snapshot(mut s: State) {
     s.c_dirty = true
 }
 
+fn w_page_changed(mut s: State) {
+    s.writer.src_prefix = ""
+    s.writer.src_suffix = ""
+    s.w_dirty = true
+}
+
 priv fn s_snapshot(mut s: State) {
     s.s_undo.push(s.slides.clone())
     s.s_redo = []
@@ -621,19 +627,19 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WPen(nm) => { s.w_pen = nm; s.w_draw = true }
         .WDrawToggle => { s.w_draw = !s.w_draw }
         .WInkClear => { s.w_draw = false; s.status = "Writer ink cleared." }
-        .WColumns(n) => { s.writer.columns = if n < 1u64 { 1u64 } else { if n > 3u64 { 3u64 } else { n } }; s.w_dirty = true; s.status = "Page columns: ${s.writer.columns}." }
-        .WPageBorder(on) => { s.writer.page_border = if on { "2F80ED" } else { "" }; s.w_dirty = true; s.status = if on { "Page border added." } else { "Page border removed." } }
-        .WLineNumbers(on) => { s.writer.line_numbers = on; s.w_dirty = true; s.status = if on { "Line numbers on." } else { "Line numbers off." } }
-        .WHyphenation(on) => { s.writer.hyphenation = on; s.w_dirty = true; s.status = if on { "Automatic hyphenation on." } else { "Automatic hyphenation off." } }
+        .WColumns(n) => { w_page_changed(mut s); s.writer.columns = if n < 1u64 { 1u64 } else { if n > 3u64 { 3u64 } else { n } }; s.status = "Page columns: ${s.writer.columns}." }
+        .WPageBorder(on) => { w_page_changed(mut s); s.writer.page_border = if on { "2F80ED" } else { "" }; s.status = if on { "Page border added." } else { "Page border removed." } }
+        .WLineNumbers(on) => { w_page_changed(mut s); s.writer.line_numbers = on; s.status = if on { "Line numbers on." } else { "Line numbers off." } }
+        .WHyphenation(on) => { w_page_changed(mut s); s.writer.hyphenation = on; s.status = if on { "Automatic hyphenation on." } else { "Automatic hyphenation off." } }
         .WPageColor(hex) => {
             w_snapshot(mut s)
             s.writer.page_color = hex
-            s.w_dirty = true
+            w_page_changed(mut s)
         }
         .WWatermarkInput(t) => {
             w_snapshot(mut s)
             s.writer.watermark = t
-            s.w_dirty = true
+            w_page_changed(mut s)
         }
         .WFootnoteInput(t) => { s.w_note_buf = t }
         .WInsertFootnote => {
@@ -641,7 +647,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 w_snapshot(mut s)
                 s.writer.footnotes.push(s.w_note_buf.clone())
                 s.w_note_buf = ""
-                s.w_dirty = true
+                w_page_changed(mut s)
             }
         }
         .WCitationInput(t) => { s.w_cit_buf = t }
@@ -650,7 +656,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 w_snapshot(mut s)
                 s.writer.citations.push(s.w_cit_buf.clone())
                 s.w_cit_buf = ""
-                s.w_dirty = true
+                w_page_changed(mut s)
             }
         }
         .WInsertToc => {
@@ -732,8 +738,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.w_dirty = true
             }
         }
-        .WHeaderInput(t) => { if s.active == 0 { s.writer.header = t; s.w_dirty = true } }
-        .WFooterInput(t) => { if s.active == 0 { s.writer.footer = t; s.w_dirty = true } }
+        .WHeaderInput(t) => { if s.active == 0 { w_page_changed(mut s); s.writer.header = t } }
+        .WFooterInput(t) => { if s.active == 0 { w_page_changed(mut s); s.writer.footer = t } }
         .WTabSelect(ix) => {
             if s.active == 0 && ix < s.w_tabs.len() && ix != s.w_tab_ix {
                 tab_store_active(mut s)
@@ -1182,7 +1188,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                     out.push(s.slides.slides[i].clone())
                     if i == s.slides.active { out.push(cur_sl.clone()) }
                 }
-                s.slides = Deck { title: s.slides.title.clone(), author: s.slides.author.clone(), slides: out }
+                s.slides = Deck { slides: out, ..s.slides.clone() }
                 s.slides.active = s.slides.active + 1
             }
         }
