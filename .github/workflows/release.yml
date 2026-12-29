@@ -16,9 +16,14 @@ jobs:
     name: Build and verify
     uses: ./.github/workflows/windows.yml
 
+  linux:
+    name: Build Linux packages
+    uses: ./.github/workflows/linux.yml
+
   publish:
     name: Publish GitHub release
-    needs: build
+    needs: [build, linux]
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -30,6 +35,13 @@ jobs:
         with:
           name: blood-office-windows-x86_64
           path: dist/bin
+
+      - name: Download Linux packages
+        if: needs.linux.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: blood-office-linux-x86_64
+          path: dist
 
       - name: Assemble release archive
         run: |
@@ -43,7 +55,8 @@ jobs:
           (
             cd dist
             zip -r -X blood-office-windows-x86_64.zip blood-office-windows-x86_64 >/dev/null
-            sha256sum blood-office-windows-x86_64.zip "blood-office-${GITHUB_REF_NAME}.exe" > SHA256SUMS.txt
+            shopt -s nullglob
+            sha256sum blood-office-windows-x86_64.zip "blood-office-${GITHUB_REF_NAME}.exe" blood-office-linux-x86_64.* > SHA256SUMS.txt
           )
           ls -lh dist/blood-office-windows-x86_64.zip "dist/blood-office-${GITHUB_REF_NAME}.exe" dist/SHA256SUMS.txt
           cat dist/SHA256SUMS.txt
@@ -73,11 +86,13 @@ jobs:
           |---|---|
           | `blood-office-windows-x86_64.zip` | Portable Windows 10/11 x64 build: `blood-office.exe`, README, LICENSE, CHANGELOG, and sample files |
           | `blood-office-{tag}.exe` | Standalone Windows x64 executable (same binary, no unzip needed) |
-          | `SHA256SUMS.txt` | SHA-256 checksums of the Windows archive and standalone executable |
+          | `blood-office-linux-x86_64.AppImage` | Linux x64 build in one file: make it executable and run it |
+          | `blood-office-linux-x86_64.tar.gz` | The same Linux binary with its library, menu entry and icon |
+          | `SHA256SUMS.txt` | SHA-256 checksums of the files above |
 
           Verify the download with `certutil -hashfile blood-office-windows-x86_64.zip SHA256` on Windows, or `sha256sum -c SHA256SUMS.txt` on Linux and macOS.
 
-          **Requirements:** Windows 10/11 x86-64 with Direct3D 12 (hardware GPU or the built-in WARP software adapter). Blood is pre-alpha and pinned to `0.0.26`.
+          **Requirements:** Windows 10/11 x86-64 with Direct3D 12 (hardware GPU or the built-in WARP software adapter), or Linux x86-64 with glibc 2.34 and a Vulkan driver. Blood is pre-alpha and pinned to `0.0.26`.
           """
           print(body + footer)
           PY
@@ -88,7 +103,8 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          assets=(dist/blood-office-windows-x86_64.zip "dist/blood-office-${tag}.exe" dist/SHA256SUMS.txt)
+          shopt -s nullglob
+          assets=(dist/blood-office-windows-x86_64.zip "dist/blood-office-${tag}.exe" dist/blood-office-linux-x86_64.* dist/SHA256SUMS.txt)
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Blood Office ${tag}" --notes-file dist/RELEASE_NOTES.md

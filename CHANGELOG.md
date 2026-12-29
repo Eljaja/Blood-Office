@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - **Open a file from the command line:** `blood-office report.docx` opens the document in its studio, so file managers can use Blood Office for a double click.
+- **Linux packages:** releases carry an AppImage and a `.tar.gz` for x86-64, built on Ubuntu 22.04 and tested by CI. A Linux failure does not hold back the Windows release.
 
 ### Fixed
 
