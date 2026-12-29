@@ -113,7 +113,7 @@ pub fn draw_present(s: State, mut v: ui.View<Msg>) {
     let bg_st = v.style(st_box(theme_present(), 24.0, 18.0, 0.0))
     v.col("present-root", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, style: bg_st }) { mut v =>
         let slide_st = v.style(ui.Style {
-            bg: .Some(ucol(slide_bg_u32(sl, s.dark_mode)))
+            bg: .Some(ucol(slide_bg_u32(sl, false)))
             radius: 8.0
             shadow_blur: 28.0
             shadow_alpha: 0.5
@@ -182,8 +182,8 @@ fn draw_slide_thumbnails(mut v: ui.View<Msg>, s: State) {
 fn draw_slide_editor(mut v: ui.View<Msg>, s: State, zs: f32) {
     let sl = s.slides.slides[s.slides.active]
     let bg_rgb = slide_bg_u32(sl, s.dark_mode)
-    let fg = slide_fg_u32(sl, false)
-    let muted = slide_muted_u32(sl, false)
+    let fg = slide_fg_u32(sl, s.dark_mode)
+    let muted = slide_muted_u32(sl, s.dark_mode)
     let inner = v.style(ui.Style { pad: ui.Insets.xy(46.0 * zs, 36.0 * zs) })
     v.col("sl-edit", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: inner }) { mut v =>
         if sl.layout != "blank" {
