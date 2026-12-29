@@ -6,10 +6,13 @@
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![Rilis](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Windows](../assets/badges/windows.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Linux](../assets/badges/linux.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![macOS](../assets/badges/macos.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Unduhan](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![Lisensi: MIT](../assets/badges/license.svg)](../../LICENSE)
 [![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
-[![Situs proyek](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Situs proyek](../assets/badges/site.svg)](https://saboorsarem.com)
 
 **Sebuah suite perkantoran desktop native — Writer, Calc, dan Slides — yang ditulis dalam bahasa pemrograman [Blood](https://github.com/anomalyco/blood).**
 

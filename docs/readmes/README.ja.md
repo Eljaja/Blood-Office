@@ -6,10 +6,13 @@
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![リリース](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Windows](../assets/badges/windows.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Linux](../assets/badges/linux.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![macOS](../assets/badges/macos.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![ダウンロード数](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![ライセンス: MIT](../assets/badges/license.svg)](../../LICENSE)
 [![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
-[![プロジェクトサイト](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![プロジェクトサイト](../assets/badges/site.svg)](https://saboorsarem.com)
 
 **[Blood](https://github.com/anomalyco/blood) プログラミング言語で書かれたネイティブデスクトップオフィススイート —— Writer、Calc、Slides。**
 

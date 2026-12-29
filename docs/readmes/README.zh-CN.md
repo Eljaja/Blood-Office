@@ -6,10 +6,13 @@
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![发布](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Windows](../assets/badges/windows.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Linux](../assets/badges/linux.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![macOS](../assets/badges/macos.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![下载量](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![许可证：MIT](../assets/badges/license.svg)](../../LICENSE)
 [![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
-[![项目网站](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![项目网站](../assets/badges/site.svg)](https://saboorsarem.com)
 
 **一款使用 [Blood](https://github.com/anomalyco/blood) 编程语言编写的原生桌面办公套件——包含 Writer、Calc 和 Slides 三大组件。**
 

@@ -6,10 +6,13 @@
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![Vydání](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Windows](../assets/badges/windows.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Linux](../assets/badges/linux.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![macOS](../assets/badges/macos.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![Stažení](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![Licence: MIT](../assets/badges/license.svg)](../../LICENSE)
 [![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
-[![Stránka projektu](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Stránka projektu](../assets/badges/site.svg)](https://saboorsarem.com)
 
 **Nativní kancelářský balík pro desktop — Writer, Calc a Slides — napsaný v programovacím jazyce [Blood](https://github.com/anomalyco/blood).**
 

@@ -6,10 +6,13 @@
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
 [![릴리스](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Windows](../assets/badges/windows.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Linux](../assets/badges/linux.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![macOS](../assets/badges/macos.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
 [![다운로드 수](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
 [![라이선스: MIT](../assets/badges/license.svg)](../../LICENSE)
 [![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
-[![프로젝트 사이트](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![프로젝트 사이트](../assets/badges/site.svg)](https://saboorsarem.com)
 
 **[Blood](https://github.com/anomalyco/blood) 프로그래밍 언어로 작성된 네이티브 데스크톱 오피스 스위트 — Writer, Calc, Slides.**
 
