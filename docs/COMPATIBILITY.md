@@ -38,7 +38,7 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 |---|---|---|---|---|
 | Paragraph text, line breaks | Yes | Yes | Yes | `<w:br/>` and multiline text are preserved |
 | Paragraph styles | Partial | Yes | Yes | Normal, Title, Subtitle, Heading 1–3, Quote, Code; unknown style names map to Normal |
-| Bold / italic / underline | Partial | Yes | Yes | Paragraph-level; mixed inline runs in external files are flattened on import |
+| Bold / italic / underline | Yes | Yes | Yes | Per word, with size, color, font, highlight, strike and super/subscript |
 | Strikethrough, subscript/superscript, highlight | Yes | Yes | No | `w:strike`, `w:vertAlign`, `w:shd` fill; PDF renderer approximates sub/sup by a smaller size |
 | Font family | Yes | Yes | No | `w:rFonts` ascii/hAnsi; PDF uses the built-in Helvetica/Courier faces |
 | Indents and line spacing | Yes | Yes | No | `w:ind` left/right/firstLine in twips and `w:spacing` line (240 = single) in twips |
@@ -203,8 +203,8 @@ Compatibility claims in this document are checked in two ways:
 
 ## 7. Known limitations summary
 
-- **Writer:** paragraph-level formatting (no inline runs); tables, headers/footers, comments, and tracked changes round-trip; images, footnotes, equations, and content controls are not supported.
+- **Writer:** tables, headers/footers, comments, and tracked changes round-trip; images, footnotes, equations, and content controls are not supported.
 - **Calc:** cross-sheet formulas, conditional formatting, and chart export exist; merged cells, pivot tables, defined names, and macros are not supported; fixed column widths.
-- **Slides:** text-centric slides with one exported master/layout; no free-form shapes, images, media, animations, or speaker notes in `.pptx`.
+- **Slides:** text-centric slides with one exported master/layout; pictures and tables are drawn on the canvas, other free-form shapes are not; no media, animations, or speaker notes in `.pptx`.
 - **Legacy and encrypted files:** binary `.doc`, `.xls`, `.ppt` and password-protected archives are refused cleanly.
 - **Platform:** native file dialogs work on Windows, macOS, and Linux; Linux needs `xdg-desktop-portal` with a file chooser backend.

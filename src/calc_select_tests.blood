@@ -1,0 +1,123 @@
+namespace office
+
+fn sheet_cell(s: State, at: str) -> str {
+    if parse_cell_ref(at) is .Some((row, col)) { get_cell(s.calc.sheets[s.calc.active], row, col).raw } else { "" }
+}
+
+test "drag selects a block in any direction" {
+    let s = initial_state(TAB_CALC)
+    let view = GridView {}
+    apply_ui_msg(mut s, .CalcPress(.Cell { row: 4, col: 3 }, false, view))
+    apply_ui_msg(mut s, .CalcDragTo(1, 1))
+    apply_ui_msg(mut s, .CalcRelease)
+    assert selection_label(s) == "B2:D5"
+    assert s.c_row == 4 && s.c_col == 3
+    apply_ui_msg(mut s, .CalcDragTo(9, 9))
+    assert selection_label(s) == "B2:D5"
+    apply_ui_msg(mut s, .CalcPress(.Cell { row: 6, col: 4 }, true, view))
+    assert selection_label(s) == "D5:E7"
+}
+
+test "headers select whole rows and columns" {
+    let s = initial_state(TAB_CALC)
+    let view = GridView {}
+    apply_ui_msg(mut s, .CalcPress(.Col { col: 1 }, false, view))
+    apply_ui_msg(mut s, .CalcDragTo(0, 3))
+    apply_ui_msg(mut s, .CalcRelease)
+    assert selection_label(s) == "B:D"
+    apply_ui_msg(mut s, .CalcPress(.Row { row: 2 }, false, view))
+    apply_ui_msg(mut s, .CalcRelease)
+    assert selection_label(s) == "3:3"
+    apply_ui_msg(mut s, .CalcPress(.Row { row: 5 }, true, view))
+    assert selection_label(s) == "3:6"
+    apply_ui_msg(mut s, .CalcPress(.Col { col: 1 }, false, view))
+    apply_ui_msg(mut s, .CalcMove(0, 1, true, view))
+    assert selection_label(s) == "B:C" && s.c_top == 0
+}
+
+test "pointer positions map to cells and headers" {
+    let s = initial_state(TAB_CALC)
+    assert grid_hit(s, 10.0, 10.0) == GridHit.All
+    assert grid_hit(s, 200.0, 10.0) == (GridHit.Col { col: 1 })
+    assert grid_hit(s, 10.0, 60.0) == (GridHit.Row { row: 1 })
+    assert grid_hit(s, 60.0, 30.0) == (GridHit.Cell { row: 0, col: 0 })
+    s.c_freeze_row = 1
+    s.c_top = 10
+    assert grid_hit(s, 60.0, 30.0) == (GridHit.Cell { row: 0, col: 0 })
+    assert grid_hit(s, 60.0, 60.0) == (GridHit.Cell { row: 10, col: 0 })
+}
+
+test "typing replaces, Enter and Tab commit and move" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcSelect(9, 0))
+    apply_ui_msg(mut s, .CalcType("4"))
+    apply_ui_msg(mut s, .BarInput("42"))
+    apply_ui_msg(mut s, .CalcCommit(1, 0))
+    assert sheet_cell(s, "A10") == "42"
+    assert s.c_row == 10 && s.c_col == 0 && !s.c_edit
+    apply_ui_msg(mut s, .CalcType("x"))
+    apply_ui_msg(mut s, .CalcCommit(0, 1))
+    assert sheet_cell(s, "A11") == "x"
+    assert s.c_row == 10 && s.c_col == 1
+    apply_ui_msg(mut s, .CalcType("lost"))
+    apply_ui_msg(mut s, .CalcCancel)
+    assert sheet_cell(s, "B11") == ""
+    assert !s.c_edit
+}
+
+test "leaving a cell by click keeps what was typed" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcSelect(9, 0))
+    apply_ui_msg(mut s, .CalcType("7"))
+    apply_ui_msg(mut s, .CalcPress(.Cell { row: 0, col: 0 }, false, GridView {}))
+    assert sheet_cell(s, "A10") == "7"
+    assert s.c_row == 0
+}
+
+test "Enter without a change leaves no undo step" {
+    let s = initial_state(TAB_CALC)
+    let steps = s.c_undo.len()
+    apply_ui_msg(mut s, .CalcCommit(1, 0))
+    assert s.c_undo.len() == steps
+    assert !s.c_dirty
+}
+
+test "delete clears the block and undo brings it back" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcSelect(1, 1))
+    apply_ui_msg(mut s, .CalcMove(1, 1, true, GridView {}))
+    apply_ui_msg(mut s, .CalcDelete)
+    assert sheet_cell(s, "B2") == "" && sheet_cell(s, "C3") == ""
+    assert sheet_cell(s, "B4") == "860"
+    apply_undo(mut s)
+    assert sheet_cell(s, "B2") == "1200" && sheet_cell(s, "C3") == "1120"
+}
+
+test "jump stops at the edge of the data" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcSelect(1, 1))
+    apply_ui_msg(mut s, .CalcJump(1, 0, false))
+    assert s.c_row == 5
+    apply_ui_msg(mut s, .CalcJump(0, 1, true))
+    assert selection_label(s) == "B6:D6"
+    apply_ui_msg(mut s, .CalcSelect(9, 1))
+    apply_ui_msg(mut s, .CalcJump(-1, 0, false))
+    assert s.c_row == 5
+}
+
+test "grid keys keep app shortcuts free" {
+    let view = GridView {}
+    assert calc_key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true }, view) is .None
+    assert calc_key(ui.KeyIn.Tab, ui.Mods { shift: true }, view) == .Some(Msg.CalcCommit(0, -1))
+    assert calc_key(ui.KeyIn.Down, ui.Mods { shift: true }, view) == .Some(Msg.CalcMove(1, 0, true, view))
+}
+
+test "name box waits for Enter and takes ranges" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcNameInput("d"))
+    assert s.c_row == 1 && s.c_col == 1
+    apply_ui_msg(mut s, .CalcNameGo("D3:F9"))
+    assert selection_label(s) == "D3:F9"
+    apply_ui_msg(mut s, .CalcNameGo("nope"))
+    assert selection_label(s) == "D3:F9"
+}

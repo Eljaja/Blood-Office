@@ -1,0 +1,51 @@
+namespace office
+
+@derive(Eq, Copy)
+pub enum Leave { App, Tab(u64), Open }
+
+pub fn unsaved_names(s: State) -> Vec<str> {
+    let names: Vec<str> = []
+    match s.leave {
+        .Tab(ix) => {
+            if ix < s.w_tabs.len() && tab_dirty(s, ix) { names.push(s.w_tabs[ix].doc.title.clone()) }
+        }
+        .Open => { if active_dirty(s) { names.push(active_title(s)) } }
+        .App => {
+            for i in 0..s.w_tabs.len() {
+                if tab_dirty(s, i) { names.push(if i == s.w_tab_ix { s.writer.title.clone() } else { s.w_tabs[i].doc.title.clone() }) }
+            }
+            if s.c_dirty { names.push(s.calc.title.clone()) }
+            if s.s_dirty { names.push(s.slides.title.clone()) }
+        }
+    }
+    names
+}
+
+fn tab_dirty(s: State, ix: u64) -> bool { if ix == s.w_tab_ix { s.w_dirty } else { s.w_tabs[ix].dirty } }
+
+fn active_title(s: State) -> str {
+    if s.active == TAB_WRITER { s.writer.title.clone() } else if s.active == TAB_CALC { s.calc.title.clone() } else { s.slides.title.clone() }
+}
+
+pub fn ask_before(mut s: State, leave: Leave) -> bool {
+    s.leave = leave
+    if unsaved_names(s).is_empty() { return false }
+    s.modal = "unsaved"
+    if leave is .Tab(ix) {
+        if ix != s.w_tab_ix { apply_ui_msg(mut s, .WTabSelect(ix)) }
+        return true
+    }
+    if active_dirty(s) { return true }
+    if s.c_dirty { s.active = TAB_CALC }
+    else if s.s_dirty { s.active = TAB_SLIDES }
+    else {
+        s.active = TAB_WRITER
+        for i in 0..s.w_tabs.len() {
+            if tab_dirty(s, i) {
+                if i != s.w_tab_ix { apply_ui_msg(mut s, .WTabSelect(i)) }
+                break
+            }
+        }
+    }
+    true
+}

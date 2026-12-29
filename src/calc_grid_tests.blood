@@ -1,0 +1,48 @@
+namespace office
+
+test "grid view fits whole cells" {
+    let v = grid_view(1400.0, 700.0, 1.0, true)
+    assert v.rows == 24
+    assert v.cols == 13
+    let tiny = grid_view(10.0, 10.0, 1.0, true)
+    assert tiny.rows == 1 && tiny.cols == 1
+    assert grid_view(1400.0, 700.0, 2.0, true).rows == 11
+}
+
+test "frozen rows stay while the rest scrolls" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcNameGo("A3"))
+    apply_ui_msg(mut s, .CalcFreezeHere)
+    apply_ui_msg(mut s, .CalcWheel(10000, 0))
+    assert grid_row(s, 0) == 0
+    assert grid_row(s, 1) == 1
+    assert grid_row(s, 2) == 12
+    apply_ui_msg(mut s, .CalcWheel(-90000, 0))
+    assert grid_row(s, 2) == 2
+}
+
+test "moving past the edge scrolls just enough" {
+    let s = initial_state(TAB_CALC)
+    let view = GridView { rows: 10, cols: 5 }
+    for _i in 0..11u64 { apply_ui_msg(mut s, .CalcMove(1, 0, false, view)) }
+    assert s.c_row == 12 && s.c_top == 3
+    for _i in 0..6u64 { apply_ui_msg(mut s, .CalcMove(0, 1, false, view)) }
+    assert s.c_col == 7 && s.c_left == 3
+    apply_ui_msg(mut s, .CalcMove(-50, -50, false, view))
+    assert s.c_row == 0 && s.c_col == 0 && s.c_top == 0 && s.c_left == 0
+}
+
+test "small wheel steps add up to a row" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcWheel(600, 0))
+    assert s.c_top == 0
+    apply_ui_msg(mut s, .CalcWheel(600, 0))
+    assert s.c_top == 1
+}
+
+test "freezing far down the sheet is refused" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcNameGo("A90"))
+    apply_ui_msg(mut s, .CalcFreezeHere)
+    assert s.c_freeze_row == 0
+}

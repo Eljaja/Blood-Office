@@ -1,0 +1,142 @@
+namespace office
+
+const COL_MIN_PX: u64 = 24
+const COL_MAX_PX: u64 = 1200
+const EDGE_GRIP: f32 = 4.0
+const HANDLE_GRIP: f32 = 6.0
+
+pub fn col_px(sheet: Sheet, col: u64) -> f32 {
+    for cw in sheet.col_widths {
+        if cw.col == col { return (cw.width * 7.0 + 5.0).to_f32() }
+    }
+    CALC_COL_W
+}
+
+pub fn grid_side(s: State) -> f32 {
+    if s.c_show_headings { CALC_ROW_HEAD_W * zoom_scale(s.zoom) + 1.0 } else { 0.0 }
+}
+
+fn col_pitch(s: State, col: u64) -> f32 {
+    col_px(s.calc.sheets[s.calc.active], col) * zoom_scale(s.zoom) + 1.0
+}
+
+pub fn grid_view_for(s: State, w: f32, h: f32) -> GridView {
+    let base = grid_view(w, h, zoom_scale(s.zoom), s.c_show_headings)
+    let space = w - grid_side(s)
+    let used: f32 = 0.0
+    let cols: u64 = 0
+    while s.c_left + cols <= CALC_MAX_COL {
+        used += col_pitch(s, s.c_left + cols)
+        if used > space { break }
+        cols += 1
+    }
+    GridView { rows: base.rows, cols: if cols == 0 { 1 } else { cols }, wide: if space > 1.0 { space.to_u64() } else { 1 } }
+}
+
+pub fn grid_col_x(s: State, col: u64) -> f32 {
+    let x = grid_side(s)
+    for at in s.c_left..col { x += col_pitch(s, at) }
+    x
+}
+
+pub fn grid_col_at(s: State, x: f32) -> u64 {
+    let edge = grid_side(s)
+    let col = s.c_left
+    while col < CALC_MAX_COL {
+        edge += col_pitch(s, col)
+        if x < edge { break }
+        col += 1
+    }
+    col
+}
+
+pub fn grid_edge_at(s: State, x: f32) -> Option<u64> {
+    let edge = grid_side(s)
+    for col in s.c_left..=s.c_left + s.c_view.cols {
+        edge += col_pitch(s, col)
+        if x >= edge - EDGE_GRIP && x <= edge + EDGE_GRIP { return .Some(col) }
+        if x < edge { break }
+    }
+    .None
+}
+
+pub fn reveal_col(mut s: State, col: u64) {
+    if col < s.c_left { s.c_left = col }
+    if s.c_view.wide == 0 {
+        if col >= s.c_left + s.c_view.cols { s.c_left = col + 1 - s.c_view.cols }
+        return
+    }
+    let space = s.c_view.wide.to_f32()
+    let used: f32 = 0.0
+    let first = col
+    loop {
+        used += col_pitch(s, first)
+        if used > space && first < col { first += 1; break }
+        if used > space || first <= s.c_left { break }
+        first -= 1
+    }
+    if first > s.c_left { s.c_left = first }
+}
+
+@derive(Copy)
+pub struct GridBox {
+    pub x: f32 = 0.0
+    pub y: f32 = 0.0
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub corner: bool = false
+}
+
+pub fn grid_box_of(s: State, rng: CellRange) -> Option<GridBox> {
+    let row_h = CALC_ROW_H * zoom_scale(s.zoom)
+    let top: Option<u64> = .None
+    let count: u64 = 0
+    let last: u64 = 0
+    for ix in 0..=s.c_view.rows {
+        let row = grid_row(s, ix)
+        if row < rng.r0 || row > rng.r1 { continue }
+        if top is .None { top = .Some(ix) }
+        count += 1
+        last = row
+    }
+    let Option.Some(first) = top else { return .None }
+    let right = s.c_left + s.c_view.cols
+    if rng.c1 < s.c_left || rng.c0 > right { return .None }
+    let c0 = if rng.c0 < s.c_left { s.c_left } else { rng.c0 }
+    let c1 = if rng.c1 > right { right } else { rng.c1 }
+    let x = grid_col_x(s, c0)
+    .Some(GridBox { x, y: first.to_f32() * row_h, w: grid_col_x(s, c1 + 1) - x, h: count.to_f32() * row_h, corner: last == rng.r1 && c1 == rng.c1 })
+}
+
+pub fn on_handle(s: State, x: f32, y: f32) -> bool {
+    if s.c_edit { return false }
+    let Option.Some(at) = grid_box_of(s, selection_range(s)) else { return false }
+    if !at.corner { return false }
+    let dx = x - (at.x + at.w)
+    let dy = y - CALC_HEAD_H * zoom_scale(s.zoom) - (at.y + at.h)
+    dx > 0.0 - HANDLE_GRIP && dx < HANDLE_GRIP && dy > 0.0 - HANDLE_GRIP && dy < HANDLE_GRIP
+}
+
+pub fn calc_set_col_px(mut s: State, col: u64, px: u64) {
+    let wide = if px < COL_MIN_PX { COL_MIN_PX } else if px > COL_MAX_PX { COL_MAX_PX } else { px }
+    let width = (wide.to_f64() - 5.0) / 7.0
+    let list = s.calc.sheets[s.calc.active].col_widths.clone()
+    let found = false
+    for i in 0..list.len() {
+        if list[i].col == col { list[i].width = width; found = true }
+    }
+    if !found { list.push(ColWidth { col, width }) }
+    s.calc.sheets[s.calc.active].col_widths = list
+}
+
+pub fn calc_fit_col(mut s: State, col: u64) {
+    let longest: u64 = 1
+    let ix = s.calc.active
+    for cell in s.calc.sheets[ix].cells {
+        if cell.col != col || cell.raw.is_empty() { continue }
+        let chars = format_cell_display(cell, cell_value(s.calc, ix, cell)).len()
+        if chars > longest { longest = chars }
+    }
+    c_snapshot(mut s)
+    calc_set_col_px(mut s, col, longest * 8 + 18)
+}

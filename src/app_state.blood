@@ -3,10 +3,6 @@ namespace office
 pub const TAB_WRITER: u64 = 0
 pub const TAB_CALC: u64 = 1
 pub const TAB_SLIDES: u64 = 2
-pub const CALC_NAV_UP: u64 = 0
-pub const CALC_NAV_DOWN: u64 = 1
-pub const CALC_NAV_LEFT: u64 = 2
-pub const CALC_NAV_RIGHT: u64 = 3
 pub const CALC_AXIS_ROW: u64 = 0
 pub const CALC_AXIS_COL: u64 = 1
 
@@ -48,8 +44,7 @@ pub enum Msg {
     ConfirmRenameSheet
 
     WSelect(u64)
-    WTextInput(str)
-    WNewLine
+    WPage(i64, WAct)
     WStyle(str)
     WToggleBold
     WToggleItalic
@@ -114,6 +109,7 @@ pub enum Msg {
     CalcToggleHeadings
     CalcFreezeHere
     CalcUnfreeze
+    CalcNameInput(str)
     CalcNameGo(str)
     CalcRemoveDuplicates
     CalcTextToColumns
@@ -130,6 +126,8 @@ pub enum Msg {
     ToggleStylesPane
     ToggleInspector
     WinClose
+    LeaveSave
+    LeaveDiscard
     WinMaximize
     WinZoom
     DialogPoll
@@ -156,8 +154,29 @@ pub enum Msg {
     RuleClear
 
     CalcSelect(u64, u64)
-    CalcNav(u64)
-    CalcPageNav(bool)
+    CalcMove(i64, i64, bool, GridView)
+    CalcJump(i64, i64, bool)
+    CalcPress(GridHit, bool, GridView)
+    CalcDragTo(u64, u64)
+    CalcRelease
+    CalcResize(u64, u64)
+    CalcFitCol(u64)
+    CalcPointer(ui.PointerCursor)
+    CalcSelectAll
+    CalcType(str)
+    CalcEdit
+    CalcCommit(i64, i64)
+    CalcCancel
+    CalcDelete
+    CalcCopy
+    CalcCut
+    CalcPasteAsk
+    CalcPaste(str)
+    CalcField(FieldEdit)
+    CalcPoint(u64, u64, bool)
+    CalcMenu(u64, u64, GridHit, GridView)
+    CalcMenuClose
+    CalcWheel(i64, i64)
     CalcGridShift(u64, bool)
     BarInput(str)
     CommitBar
@@ -169,6 +188,8 @@ pub enum Msg {
     CalcFg(str)
     CalcInsertRow
     CalcDeleteRow
+    CalcInsertCol
+    CalcDeleteCol
     CalcSort(bool)
     CalcAddSheet
     CalcRemoveSheet
@@ -205,6 +226,9 @@ pub enum Msg {
     ShapeSelect(u64)
     ShapeToggle(u64)
     ShapeClear
+    ShapeGrab(u64, GrabKind, f64, f64, bool)
+    ShapeDragTo(f64, f64, bool)
+    ShapeDrop
     ShapeZOrder(str)
     ShapeAlign(str)
     ShapeDistribute(bool)
@@ -251,6 +275,10 @@ pub struct State {
     pub c_dirty: bool = false
     pub s_dirty: bool = false
 
+    pub w_ed: WEditor = WEditor {}
+    pub w_faces: Vec<str> = []
+    pub pics: Vec<SlidePic> = []
+    pub s_grab: Option<SlideGrab> = .None
     pub w_sel: u64 = 2
     pub w_cell: u64 = 0
     pub w_find: str = ""
@@ -262,8 +290,28 @@ pub struct State {
 
     pub c_row: u64 = 1
     pub c_col: u64 = 1
+    pub c_end_row: u64 = 1
+    pub c_end_col: u64 = 1
+    pub c_edit: bool = false
+    pub c_name: Option<str> = .None
+    pub c_drag: GridDrag = .Idle
+    pub c_drag_col: u64 = 0
+    pub c_resized: bool = false
+    pub c_fill: CellRange = CellRange {}
+    pub c_pointer: ui.PointerCursor = .Default
+    pub c_clip: CalcClip = CalcClip {}
+    pub c_marked: bool = false
+    pub c_field: ui.TextField = ui.TextField {}
+    pub c_point: CellRange = CellRange {}
+    pub c_point_len: u64 = 0
+    pub c_menu: Option<(u64, u64)> = .None
+    pub clip_out: Option<str> = .None
+    pub clip_ask: bool = false
     pub c_top: u64 = 0
     pub c_left: u64 = 0
+    pub c_view: GridView = GridView {}
+    pub c_wheel_row: i64 = 0
+    pub c_wheel_col: i64 = 0
     pub bar_text: str = "1200"
     pub c_show_grid: bool = true
     pub c_show_fbar: bool = true
@@ -291,6 +339,7 @@ pub struct State {
     pub comments_open: bool = false
     pub comment_buf: str = ""
     pub w_tabs: Vec<DocTab> = []
+    pub leave: Leave = .App
     pub w_tab_ix: u64 = 0
     pub mm_path: str = ""
     pub mm_rec: u64 = 0
@@ -338,25 +387,36 @@ pub fn active_file_label(s: State) -> str {
     if active_dirty(s) { "${base} •" } else { base }
 }
 
-priv fn w_snapshot(mut s: State) {
+fn w_snapshot(mut s: State) {
     s.w_undo.push(s.writer.clone())
     s.w_redo = []
     s.w_dirty = true
 }
 
-priv fn c_snapshot(mut s: State) {
+fn c_snapshot(mut s: State) {
     s.c_undo.push(s.calc.clone())
     s.c_redo = []
     s.c_dirty = true
 }
 
-priv fn s_snapshot(mut s: State) {
+fn w_page_changed(mut s: State) {
+    s.writer.src_prefix = ""
+    s.writer.src_suffix = ""
+    s.w_dirty = true
+}
+
+fn s_snapshot(mut s: State) {
     s.s_undo.push(s.slides.clone())
     s.s_redo = []
     s.s_dirty = true
 }
 
-priv fn sync_bar(mut s: State) {
+fn format_selection(mut s: State, style: CellStyle) {
+    c_snapshot(mut s)
+    s.calc = calc_format_range(s.calc, s.calc.active, selection_range(s), style)
+}
+
+fn sync_bar(mut s: State) {
     if s.calc.active < s.calc.sheets.len() {
         s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
     } else {
@@ -395,14 +455,16 @@ pub fn apply_undo(mut s: State) {
     if s.active == 0 {
         if (try s.w_undo.pop()).ok() is .Some(prev) {
             s.w_redo.push(s.writer.clone())
+            let old = s.writer.clone()
             s.writer = prev.clone()
-            if s.w_sel >= s.writer.paragraphs.len() { s.w_sel = s.writer.paragraphs.len() - 1 }
+            writer_after_undo(mut s, old)
             s.w_dirty = true
         }
     } else if s.active == 1 {
         if (try s.c_undo.pop()).ok() is .Some(prev) {
             s.c_redo.push(s.calc.clone())
             s.calc = prev.clone()
+            s.c_edit = false
             sync_bar(mut s)
             s.c_dirty = true
         }
@@ -418,14 +480,17 @@ pub fn apply_undo(mut s: State) {
 pub fn apply_redo(mut s: State) {
     if s.active == 0 {
         if (try s.w_redo.pop()).ok() is .Some(nxt) {
-            s.w_undo.push(s.writer.clone())
+            let old = s.writer.clone()
+            s.w_undo.push(old.clone())
             s.writer = nxt.clone()
+            writer_after_undo(mut s, old)
             s.w_dirty = true
         }
     } else if s.active == 1 {
         if (try s.c_redo.pop()).ok() is .Some(nxt) {
             s.c_undo.push(s.calc.clone())
             s.calc = nxt.clone()
+            s.c_edit = false
             sync_bar(mut s)
             s.c_dirty = true
         }
@@ -459,6 +524,7 @@ fn tab_load(mut s: State, ix: u64) {
         s.w_path = s.w_tabs[ix].path.clone()
         s.w_dirty = s.w_tabs[ix].dirty
         s.w_sel = s.w_tabs[ix].sel
+        writer_reset(mut s)
         s.zoom = s.w_tabs[ix].zoom
         s.w_tab_ix = ix
         s.w_undo = []
@@ -482,7 +548,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         }
         .CloseModal => { s.modal = "" }
         .NewBlank => {
-            if s.active == 0 { w_snapshot(mut s); s.writer = writer_blank("Untitled Document"); s.w_path = ""; s.w_sel = 0; s.w_dirty = false }
+            if s.active == 0 { w_snapshot(mut s); s.writer = writer_blank("Untitled Document"); s.w_path = ""; s.w_sel = 0; writer_reset(mut s); s.w_dirty = false }
             else if s.active == 1 { c_snapshot(mut s); s.calc = calc_blank("Untitled Spreadsheet"); s.c_path = ""; s.c_row = 0; s.c_col = 0; sync_bar(mut s); s.c_dirty = false }
             else { s_snapshot(mut s); s.slides = deck_blank("Untitled Presentation"); s.s_path = ""; s.s_dirty = false }
             s.modal = ""
@@ -505,136 +571,73 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             s.status = "Sheet renamed."
         }
         .WSelect(ix) => {
-            if ix < s.writer.paragraphs.len() { s.w_sel = ix }
+            writer_select_para(mut s, ix)
         }
-        .WTextInput(t) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                s.writer.paragraphs[s.w_sel].text = t
-                s.w_dirty = true
-            }
-        }
-        .WNewLine => {
-            if s.w_sel < s.writer.paragraphs.len() && !para_is_table(s.writer.paragraphs[s.w_sel]) {
-                w_snapshot(mut s)
-                let cur = s.writer.paragraphs[s.w_sel].clone()
-                let next = WPara {
-                    style: cur.style.clone()
-                    align: cur.align.clone()
-                    bold: cur.bold
-                    italic: cur.italic
-                    underline: cur.underline
-                    size_pt: cur.size_pt
-                    color: cur.color.clone()
-                    list_kind: cur.list_kind.clone()
-                    font: cur.font.clone()
-                }
-                s.writer = writer_insert_para(s.writer.clone(), s.w_sel + 1, next)
-                s.w_sel = s.w_sel + 1
-            }
-        }
-        .WStyle(st) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                s.writer.paragraphs[s.w_sel].style = st.clone()
-                s.writer.paragraphs[s.w_sel].size_pt = style_default_size(st)
-                s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
-            }
-        }
-        .WToggleBold => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].bold = !s.writer.paragraphs[s.w_sel].bold } }
-        .WToggleItalic => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].italic = !s.writer.paragraphs[s.w_sel].italic } }
-        .WToggleUnderline => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].underline = !s.writer.paragraphs[s.w_sel].underline } }
+        .WPage(scroll, act) => writer_act(mut s, scroll, move act)
+        .WStyle(st) => writer_each(mut s, |mut p| writer_style(mut p, st))
+        .WToggleBold => { let on = writer_fmt(s).bold; writer_format(mut s, .Bold(!on)) }
+        .WToggleItalic => { let on = writer_fmt(s).italic; writer_format(mut s, .Italic(!on)) }
+        .WToggleUnderline => { let on = writer_fmt(s).underline; writer_format(mut s, .Underline(!on)) }
         .WFontSizeStep(up) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_sz = s.writer.paragraphs[s.w_sel].size_pt
-                s.writer.paragraphs[s.w_sel].size_pt = if up { if cur_sz >= 48 { 48 } else { cur_sz + 1 } } else { if cur_sz <= 8 { 8 } else { cur_sz - 1 } }
-            }
+            let size = writer_fmt(s).size_pt
+            writer_format(mut s, .Size(if up { if size >= 96 { 96 } else { size + 1 } } else if size <= 6 { 6 } else { size - 1 }))
         }
         .WAlign(a) => {
-            if s.w_sel < s.writer.paragraphs.len() {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
                 w_snapshot(mut s)
-                if para_is_table(s.writer.paragraphs[s.w_sel]) {
-                    let cols = s.writer.paragraphs[s.w_sel].table.cols
-                    s.writer.paragraphs[s.w_sel].table = table_with_cell_align(s.writer.paragraphs[s.w_sel].table.clone(), s.w_cell / cols, s.w_cell % cols, a)
-                } else { s.writer.paragraphs[s.w_sel].align = a }
-            }
+                let cols = s.writer.paragraphs[s.w_sel].table.cols
+                s.writer.paragraphs[s.w_sel].table = table_with_cell_align(s.writer.paragraphs[s.w_sel].table.clone(), s.w_cell / cols, s.w_cell % cols, a)
+            } else { writer_each(mut s, |mut p| p.align = a.clone()) }
         }
-        .WColor(c) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].color = c } }
+        .WColor(c) => writer_format(mut s, .Color(c))
         .WListToggle(kind) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur = s.writer.paragraphs[s.w_sel].list_kind
-                s.writer.paragraphs[s.w_sel].list_kind = if cur == kind { "none" } else { kind }
-            }
+            let on = s.writer.paragraphs[s.w_sel].list_kind != kind
+            writer_each(mut s, |mut p| p.list_kind = if on { kind.clone() } else { "none" })
         }
-        .WToggleStrike => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].strike = !s.writer.paragraphs[s.w_sel].strike } }
-        .WToggleVertAlign(kind) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_v = s.writer.paragraphs[s.w_sel].vert.clone()
-                s.writer.paragraphs[s.w_sel].vert = if cur_v == kind { "" } else { kind.clone() }
-            }
-        }
-        .WToggleHighlight => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_h = s.writer.paragraphs[s.w_sel].highlight.clone()
-                s.writer.paragraphs[s.w_sel].highlight = if cur_h == "" { "FFF59D" } else { "" }
-            }
-        }
+        .WToggleStrike => { let on = writer_fmt(s).strike; writer_format(mut s, .Strike(!on)) }
+        .WToggleVertAlign(kind) => { let cur = writer_fmt(s).vert; writer_format(mut s, .Vert(if cur == kind { "" } else { kind })) }
+        .WToggleHighlight => { let cur = writer_fmt(s).highlight; writer_format(mut s, .Highlight(if cur.is_empty() { "FFF59D" } else { "" })) }
         .WClearFormat => {
             if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
                 let st = s.writer.paragraphs[s.w_sel].style.clone()
-                s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
-                s.writer.paragraphs[s.w_sel].italic = false
-                s.writer.paragraphs[s.w_sel].underline = false
-                s.writer.paragraphs[s.w_sel].strike = false
-                s.writer.paragraphs[s.w_sel].vert = ""
-                s.writer.paragraphs[s.w_sel].highlight = ""
-                s.writer.paragraphs[s.w_sel].size_pt = style_default_size(st)
-                s.writer.paragraphs[s.w_sel].color = "1E1E28"
-                s.writer.paragraphs[s.w_sel].font = ""
+                writer_format(mut s, .Clear(WFmt { bold: style_default_bold(st), size_pt: style_default_size(st) }))
                 s.writer.paragraphs[s.w_sel].indent_left = 0
                 s.writer.paragraphs[s.w_sel].indent_right = 0
                 s.writer.paragraphs[s.w_sel].indent_first = 0
                 s.writer.paragraphs[s.w_sel].line = 0
             }
         }
-        .WFontFamily(f) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].font = f } }
+        .WFontFamily(f) => writer_format(mut s, .Font(f))
         .WIndentStep(delta) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let next = s.writer.paragraphs[s.w_sel].indent_left + delta
-                s.writer.paragraphs[s.w_sel].indent_left = if next < 0 { 0 } else { if next > 4320 { 4320 } else { next } }
+            writer_each(mut s) { mut p =>
+                let next = p.indent_left + delta
+                p.indent_left = if next < 0 { 0 } else if next > 4320 { 4320 } else { next }
             }
         }
         .WLineStep(delta) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_l = s.writer.paragraphs[s.w_sel].line
-                let base = if cur_l == 0 { 276 } else { cur_l }
+            writer_each(mut s) { mut p =>
+                let base = if p.line == 0 { 276u64 } else { p.line }
                 let next = if delta > 0 { base + 60 } else { base - 60 }
-                s.writer.paragraphs[s.w_sel].line = if next < 240 { 240 } else { if next > 720 { 720 } else { next } }
+                p.line = if next < 240 { 240 } else if next > 720 { 720 } else { next }
             }
         }
         .RibbonTab(t) => { s.ribbon_tab = t }
         .WPen(nm) => { s.w_pen = nm; s.w_draw = true }
         .WDrawToggle => { s.w_draw = !s.w_draw }
         .WInkClear => { s.w_draw = false; s.status = "Writer ink cleared." }
-        .WColumns(n) => { s.writer.columns = if n < 1u64 { 1u64 } else { if n > 3u64 { 3u64 } else { n } }; s.w_dirty = true; s.status = "Page columns: ${s.writer.columns}." }
-        .WPageBorder(on) => { s.writer.page_border = if on { "2F80ED" } else { "" }; s.w_dirty = true; s.status = if on { "Page border added." } else { "Page border removed." } }
-        .WLineNumbers(on) => { s.writer.line_numbers = on; s.w_dirty = true; s.status = if on { "Line numbers on." } else { "Line numbers off." } }
-        .WHyphenation(on) => { s.writer.hyphenation = on; s.w_dirty = true; s.status = if on { "Automatic hyphenation on." } else { "Automatic hyphenation off." } }
+        .WColumns(n) => { w_page_changed(mut s); s.writer.columns = if n < 1u64 { 1u64 } else { if n > 3u64 { 3u64 } else { n } }; s.status = "Page columns: ${s.writer.columns}." }
+        .WPageBorder(on) => { w_page_changed(mut s); s.writer.page_border = if on { "2F80ED" } else { "" }; s.status = if on { "Page border added." } else { "Page border removed." } }
+        .WLineNumbers(on) => { w_page_changed(mut s); s.writer.line_numbers = on; s.status = if on { "Line numbers on." } else { "Line numbers off." } }
+        .WHyphenation(on) => { w_page_changed(mut s); s.writer.hyphenation = on; s.status = if on { "Automatic hyphenation on." } else { "Automatic hyphenation off." } }
         .WPageColor(hex) => {
             w_snapshot(mut s)
             s.writer.page_color = hex
-            s.w_dirty = true
+            w_page_changed(mut s)
         }
         .WWatermarkInput(t) => {
             w_snapshot(mut s)
             s.writer.watermark = t
-            s.w_dirty = true
+            w_page_changed(mut s)
         }
         .WFootnoteInput(t) => { s.w_note_buf = t }
         .WInsertFootnote => {
@@ -642,7 +645,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 w_snapshot(mut s)
                 s.writer.footnotes.push(s.w_note_buf.clone())
                 s.w_note_buf = ""
-                s.w_dirty = true
+                w_page_changed(mut s)
             }
         }
         .WCitationInput(t) => { s.w_cit_buf = t }
@@ -651,7 +654,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 w_snapshot(mut s)
                 s.writer.citations.push(s.w_cit_buf.clone())
                 s.w_cit_buf = ""
-                s.w_dirty = true
+                w_page_changed(mut s)
             }
         }
         .WInsertToc => {
@@ -689,7 +692,9 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if s.calc.active < s.calc.sheets.len() {
                 c_snapshot(mut s)
                 let ix = s.calc.sheets[s.calc.active].charts.len()
-                s.calc.sheets[s.calc.active].charts.push(Chart { kind: kind.clone(), title: "Chart ${ix + 1}", range: "A1:B4" })
+                let area = used_range(s.calc.sheets[s.calc.active], selection_range(s))
+                let range = if selection_is_single(s) { "A1:B4" } else { "${cell_ref(area.r0, area.c0)}:${cell_ref(area.r1, area.c1)}" }
+                s.calc.sheets[s.calc.active].charts.push(Chart { kind: kind.clone(), title: "Chart ${ix + 1}", range })
                 s.c_dirty = true
             }
         }
@@ -733,8 +738,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.w_dirty = true
             }
         }
-        .WHeaderInput(t) => { if s.active == 0 { s.writer.header = t; s.w_dirty = true } }
-        .WFooterInput(t) => { if s.active == 0 { s.writer.footer = t; s.w_dirty = true } }
+        .WHeaderInput(t) => { if s.active == 0 { w_page_changed(mut s); s.writer.header = t } }
+        .WFooterInput(t) => { if s.active == 0 { w_page_changed(mut s); s.writer.footer = t } }
         .WTabSelect(ix) => {
             if s.active == 0 && ix < s.w_tabs.len() && ix != s.w_tab_ix {
                 tab_store_active(mut s)
@@ -803,16 +808,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WMoveDown => move_selected_para(mut s, false)
         .WFindInput(q) => { s.w_find = q }
         .WReplInput(r) => { s.w_repl = r }
-        .WFindNext => {
-            let hits = writer_find_paragraphs(s.writer, s.w_find)
-            if hits.is_empty() { s.status = "No matches found." }
-            else {
-                let next_ix = hits[0]
-                for h in hits { if h > s.w_sel { next_ix = h } }
-                s.w_sel = next_ix
-                s.status = "Match in paragraph ${s.w_sel + 1}."
-            }
-        }
+        .WFindNext => writer_find_next(mut s)
         .WReplaceAll => {
             w_snapshot(mut s)
             let (nd, n) = writer_replace_all(s.writer, s.w_find, s.w_repl)
@@ -1039,121 +1035,132 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CalcToggleGrid => { s.c_show_grid = !s.c_show_grid }
         .CalcToggleFormulaBar => { s.c_show_fbar = !s.c_show_fbar }
         .CalcToggleHeadings => { s.c_show_headings = !s.c_show_headings }
-        .CalcFreezeHere => { s.c_freeze_row = s.c_row; s.status = "Froze panes above ${cell_ref(s.c_row, s.c_col)}." }
-        .CalcUnfreeze => { s.c_freeze_row = 0; s.status = "Freeze panes cleared." }
-        .CalcNameGo(raw) => {
-            let want = raw.trim()
-            if parse_cell_ref(want) is .Some((nr, nc)) { s.c_row = nr; s.c_col = nc; sync_bar(mut s) }
-            else { s.status = "Name Box: enter a reference like B12." }
-        }
-        .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
-        .CalcNav(dir) => {
-            if dir == 0 { if s.c_row > 0 { s.c_row -= 1 } }
-            else if dir == 1 { s.c_row += 1 }
-            else if dir == 2 { if s.c_col > 0 { s.c_col -= 1 } }
-            else if dir == 3 { s.c_col += 1 }
-            if s.c_row < s.c_top { s.c_top = s.c_row }
-            if s.c_row >= s.c_top + 20 { s.c_top = s.c_row - 19 }
-            if s.c_col < s.c_left { s.c_left = s.c_col }
-            if s.c_col >= s.c_left + 12 { s.c_left = s.c_col - 11 }
-            sync_bar(mut s)
-        }
-        .CalcPageNav(down) => {
-            if down { s.c_row += 20 } else if s.c_row > 20 { s.c_row -= 20 } else { s.c_row = 0 }
-            if s.c_row < s.c_top { s.c_top = s.c_row }
-            if s.c_row >= s.c_top + 20 { s.c_top = s.c_row - 19 }
-            sync_bar(mut s)
-        }
-        .CalcGridShift(axis, forward) => {
-            if axis == 0 {
-                if forward { s.c_top += 5 } else if s.c_top >= 5 { s.c_top -= 5 } else { s.c_top = 0 }
+        .CalcFreezeHere => {
+            if s.c_row > CALC_MAX_FROZEN {
+                s.status = "Only the first ${CALC_MAX_FROZEN} rows can be frozen."
             } else {
-                if forward { s.c_left += 3 } else if s.c_left >= 3 { s.c_left -= 3 } else { s.c_left = 0 }
+                s.c_freeze_row = s.c_row
+                s.c_top = s.c_row
+                s.status = "Froze panes above ${cell_ref(s.c_row, s.c_col)}."
             }
         }
-        .BarInput(t) => { s.bar_text = t }
-        .CommitBar => {
-            if s.calc.active < s.calc.sheets.len() {
-                let sheet = s.calc.sheets[s.calc.active].clone()
-                if sheet_validation_error(sheet, s.c_row, s.c_col, s.bar_text.clone()) is .Some(msg) {
-                    s.status = "Blocked by data validation: ${msg}"
-                } else {
-                    c_snapshot(mut s)
-                    s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
-                    s.status = "${cell_ref(s.c_row, s.c_col)} updated."
+        .CalcUnfreeze => { s.c_freeze_row = 0; s.status = "Freeze panes cleared." }
+        .CalcNameInput(text) => { s.c_name = .Some(text) }
+        .CalcNameGo(raw) => {
+            s.c_name = .None
+            if parse_range(raw) is .Some(rng) {
+                if calc_settle(mut s) {
+                    calc_select(mut s, rng.r0, rng.c0)
+                    s.c_end_row = rng.r1
+                    s.c_end_col = rng.c1
+                    calc_reveal(mut s, rng.r0, rng.c0)
                 }
-            }
+            } else { s.status = "Name Box: enter a reference like B12 or B2:D5." }
         }
+        .CalcSelect(r, c) => calc_select(mut s, r, c)
+        .CalcMove(rows, cols, extend, view) => {
+            s.c_view = view
+            if calc_settle(mut s) { calc_step(mut s, rows, cols, extend) }
+        }
+        .CalcJump(rows, cols, extend) => { if calc_settle(mut s) { calc_jump(mut s, rows, cols, extend) } }
+        .CalcPress(hit, extend, view) => {
+            s.c_view = view
+            if calc_settle(mut s) { calc_press(mut s, hit, extend) }
+        }
+        .CalcDragTo(row, col) => calc_drag_to(mut s, row, col)
+        .CalcRelease => {
+            if s.c_drag is .Fill { calc_end_fill(mut s) }
+            s.c_drag = .Idle
+        }
+        .CalcResize(col, px) => {
+            if !s.c_resized { c_snapshot(mut s) }
+            s.c_resized = true
+            calc_set_col_px(mut s, col, px)
+        }
+        .CalcFitCol(col) => calc_fit_col(mut s, col)
+        .CalcPointer(kind) => { s.c_pointer = kind }
+        .CalcSelectAll => { if calc_settle(mut s) { calc_select_all(mut s) } }
+        .CalcType(text) => {
+            calc_begin_edit(mut s)
+            s.bar_text = text
+            s.c_marked = false
+        }
+        .CalcEdit => calc_begin_edit(mut s)
+        .CalcCommit(rows, cols) => { if calc_commit(mut s) { calc_step(mut s, rows, cols, false) } }
+        .CalcCancel => {
+            if !s.c_edit && s.c_marked {
+                s.c_marked = false
+                s.c_clip = CalcClip {}
+            } else { calc_select(mut s, s.c_row, s.c_col) }
+        }
+        .CalcField(_) => {}
+        .CalcPoint(row, col, extend) => {
+            s.c_drag = .Point
+            calc_point(mut s, row, col, extend)
+        }
+        .CalcMenu(x, y, hit, view) => calc_open_menu(mut s, x, y, hit, view)
+        .CalcMenuClose => { s.c_menu = .None }
+        .CalcDelete => {
+            c_snapshot(mut s)
+            s.c_marked = false
+            s.calc = calc_clear_cells(s.calc, s.calc.active, selection_range(s))
+            sync_bar(mut s)
+            s.status = "${selection_label(s)} cleared."
+        }
+        .CalcCopy => calc_copy(mut s, false)
+        .CalcCut => calc_copy(mut s, true)
+        .CalcPasteAsk => { s.clip_ask = true }
+        .CalcPaste(text) => calc_paste(mut s, text)
+        .CalcWheel(rows_milli, cols_milli) => calc_wheel(mut s, rows_milli, cols_milli)
+        .CalcGridShift(axis, forward) => {
+            let step: i64 = if axis == CALC_AXIS_ROW { 5 } else { 3 }
+            let signed = if forward { step } else { 0 - step }
+            if axis == CALC_AXIS_ROW { calc_scroll(mut s, signed, 0) } else { calc_scroll(mut s, 0, signed) }
+        }
+        .BarInput(t) => {
+            s.bar_text = t
+            s.c_edit = true
+            s.c_marked = false
+            s.c_point_len = 0
+        }
+        .CommitBar => { let _ = calc_commit(mut s) }
         .CalcToggleBold => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let cur_b = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold
-                s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, true, !cur_b, "", "", "", "")
-            }
+            let on = !get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold
+            format_selection(mut s, CellStyle { bold: .Some(on) })
         }
-        .CalcFmt(f) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, f, "", "", "") }
-        .CalcAlign(a) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", a, "", "") }
-        .CalcFill(bg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", bg, "") }
-        .CalcClearFill => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let cells: Vec<Cell> = []
-                for cell in sh.cells {
-                    if cell.row == s.c_row && cell.col == s.c_col {
-                        cells.push(Cell { row: cell.row, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: "", fg: cell.fg.clone() })
-                    } else { cells.push(cell.clone()) }
-                }
-                let sheets = s.calc.sheets.clone()
-                sheets[s.calc.active].cells = cells
-                s.calc.sheets = sheets
-            }
-        }
-        .CalcFg(fg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", "", fg) }
-        .CalcInsertRow => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let new_cells: Vec<Cell> = []
-                for cell in sh.cells {
-                    if cell.row >= s.c_row { new_cells.push(Cell { row: cell.row + 1, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: cell.bg.clone(), fg: cell.fg.clone() }) }
-                    else { new_cells.push(cell.clone()) }
-                }
-                let sheets = s.calc.sheets.clone()
-                sheets[s.calc.active].cells = new_cells
-                s.calc.sheets = sheets
-            }
-        }
-        .CalcDeleteRow => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let new_cells: Vec<Cell> = []
-                for cell in sh.cells {
-                    if cell.row < s.c_row { new_cells.push(cell.clone()) }
-                    else if cell.row > s.c_row { new_cells.push(Cell { row: cell.row - 1, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: cell.bg.clone(), fg: cell.fg.clone() }) }
-                }
-                let sheets = s.calc.sheets.clone()
-                sheets[s.calc.active].cells = new_cells
-                s.calc.sheets = sheets
-            }
-        }
+        .CalcFmt(f) => format_selection(mut s, CellStyle { fmt: .Some(f) })
+        .CalcAlign(a) => format_selection(mut s, CellStyle { align: .Some(a) })
+        .CalcFill(bg) => format_selection(mut s, CellStyle { bg: .Some(bg) })
+        .CalcClearFill => format_selection(mut s, CellStyle { bg: .Some("") })
+        .CalcFg(fg) => format_selection(mut s, CellStyle { fg: .Some(fg) })
+        .CalcInsertRow => edit_axis(mut s, true, false)
+        .CalcDeleteRow => edit_axis(mut s, true, true)
+        .CalcInsertCol => edit_axis(mut s, false, false)
+        .CalcDeleteCol => edit_axis(mut s, false, true)
         .CalcSort(asc) => {
-            if s.calc.active < s.calc.sheets.len() {
+            let rng = selection_range(s)
+            let (last, _) = sheet_extent(s.calc.sheets[s.calc.active])
+            let picked = rng.r1 > rng.r0 && rng.r1 != CALC_MAX_ROW
+            let from = if picked { rng.r0 } else { 1u64 }
+            let to = if picked { rng.r1 } else { last }
+            if to > from {
                 c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let max_r: u64 = 0
-                for c in sh.cells { if !c.raw.is_empty() && c.row > max_r { max_r = c.row } }
-                if max_r > 0 { s.calc = calc_sort_range(s.calc, s.calc.active, 1, max_r, s.c_col, asc); s.status = "Sorted data rows by column ${col_letters(s.c_col)}." }
+                s.calc = calc_sort_range(s.calc, s.calc.active, from, to, s.c_col, asc)
+                sync_bar(mut s)
+                s.status = "Sorted rows ${from + 1} to ${to + 1} by column ${col_letters(s.c_col)}."
             }
         }
-        .CalcAddSheet => { c_snapshot(mut s); s.calc = calc_add_sheet(s.calc); s.c_row = 0; s.c_col = 0; sync_bar(mut s) }
-        .CalcRemoveSheet => { c_snapshot(mut s); s.calc = calc_remove_sheet(s.calc, s.calc.active); s.c_row = 0; s.c_col = 0; sync_bar(mut s) }
+        .CalcAddSheet => { c_snapshot(mut s); s.calc = calc_add_sheet(s.calc); calc_select(mut s, 0, 0) }
+        .CalcRemoveSheet => { c_snapshot(mut s); s.calc = calc_remove_sheet(s.calc, s.calc.active); calc_select(mut s, 0, 0) }
         .CalcSwitchSheet(ix) => {
-            if ix < s.calc.sheets.len() { s.calc.active = ix; sync_bar(mut s) }
+            if ix < s.calc.sheets.len() && calc_settle(mut s) { s.calc.active = ix; calc_select(mut s, s.c_row, s.c_col) }
         }
         .CalcAutoSum => {
-            if s.calc.active < s.calc.sheets.len() {
+            if !selection_is_single(s) {
+                c_snapshot(mut s)
+                s.calc = calc_sum_below(s.calc, s.calc.active, selection_range(s))
+                s.status = "Totals added below ${selection_label(s)}."
+            } else if s.calc.active < s.calc.sheets.len() {
                 c_snapshot(mut s)
                 let col_l = col_letters(s.c_col)
                 let end_r = if s.c_row > 0 { s.c_row } else { 1u64 }
@@ -1163,7 +1170,12 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             }
         }
 
-        .SlideSelect(ix) => { if ix < s.slides.slides.len() { s.slides.active = ix } }
+        .SlideSelect(ix) => {
+            if ix < s.slides.slides.len() {
+                s.slides.active = ix
+                s.shape_sel = []
+            }
+        }
         .SlideInsertLayout(lay) => { s_snapshot(mut s); s.slides = deck_insert_after(s.slides, s.slides.active, lay); s.slides.active = s.slides.active + 1 }
         .SlideAddEnd => { s_snapshot(mut s); s.slides = deck_add_slide(s.slides, "title_content"); s.slides.active = s.slides.slides.len() - 1 }
         .SlideDelete => {
@@ -1183,7 +1195,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                     out.push(s.slides.slides[i].clone())
                     if i == s.slides.active { out.push(cur_sl.clone()) }
                 }
-                s.slides = Deck { title: s.slides.title.clone(), author: s.slides.author.clone(), slides: out }
+                s.slides = Deck { slides: out, ..s.slides.clone() }
                 s.slides.active = s.slides.active + 1
             }
         }
@@ -1214,6 +1226,9 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             } else { s.shape_sel.push(id) }
         }
         .ShapeClear => { s.shape_sel = [] }
+        .ShapeGrab(id, kind, x, y, extend) => shape_grab(mut s, id, kind, x, y, extend)
+        .ShapeDragTo(x, y, free) => shape_drag(mut s, x, y, free)
+        .ShapeDrop => { s.s_grab = .None }
         .ShapeZOrder(mode) => {
             if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
                 s_snapshot(mut s)
@@ -1544,7 +1559,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CloseHelpMenu => { s.help_open = false }
         .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
         .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) | .InstallAgentSkill(_) | .MMLoad => {}
-        .WinClose | .WinMaximize | .WinZoom | .DialogPoll => {}
+        .WinClose | .WinMaximize | .WinZoom | .LeaveSave | .LeaveDiscard | .DialogPoll => {}
     }
 }
 

@@ -60,6 +60,11 @@ The CLI (`cli.blood`) bypasses the GUI layers and calls the document engines dir
 | `src/app_files.blood` | Shell | Open/save dialogs, extension filters, filesystem load/save/export | `std.sys.Fs`, `ui.desktop.Host`, `LinuxPortal` |
 | `src/gui_theme.blood` | View | Color tokens, box/field styles, shared button and label helpers | none |
 | `src/gui_writer.blood` | View | Writer ribbon, outline rail, A4 page canvas, inspector | none |
+| `src/writer_spans.blood` | Model | Format of words inside a paragraph | none |
+| `src/writer_layout.blood` | View | Lines, pages and cursor positions of the Writer page | none |
+| `src/writer_edit.blood` | State | Cursor, selection, typing, copy and paste in Writer | none |
+| `src/writer_faces.blood` | View | Loads italic and named fonts (`fc-match` on Linux) | process |
+| `src/gui_page.blood` | View | Draws the Writer page and reads its input | none |
 | `src/gui_calc.blood` | View | Calc ribbon, formula bar, grid, sheet tabs | none |
 | `src/gui_slides.blood` | View | Slides ribbon, thumbnail rail, canvas, notes, inspector, Present mode | none |
 | `src/gui.blood` | Shell | Top chrome, status bar, modals, shortcuts, `ui.app.run`, effectful `on` | `std.sys.Env`, `std.sys.Fs`, `ui.desktop.Host`, `LinuxPortal`, `WindowIcon` |
@@ -85,7 +90,7 @@ WriterDoc ──writer_to_markdown / writer_plain_text / writer_to_json──▶
 
 - **Styles.** `docx.blood` emits named paragraph styles (`Normal`, `Title`, `Subtitle`, `Heading1`–`Heading3`, `Quote`, `Code`) and maps them back on import, including `Heading 3` documents created by other editors.
 - **Lists.** Bullet and numbered paragraphs reference `numbering.xml` definitions (`numId` 1 and 2); the importer recognises `w:numPr` to restore list type.
-- **Inline formatting.** Export writes run properties (`w:b`, `w:i`, `w:u`, `w:sz`, `w:color`, `w:rFonts` for code) per paragraph; import flattens character-level runs into paragraph-level properties, which matches the in-app model.
+- **Inline formatting.** Export writes run properties (`w:b`, `w:i`, `w:u`, `w:sz`, `w:color`, `w:rFonts` for code) per run. A `WPara` holds the format most of its text has, and `spans` holds the byte ranges that differ (`src/writer_spans.blood`).
 - **PDF.** `pdfout.blood` wraps text with per-font width estimates, selects among Helvetica, Helvetica-Bold, Helvetica-Oblique, and Courier (WinAnsi encoding), paginates on A4 with margins and page numbers, and writes a classic `xref` table ending in `%%EOF`. The `pdf` test dependency independently parses exported bytes.
 
 ### 3.2 Calc
@@ -212,7 +217,7 @@ The Blood Office logo (`assets/icon/blood-office.png`, a 600×600 RGBA image wit
 
 ## 7. Design trade-offs
 
-- **Paragraph-level formatting in Writer.** The model stores one style, alignment, bold/italic/underline flag, size, and color per paragraph. This keeps the model, UI, and OOXML roundtrip simple and predictable; the cost is that mixed inline formatting from external documents is flattened on import.
+- **The Writer page draws itself.** `writer_layout.blood` breaks the text into lines and pages from measured letter widths, `writer_edit.blood` holds the cursor, selection and edits without any UI, and `gui_page.blood` draws the visible lines and turns input into edits. Every draw lays out the whole document.
 - **On-demand formula evaluation.** Formulas are parsed and evaluated per cell with a recursion-depth guard instead of building a dependency graph. This is simple and fast for typical sheets; large dependency chains and cross-sheet references are intentionally out of scope.
 - **One blank PowerPoint layout.** Export uses a single master/layout and positions shapes explicitly. PowerPoint and LibreOffice render the deck faithfully, while users cannot re-flow slides through alternative layouts inside PowerPoint.
 - **Self-contained JSON formats.** Native files store the full model directly, avoiding lossy mapping through OOXML for local saves.

@@ -70,7 +70,7 @@ pub fn image_ext(data: Vec<u8>) -> str {
 
 /// DrawingML crop rectangle for a picture whose crop mode is `fill`/`crop`: center-crops
 /// the source bitmap to the shape's aspect so PowerPoint shows the same framing as the
-/// canvas mosaic. Modes such as `fit` stretch the whole bitmap (empty srcRect).
+/// canvas. Modes such as `fit` stretch the whole bitmap (empty srcRect).
 pub fn pptx_crop_src_rect(sh: Shape) -> str {
     if sh.crop != "fill" && sh.crop != "crop" { return "" }
     if sh.w <= 0.0 || sh.h <= 0.0 { return "" }

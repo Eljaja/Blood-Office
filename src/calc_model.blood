@@ -148,20 +148,7 @@ pub struct CalcBook {
 
 pub fn sheet_numeric_stats(book: CalcBook, sheet_ix: u64) -> (f64, f64, u64) {
     if sheet_ix >= book.sheets.len() { return (0.0, 0.0, 0) }
-    let sheet = book.sheets[sheet_ix]
-    let sum = 0.0
-    let count = 0u64
-    for cell in sheet.cells {
-        let disp = cell_display(book, sheet_ix, cell.row, cell.col)
-        let cleaned = disp.trim().replace(",", "").replace("$", "")
-        if is_numeric_str(cleaned) {
-            let listed = std.num.parse_f64(cleaned) catch { std.Malformed { .. } => 0.0 }
-            sum += listed
-            count += 1
-        }
-    }
-    let avg = if count > 0 { sum / count.to_f64() } else { 0.0 }
-    (sum, avg, count)
+    range_numeric_stats(book, sheet_ix, CellRange { r0: 0, c0: 0, r1: CALC_MAX_ROW, c1: CALC_MAX_COL })
 }
 
 pub fn col_letters(col: u64) -> str {
@@ -237,25 +224,6 @@ pub fn set_cell(sheet: Sheet, row: u64, col: u64, raw: str) -> Sheet {
             merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
 }
 
-priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> Sheet {
-    let out = sheet.cells.clone()
-    if find_cell_index(sheet, row, col) is .None {
-        out.push(Cell { row, col })
-    }
-    for i in 0..out.len() {
-        if out[i].row == row && out[i].col == col {
-            if bold_set { out[i].bold = bold_val }
-            if !fmt_set.is_empty() { out[i].fmt = fmt_set.clone() }
-            if !align_set.is_empty() { out[i].align = align_set.clone() }
-            if !bg_set.is_empty() { out[i].bg = bg_set.clone() }
-            if !fg_set.is_empty() { out[i].fg = fg_set.clone() }
-        }
-    }
-    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
-            validations: sheet.validations.clone(), outline: sheet.outline.clone(),
-            merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
-}
-
 pub fn calc_blank(title: str) -> CalcBook {
     CalcBook { title: title.clone(), sheets: [Sheet { name: "Sheet1" }], active: 0 }
 }
@@ -298,14 +266,6 @@ pub fn calc_sample() -> CalcBook {
 pub fn calc_set_cell(book: CalcBook, sheet_ix: u64, row: u64, col: u64, raw: str) -> CalcBook {
     let sheets = book.sheets.clone()
     if sheet_ix < sheets.len() { sheets[sheet_ix] = set_cell(sheets[sheet_ix], row, col, raw) }
-    CalcBook { title: book.title.clone(), sheets, active: book.active }
-}
-
-pub fn calc_set_props(book: CalcBook, sheet_ix: u64, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> CalcBook {
-    let sheets = book.sheets.clone()
-    if sheet_ix < sheets.len() {
-        sheets[sheet_ix] = update_cell_props(sheets[sheet_ix], row, col, bold_set, bold_val, fmt_set, align_set, bg_set, fg_set)
-    }
     CalcBook { title: book.title.clone(), sheets, active: book.active }
 }
 
@@ -383,7 +343,7 @@ pub fn calc_sort_range(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64, col: u64
                 kept.push(Cell {
                     row: dest_row
                     col: c.col
-                    raw: c.raw.clone()
+                    raw: shift_formula(c.raw, dest_row.to_i64() - src_row.to_i64(), 0)
                     fmt: c.fmt.clone()
                     bold: c.bold
                     align: c.align.clone()

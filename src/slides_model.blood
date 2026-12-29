@@ -192,13 +192,13 @@ pub fn deck_showcase() -> Deck {
 pub fn deck_set_slide(deck: Deck, ix: u64, slide: Slide) -> Deck {
     let slides = deck.slides.clone()
     if ix < slides.len() { slides[ix] = slide.clone() }
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+    Deck { slides, ..deck.clone() }
 }
 
 pub fn deck_add_slide(deck: Deck, layout: str) -> Deck {
     let slides = deck.slides.clone()
     slides.push(slide_blank("New Slide", layout))
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+    Deck { slides, ..deck.clone() }
 }
 
 pub fn deck_insert_after(deck: Deck, at: u64, layout: str) -> Deck {
@@ -209,18 +209,18 @@ pub fn deck_insert_after(deck: Deck, at: u64, layout: str) -> Deck {
         if i + 1 == pos { out.push(slide_blank("New Slide", layout)) }
     }
     if pos > deck.slides.len() { out.push(slide_blank("New Slide", layout)) }
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides: out, active: deck.active }
+    Deck { slides: out, ..deck.clone() }
 }
 
 pub fn deck_remove_slide(deck: Deck, ix: u64) -> Deck {
     if deck.slides.len() <= 1 {
-        return Deck { title: deck.title.clone(), author: deck.author.clone(), slides: [slide_blank("New Slide", "title")] }
+        return Deck { slides: [slide_blank("New Slide", "title")], active: 0, ..deck.clone() }
     }
     let out: Vec<Slide> = []
     for i in 0..deck.slides.len() {
         if i != ix { out.push(deck.slides[i].clone()) }
     }
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides: out, active: deck.active }
+    Deck { slides: out, ..deck.clone() }
 }
 
 pub fn deck_move_slide(deck: Deck, ix: u64, up: bool) -> Deck {
@@ -231,7 +231,7 @@ pub fn deck_move_slide(deck: Deck, ix: u64, up: bool) -> Deck {
     let tmp = slides[ix].clone()
     slides[ix] = slides[target].clone()
     slides[target] = tmp
-    Deck { title: deck.title.clone(), author: deck.author.clone(), slides, active: deck.active }
+    Deck { slides, ..deck.clone() }
 }
 
 pub fn body_bullets(body: str) -> Vec<str> {
@@ -720,7 +720,17 @@ pub fn shape_ungroup(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
 pub fn shape_add_picture(sl: Slide, size: str, src: str, data: Vec<u8>) -> Slide {
     let out = slide_ensure_shapes(sl, size)
     let fresh = shape_next_id(out)
-    out.shapes.push(Shape { id: fresh, kind: "picture", x: 260.0, y: 140.0, w: 400.0, h: 225.0, src: src.clone(), data: data.clone(), crop: "fit" })
+    let w: f64 = 400.0
+    let h: f64 = 225.0
+    if picture_decode(data) is .Some(px) {
+        let across = 440.0 / px.w.to_f64()
+        let down = 300.0 / px.h.to_f64()
+        let scale = if across < down { across } else { down }
+        w = px.w.to_f64() * scale
+        h = px.h.to_f64() * scale
+    }
+    let wide = if size == "4:3" { 720.0 } else { 960.0 }
+    out.shapes.push(Shape { id: fresh, kind: "picture", x: (wide - w) / 2.0, y: 140.0, w, h, src: src.clone(), data: data.clone(), crop: "fit" })
     out
 }
 

@@ -7,11 +7,6 @@ pub struct Picture {
     pub rgba: Vec<u8> = []
 }
 
-/// Longest edge of the colour mosaic used to paint a picture shape on the canvas.
-/// The canvas has no GPU texture upload path under `ui.app.run`, so a picture is
-/// painted as a grid of solid cells sampled from the decoded RGBA raster.
-pub const PICTURE_MOSAIC_EDGE: u64 = 16
-
 /// Decodes PNG, JPEG, GIF, WebP, BMP, QOI, or PPM bytes into straight RGBA8 with the
 /// pure-Blood `image` package. Returns `.None` when the bytes are not a decodable image.
 pub fn picture_decode(data: Vec<u8>) -> Option<Picture> {
@@ -33,97 +28,6 @@ pub fn picture_decode(data: Vec<u8>) -> Option<Picture> {
 pub fn shape_picture(sh: Shape) -> Option<Picture> {
     if sh.kind != "picture" { return .None }
     picture_decode(sh.data.clone())
-}
-
-fn picture_channel(rgba: [u8], w: u64, x: u64, y: u64, c: u64) -> u64 {
-    let ix = (y * w + x) * 4u64 + c
-    if ix >= rgba.len() { return 0u64 }
-    rgba[ix].to_u64()
-}
-
-/// Averages the source pixels inside the cell rectangle `[sx0,sx1) x [sy0,sy1)`.
-fn picture_cell_color(rgba: [u8], w: u64, h: u64, sx0: u64, sy0: u64, sx1: u64, sy1: u64) -> u32 {
-    let x0 = if sx0 >= w { w - 1u64 } else { sx0 }
-    let y0 = if sy0 >= h { h - 1u64 } else { sy0 }
-    let x1 = if sx1 == 0u64 || sx1 > w { w } else { sx1 }
-    let y1 = if sy1 == 0u64 || sy1 > h { h } else { sy1 }
-    let n = (x1 - x0) * (y1 - y0)
-    if n == 0u64 { return 0xFFFFFFu32 }
-    let sr = 0u64
-    let sg = 0u64
-    let sb = 0u64
-    let sa = 0u64
-    for y in y0..y1 {
-        for x in x0..x1 {
-            sr = sr + picture_channel(rgba, w, x, y, 0u64)
-            sg = sg + picture_channel(rgba, w, x, y, 1u64)
-            sb = sb + picture_channel(rgba, w, x, y, 2u64)
-            sa = sa + picture_channel(rgba, w, x, y, 3u64)
-        }
-    }
-    if sa == 0u64 { return 0xFFFFFFu32 }
-    let r = (sr / n).to_u32()
-    let g = (sg / n).to_u32()
-    let b = (sb / n).to_u32()
-    (r << 16u32) | (g << 8u32) | b
-}
-
-fn ceil_to_u64(v: f64, cap: u64) -> u64 {
-    if v <= 0.0 { return 0u64 }
-    let whole = v.to_u64()
-    let up = if v > whole.to_f64() { whole + 1u64 } else { whole }
-    if up > cap { cap } else { up }
-}
-
-/// Fits a source raster inside `cols` x `rows` cells.
-/// `"fill"` / `"crop"` center-crop to cover the cell box; any other mode letterboxes the whole
-/// picture and pads the remaining cells with `bg`.
-pub fn picture_mosaic(px: Picture, cols: u64, rows: u64, crop: str, bg: u32) -> Vec<u32> {
-    let out: Vec<u32> = []
-    let pw = px.w
-    let ph = px.h
-    if pw == 0u64 || ph == 0u64 || cols == 0u64 || rows == 0u64 { return out }
-    let pwf = pw.to_f64()
-    let phf = ph.to_f64()
-    let bw = cols.to_f64()
-    let bh = rows.to_f64()
-    let cover = crop == "fill" || crop == "crop"
-    let sx = bw / pwf
-    let sy = bh / phf
-    let scale = if cover { if sx > sy { sx } else { sy } } else { if sx < sy { sx } else { sy } }
-    let drawn_w = pwf * scale
-    let drawn_h = phf * scale
-    let off_x = (bw - drawn_w) / 2.0
-    let off_y = (bh - drawn_h) / 2.0
-    for cy in 0..rows {
-        for cx in 0..cols {
-            let lx = cx.to_f64() - off_x
-            let ly = cy.to_f64() - off_y
-            if lx < 0.0 || ly < 0.0 || lx >= drawn_w || ly >= drawn_h {
-                out.push(bg)
-            } else {
-                let u0 = (lx / scale).to_u64()
-                let v0 = (ly / scale).to_u64()
-                let u1 = ceil_to_u64((lx + 1.0) / scale, pw)
-                let v1 = ceil_to_u64((ly + 1.0) / scale, ph)
-                out.push(picture_cell_color(px.rgba.view_of(), pw, ph, u0, v0, u1, v1))
-            }
-        }
-    }
-    out
-}
-
-/// Chooses the mosaic grid for a picture shape box: keeps square-ish cells, never smaller
-/// than 2x2 and never larger than `PICTURE_MOSAIC_EDGE` cells on its longest edge.
-pub fn picture_mosaic_grid(px: Picture, box_w_px: f64, box_h_px: f64) -> (u64, u64) {
-    if px.w == 0u64 || px.h == 0u64 || box_w_px <= 0.0 || box_h_px <= 0.0 { return (0u64, 0u64) }
-    let aspect = box_w_px / box_h_px
-    let edge = PICTURE_MOSAIC_EDGE.to_f64()
-    let cols = if aspect >= 1.0 { edge } else { edge * aspect }
-    let rows = if aspect >= 1.0 { edge / aspect } else { edge }
-    let c = if cols < 2.0 { 2u64 } else { cols.to_u64() }
-    let r = if rows < 2.0 { 2u64 } else { rows.to_u64() }
-    (c, r)
 }
 
 /// A painted table cell: text plus position in the grid.

@@ -1,0 +1,50 @@
+namespace office
+
+test "a click while typing a formula writes the reference" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcSelect(8, 0))
+    apply_ui_msg(mut s, .CalcType("="))
+    assert can_point(s)
+    apply_ui_msg(mut s, .CalcPoint(1, 1, false))
+    assert s.bar_text == "=B2"
+    apply_ui_msg(mut s, .CalcPoint(2, 1, false))
+    assert s.bar_text == "=B3"
+    apply_ui_msg(mut s, .BarInput("=B3+SUM("))
+    apply_ui_msg(mut s, .CalcPoint(3, 2, false))
+    apply_ui_msg(mut s, .CalcDragTo(1, 1))
+    apply_ui_msg(mut s, .CalcRelease)
+    assert s.bar_text == "=B3+SUM(B2:C4"
+    apply_ui_msg(mut s, .BarInput("=B3+SUM(B2:C4)"))
+    assert !can_point(s)
+    apply_ui_msg(mut s, .CalcCommit(1, 0))
+    assert get_cell(s.calc.sheets[0], 8, 0).raw == "=B3+SUM(B2:C4)"
+}
+
+test "the marked cells show until Esc or a change, and Esc drops a cut" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcNameGo("A2:A3"))
+    apply_ui_msg(mut s, .CalcCut)
+    assert s.c_marked
+    let text = if s.clip_out is .Some(t) { t.clone() } else { "" }
+    apply_ui_msg(mut s, .CalcCancel)
+    assert !s.c_marked
+    apply_ui_msg(mut s, .CalcSelect(9, 0))
+    apply_ui_msg(mut s, .CalcPaste(text))
+    assert get_cell(s.calc.sheets[0], 1, 0).raw == "North"
+    assert get_cell(s.calc.sheets[0], 9, 0).raw == "North"
+    apply_ui_msg(mut s, .CalcCopy)
+    apply_ui_msg(mut s, .CalcType("x"))
+    assert !s.c_marked
+}
+
+test "the right button keeps a selection it lands on" {
+    let s = initial_state(TAB_CALC)
+    let view = GridView {}
+    apply_ui_msg(mut s, .CalcNameGo("A2:C4"))
+    apply_ui_msg(mut s, .CalcMenu(10, 10, .Cell { row: 2, col: 1 }, view))
+    assert selection_label(s) == "A2:C4" && s.c_menu is .Some(_)
+    apply_ui_msg(mut s, .CalcMenu(10, 10, .Cell { row: 8, col: 1 }, view))
+    assert selection_label(s) == "B9"
+    apply_ui_msg(mut s, .CalcMenu(10, 10, .Row { row: 3 }, view))
+    assert selection_label(s) == "4:4" && s.c_drag is .Idle
+}

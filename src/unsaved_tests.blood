@@ -1,0 +1,22 @@
+namespace office
+
+test "leaving asks only for documents with changes and shows the first one" {
+    let s = initial_state(TAB_WRITER)
+    assert !ask_before(mut s, .App)
+    assert !ask_before(mut s, .Open)
+    s.c_dirty = true
+    assert !ask_before(mut s, .Open)
+    assert ask_before(mut s, .App)
+    assert s.modal == "unsaved" && s.active == TAB_CALC
+    assert unsaved_names(s).len() == 1
+}
+
+test "closing a changed tab asks, also from another tab" {
+    let s = initial_state(TAB_WRITER)
+    apply_ui_msg(mut s, .WPage(0, .Type("changed")))
+    apply_ui_msg(mut s, .WTabNew)
+    assert !ask_before(mut s, .Tab(1))
+    assert ask_before(mut s, .Tab(0))
+    assert s.w_tab_ix == 0 && s.w_dirty
+    assert ask_before(mut s, .App)
+}

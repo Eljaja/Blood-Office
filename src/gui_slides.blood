@@ -31,10 +31,30 @@ priv fn slide_input_field(mut v: ui.View<Msg>, key: str, label: str, val: str, s
     v.field(key, label, val, spec, send)
 }
 
-fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, size: str, scale: f32) {
+const SLIDE_W: f32 = 850.0
+const PRESENT_W: f32 = 1152.0
+
+pub fn slide_height(size: str, w: f32) -> f32 {
+    if size == "4:3" { w * 0.75 } else { w * 0.5625 }
+}
+
+pub fn fit_scale(w: f32, h: f32, space_w: f32, space_h: f32) -> f32 {
+    let across = space_w / w
+    let down = space_h / h
+    let fit = if across < down { across } else { down }
+    if fit > 1.0 { 1.0 } else if fit < 0.2 { 0.2 } else { fit }
+}
+
+fn slide_canvas_scale(mut v: ui.View<Msg>, s: State) -> f32 {
+    let panels: f32 = (if s.sidebar_open { 205.0 } else { 0.0 }) + 224.0 + 36.0
+    let bars: f32 = 210.0 + (if s.notes_open { 54.0 } else { 0.0 })
+    fit_scale(SLIDE_W, slide_height(s.slides.size, SLIDE_W), v.width() - panels, v.height() - bars) * zoom_scale(s.zoom)
+}
+
+fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, scale: f32) {
     let fg = slide_fg_u32(sl, false)
     let muted = slide_muted_u32(sl, false)
-    let pad = if sl.layout == "title" || sl.layout == "section" || sl.layout == "quote" { 56.0 } else { 44.0 }
+    let pad: f32 = (if sl.layout == "title" || sl.layout == "section" || sl.layout == "quote" { 56.0 } else { 44.0 }) * scale / 1.25
     v.col("st-content", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets.all(pad) }) { mut v =>
         if sl.layout != "blank" {
             let tsize = match sl.layout {
@@ -84,7 +104,6 @@ fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, size: str, scale: f
                 }
             }
         }
-        paint_slide_shapes(mut v, sl.clone(), size.clone(), scale, [], false)
     }
 }
 
@@ -93,17 +112,20 @@ pub fn draw_present(s: State, mut v: ui.View<Msg>) {
     let bg_st = v.style(st_box(theme_present(), 24.0, 18.0, 0.0))
     v.col("present-root", ui.Box { w: .Fill, h: .Fill, gap: 14.0, align: .Center, justify: .Center, style: bg_st }) { mut v =>
         let slide_st = v.style(ui.Style {
-            bg: .Some(ucol(slide_bg_u32(sl, s.dark_mode)))
+            bg: .Some(ucol(slide_bg_u32(sl, false)))
             radius: 8.0
             shadow_blur: 28.0
             shadow_alpha: 0.5
             shadow_dy: 8.0
         })
-        v.col("present-slide", ui.Box { w: .Fixed(1152.0), h: .Fixed(648.0), style: slide_st }) { mut v =>
-            draw_slide_static_content(mut v, sl, s.slides.size.clone(), 1.25)
+        let show_h = slide_height(s.slides.size, PRESENT_W)
+        let fit = fit_scale(PRESENT_W, show_h, v.width() - 48.0, v.height() - 110.0)
+        v.stack("present-slide", ui.Box { w: .Fixed(PRESENT_W * fit), h: .Fixed(show_h * fit), style: slide_st }) { mut v =>
+            draw_slide_static_content(mut v, sl, 1.25 * fit)
+            paint_slide_shapes(mut v, s, sl, PRESENT_W * fit / slide_width(s.slides.size).to_f32(), false, false)
         }
         let bar_st = v.style(st_box(theme_chrome(s.dark_mode), 14.0, 8.0, 8.0))
-        v.row("present-bar", ui.Box { w: .Fixed(1152.0), gap: 14.0, align: .Center, style: bar_st }) { mut v =>
+        v.row("present-bar", ui.Box { w: .Fixed(PRESENT_W * fit), gap: 14.0, align: .Center, style: bar_st }) { mut v =>
             sec_btn(mut v, s.dark_mode, "pr-prev", "◀ Previous", .PresentPrev)
             lbl_b(mut v, "Slide ${s.slides.active + 1} of ${s.slides.slides.len()} — ${s.slides.title}", theme_text(s.dark_mode), 14.0)
             v.space()
@@ -132,10 +154,11 @@ fn draw_slide_thumbnails(mut v: ui.View<Msg>, s: State) {
                     bg: .Some(ucol(slide_bg_u32(sl, s.dark_mode)))
                     border_w: if is_sel { 3.0 } else { 1.0 }
                     border: .Some(ucol(if is_sel { 0xD62839 } else { theme_border(s.dark_mode) }))
-                    pad: ui.Insets.xy(12.0, 12.0)
+                    pad: ui.Insets.xy(12.0, 10.0)
                     radius: 6.0
+                    clip_children: true
                 })
-                v.col_ix(i, ui.Box { w: .Fill, h: .Fixed(92.0), gap: 4.0, style: card }) { mut v =>
+                v.col_ix(i, ui.Box { w: .Fill, h: .Fixed(slide_height(s.slides.size, 200.0)), gap: 4.0, style: card }) { mut v =>
                     v.on_click(.SlideSelect(i))
                     let fg = slide_fg_u32(sl, s.dark_mode)
                     lbl_b(mut v, "${i + 1}", parse_hex_color(sl.accent), 11.0)
@@ -156,13 +179,12 @@ fn draw_slide_thumbnails(mut v: ui.View<Msg>, s: State) {
     }
 }
 
-fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
-    let zs = zoom_scale(s.zoom)
+fn draw_slide_editor(mut v: ui.View<Msg>, s: State, zs: f32) {
     let sl = s.slides.slides[s.slides.active]
     let bg_rgb = slide_bg_u32(sl, s.dark_mode)
-    let fg = slide_fg_u32(sl, false)
-    let muted = slide_muted_u32(sl, false)
-    let inner = v.style(ui.Style { pad: ui.Insets.xy(46.0, 36.0) })
+    let fg = slide_fg_u32(sl, s.dark_mode)
+    let muted = slide_muted_u32(sl, s.dark_mode)
+    let inner = v.style(ui.Style { pad: ui.Insets.xy(46.0 * zs, 36.0 * zs) })
     v.col("sl-edit", ui.Box { w: .Fill, h: .Fill, gap: 10.0, style: inner }) { mut v =>
         if sl.layout != "blank" {
             let centered = sl.layout == "title" || sl.layout == "section" || sl.layout == "quote"
@@ -170,7 +192,7 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
             slide_input_field(mut v, "sl-title-f", "Slide title", sl.title, tsz, if sl.layout == "title_content" { parse_hex_color(sl.accent) } else { fg }, true, bg_rgb, centered, { move t => .STitleInput(t) })
             if sl.layout != "quote" {
                 let bar_st = v.style(st_box(parse_hex_color(sl.accent), 0.0, 0.0, 2.0))
-                v.rect("sl-bar", ui.Box { w: .Fixed(110.0), h: .Fixed(4.0), style: bar_st })
+                v.rect("sl-bar", ui.Box { w: .Fixed(110.0 * zs), h: .Fixed(4.0 * zs), style: bar_st })
             }
             let show_body = sl.layout != "title" && sl.layout != "section"
             if sl.layout == "two_col" {
@@ -207,7 +229,7 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
                         for bi in 0..count {
                             let val = lines[bi].clone()
                             v.row_ix(bi, ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
-                                if sl.layout != "quote" { lbl(mut v, "•", parse_hex_color(sl.accent), 20.0) }
+                                if sl.layout != "quote" { lbl(mut v, "•", parse_hex_color(sl.accent), 20.0 * zs) }
                                 slide_input_field(mut v, "sl-body-f-${bi}", "Bullet", val, (if sl.layout == "quote" { 24.0 } else { 19.0 }) * zs, fg, false, bg_rgb, sl.layout == "quote", { move t => .SBodyLineInput(bi, t) })
                                 if sl.layout != "quote" {
                                     let del = v.style(ui.Style { bg: .Some(ucol(bg_rgb)), color: .Some(ucol(muted)), font: ui.Font.sized(13.0 * zs, ui.FACE_BOLD), pad: ui.Insets.xy(6.0, 3.0), radius: 5.0, hover_bg: .Some(ucol(0xE8B4B4u32)) })
@@ -224,7 +246,6 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State) {
                 }
             }
         }
-        paint_slide_shapes(mut v, sl.clone(), s.slides.size.clone(), 0.88 * zoom_scale(s.zoom), s.shape_sel.clone(), s.dark_mode)
     }
 }
 
@@ -395,7 +416,10 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                     }
                 }
             } else {
-            v.col("s-canvas-center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+            let zs = slide_canvas_scale(mut v, s)
+            let unit = SLIDE_W * zs / slide_width(s.slides.size).to_f32()
+            let desk = v.style(ui.Style { clip_children: true })
+            v.col("s-canvas-center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: desk }) { mut v =>
                 let slide_box_st = v.style(ui.Style {
                     bg: .Some(ucol(slide_bg_u32(sl, s.dark_mode)))
                     radius: 6.0
@@ -403,10 +427,11 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                     shadow_alpha: 0.35
                     shadow_dy: 6.0
                 })
-                let canvas_h = if s.slides.size == "4:3" { 637.5 } else { 478.0 }
-                v.col("s-slide-card", ui.Box { w: .Fixed(850.0 * zoom_scale(s.zoom)), h: .Fixed(canvas_h * zoom_scale(s.zoom)), style: slide_box_st }) { mut v =>
-                    draw_slide_editor(mut v, s)
+                v.stack("s-slide-card", ui.Box { w: .Fixed(SLIDE_W * zs), h: .Fixed(slide_height(s.slides.size, SLIDE_W) * zs), style: slide_box_st }) { mut v =>
+                    draw_slide_editor(mut v, s, zs)
+                    paint_slide_shapes(mut v, s, sl, unit, s.dark_mode, true)
                 }
+                v.on_input { move e => slide_input(s, unit, move e) }
             }
             if s.notes_open {
                 let notes_st = v.style(st_box(theme_panel(s.dark_mode), 10.0, 6.0, 6.0))

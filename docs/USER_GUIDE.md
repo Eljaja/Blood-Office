@@ -50,7 +50,11 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 
 ### Editing
 
-- Click any paragraph on the page to select it; the **Paragraph text** field under the page edits it in place.
+- Click anywhere on the page and type. `Enter` starts a paragraph, `Shift+Enter` a line; `Backspace` and `Delete` join paragraphs.
+- Select with the mouse, `Shift` and the arrows, a double click (word) or a triple click (paragraph). A selection can run over many paragraphs.
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` keep the format inside Writer and use plain text with other programs.
+- `Tab` and `Shift+Tab` indent a list or a selection.
+- The page shows the real size, margins, orientation, columns, header, footer and watermark, and the text flows over as many pages as it needs. Line breaks can differ a little from Word, because fonts differ between systems.
 - Use the **DOCUMENT OUTLINE** rail on the left to jump between headings and paragraphs.
 - The inspector on the right shows the selected paragraph's position and structure controls:
   - **↑ Up / ↓ Down** reorder the selected paragraph.
@@ -60,8 +64,9 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 ### Formatting
 
 - **Styles:** Normal, Title, Subtitle, H1 (Heading 1), H2 (Heading 2), H3 (Heading 3), Quote, Code. Ribbon buttons highlight to reflect the selected paragraph's current style, emphasis, list type, and alignment.
-- **Emphasis:** `B` bold, `I` italic, `U` underline.
-- **Size:** `A-` and `A+` step the paragraph font size down or up.
+- Bold, color, size, font and the like apply to the selection. With no selection they apply to the word under the cursor, or to what is typed next. Styles, lists, alignment and indents apply to whole paragraphs.
+- **Emphasis:** `B` bold (`Ctrl+B`), `I` italic (`Ctrl+I`), `U` underline (`Ctrl+U`).
+- **Size:** `A-` and `A+` step the font size down or up.
 - **Color:** five ribbon swatches plus six inspector swatches apply text colors; color chips show hover and picked borders, and the inspector swatches display their real colors.
 - **Lists:** `• List` and `1. List` toggle bulleted and numbered paragraphs. Numbering continues automatically across consecutive list paragraphs.
 - **Alignment:** Left, Center, Right, Justify.
@@ -70,7 +75,7 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 
 Enter a search term under **Find & Replace** in the inspector. A live counter shows how many paragraphs match the current query.
 
-- **Find Next** selects the next matching paragraph after the current selection, wrapping around to the first match, and reports the match position in the status bar.
+- **Find Next** selects the next match after the cursor, wrapping around to the first match, and reports the match position in the status bar.
 - **Replace** replaces the next match from the current selection and reports how many paragraphs still match.
 - **All** replaces every occurrence in the document as a single undoable edit and reports how many occurrences were replaced.
 
@@ -98,24 +103,36 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 
 ### Navigating and editing
 
-- Click a cell to select it. The name box shows its A1 reference and the formula bar shows its raw value or formula. Clicking a row header selects that row.
-- Arrow keys move the selection; `Enter` commits the formula bar; `Escape` reverts the formula bar to the cell's current value.
-- Type in the formula bar and press **Apply** (or `Enter`) to commit, or **Revert** to restore the cell's current value.
+- Click a cell to select it, or drag to select a block. `Shift` with a click or an arrow key extends the selection. Row and column headers select whole rows and columns, the corner or `Ctrl+A` selects the sheet. The name box shows the selection; type a reference or a range there and press `Enter` to go to it.
+- Type to replace the selected cell. A double click or `F2` edits what it has, and the formula bar does the same.
+- `Enter` and `Tab` keep what was typed and move down or right, with `Shift` up or left. A click on another cell keeps it too. `Escape` drops it.
+- `Delete` clears the selected cells and leaves their format.
+- Drag the square at the corner of the selection to fill down or right. Two or more numbers continue their series; one number, text and formulas repeat, and formulas move their references.
+- Drag the right edge of a column header to resize it; a double click there fits it to its text.
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste blocks, also to and from Excel and LibreOffice. Inside Blood Office a paste keeps formulas and formats, and moves the references of a copied formula unless they have `$`. One copied cell fills the whole selection. A dashed line marks the copied cells until `Escape` or a change; after `Ctrl+X` the cells move when they are pasted.
+- While a formula waits for a value, a click on a cell writes its reference, and a drag writes a range.
+- The right button opens a menu to cut, copy, paste, and insert or delete rows and columns.
+- Long text runs over the empty cells to its right. A number that does not fit shows `###`.
+- `Ctrl` with an arrow key goes to the edge of the data. `Home` goes to column A, and `Ctrl+Home` to A1.
 - **PageUp / PageDown** jump the selection by pages.
-- **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** scroll the grid viewport when the sheet extends beyond the visible cells. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
+- The grid fills the window. The mouse wheel scrolls it, sideways with `Shift`, and **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** do the same. **Freeze Panes** keeps the rows above the selected cell in sight, up to 12. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
 
 ### Formatting
+
+Every button acts on all the selected cells.
 
 - **B** toggles bold.
 - Number formats: **General**, **Currency $** (`$#,##0.00`), **Percent %** (`0.00%`), **0.00** (two decimals), **Integer** (`0`). Format and alignment buttons highlight to reflect the selected cell.
 - Alignment: **Left**, **Center**, **Right**.
-- Five fill colors: cream, rose, mint, sky, lavender; the **□** button clears the selected cell's fill.
+- Five fill colors: cream, rose, mint, sky, lavender; the **□** button clears the fill.
 
 ### Rows, sorting, and AutoSum
 
-- **+ Row** inserts a row above the current row; **- Row** deletes the current row.
-- **A→Z** and **Z→A** sort the data rows (row 2 onward, keeping row 1 as a header) by the selected column, comparing numbers numerically and text lexicographically.
-- **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column.
+- **+ Row** inserts as many rows as are selected above them; **- Row** deletes the selected rows. **+ Col** and **- Col** do the same with columns. Formulas in every sheet, charts, rules and validations follow the cells; a reference to a deleted cell becomes `#REF!`.
+- **A→Z** and **Z→A** sort the data rows (row 2 onward, keeping row 1 as a header) by the selected column, or only the selected rows when there are several, comparing numbers numerically and text lexicographically.
+- **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column. With a block selected, it writes one total per column below it.
+- The status bar shows the sum, average and count of the selected cells, or of the sheet when only one is selected.
+- A new chart takes the selected block.
 
 ### Sheets
 
@@ -193,6 +210,7 @@ Slides is a widescreen presentation editor with a thumbnail rail, inline canvas 
 ### Editing a slide
 
 - The 16:9 canvas shows the slide as it will present. Edit the title, subtitle, body bullets, right-column text, or quote directly on the canvas. Two-column slides are edited as two side-by-side columns.
+- Pictures and tables are moved by dragging and resized by the lower right corner; a picture keeps its proportions unless `Shift` is held. The arrows nudge the selected one, `Delete` removes it and `Escape` deselects it.
 - For bullet layouts, **+ Add Bullet** appends a bullet line to the body placeholder, and each bullet row has a delete button.
 - The inspector's **Speaker Notes** field stores presenter notes for the selected slide.
 - **Design & Theme** applies one of five presets to the current slide: Paper Crimson, Ocean Blue, Forest Green, Dark Slate, Solid Crimson.
@@ -230,8 +248,16 @@ On macOS, use `Cmd` instead of `Ctrl`.
 | `Ctrl+Z` | All studios | Undo the last change in the active studio (also the **↶ Undo** chrome button) |
 | `Ctrl+Y` or `Ctrl+Shift+Z` | All studios | Redo the last undone change in the active studio (also the **↷ Redo** chrome button) |
 | `Esc` | All studios | Close an open modal; in Calc, revert the formula bar |
-| `Enter` | Calc / Rename Sheet dialog | Commit the formula bar; confirm the sheet rename |
-| Arrow keys | Calc | Move the selected cell |
+| `Enter` | Rename Sheet dialog | Confirm the sheet rename |
+| Arrow keys | Calc | Move the selected cell; with `Shift` extend the selection, with `Ctrl` go to the edge of the data |
+| `Enter` / `Tab` | Calc | Keep what was typed and move down / right; with `Shift` up / left |
+| `Ctrl+W` | All | Close; asks first when something is not saved |
+| `F2` | Calc | Edit the selected cell |
+| `Ctrl+B` | Calc | Bold |
+| `Delete` | Calc | Clear the selected cells |
+| `Ctrl+A` | Calc | Select the whole sheet |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Calc | Copy, cut and paste the selected cells |
+| `Home` / `Ctrl+Home` | Calc | Go to column A / to A1 |
 | `PageUp` / `PageDown` | Calc | Move the selection by one page |
 | `→` / `←` / `PageDown` / `PageUp` | Present mode | Navigate slides |
 | `Enter` | Present mode | Next slide |
@@ -293,7 +319,6 @@ Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid command-line
 |---|---|
 | Window fails to open or shows a GPU error | Update the graphics driver, or let Windows fall back to the built-in WARP adapter. Remote desktop sessions can use WARP. |
 | **Open…** shows no files | The dialog filters by the active studio: Writer `docx`/`md`/`txt`/`bdoc`, Calc `xlsx`/`csv`/`tsv`/`bsheet`, Slides `pptx`/`bslides`. Switch to the matching studio. |
-| A `.docx` file opens with flattened formatting | Writer models formatting per paragraph; mixed inline runs from other editors are flattened on import (see [COMPATIBILITY.md](COMPATIBILITY.md)). |
 | A formula shows `#NAME?` | Check the function spelling and that the formula starts with `=`. |
 | A formula shows `#CYCLE!` | A cell refers to itself directly or through a chain of references. |
 | A conversion fails silently in a script | Check the exit code (`1` for conversion failure, `2` for usage errors) and confirm both paths are writable. |

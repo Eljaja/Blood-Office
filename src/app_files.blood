@@ -91,15 +91,11 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
         }
         s.writer = WriterDoc {
             title: if doc.title == "Imported Document" || doc.title == "Untitled Document" { stem } else { doc.title.clone() }
-            author: doc.author.clone()
-            paragraphs: doc.paragraphs.clone()
-            src_zip: doc.src_zip.clone()
-            src_prefix: doc.src_prefix.clone()
-            src_suffix: doc.src_suffix.clone()
-            comments: doc.comments.clone()
+            ..doc.clone()
         }
         s.w_path = path.clone()
         s.w_sel = 0
+        writer_reset(mut s)
         s.w_undo = []
         s.w_redo = []
         s.w_dirty = false
@@ -119,16 +115,13 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
             active: book.active
         }
         s.c_path = path.clone()
-        s.c_row = 1
-        s.c_col = 1
         s.c_top = 0
         s.c_left = 0
+        s.c_freeze_row = 0
         s.c_undo = []
         s.c_redo = []
         s.c_dirty = false
-        if s.calc.active < s.calc.sheets.len() {
-            s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
-        }
+        calc_select(mut s, 1, 1)
     } else {
         let deck = if ext == "pptx" { import_pptx(raw)? }
         else {
@@ -137,9 +130,7 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
         }
         s.slides = Deck {
             title: if deck.title == "Imported Presentation" { stem } else { deck.title.clone() }
-            author: deck.author.clone()
-            slides: deck.slides.clone()
-            active: deck.active
+            ..deck.clone()
         }
         s.s_path = path.clone()
         s.s_undo = []
