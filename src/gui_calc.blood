@@ -134,6 +134,16 @@ fn blend(under: u32, over: u32, percent: u32) -> u32 {
     out
 }
 
+fn text_width(mut v: ui.View<Msg>, text: str, font: ui.Font, wide: f32) -> f32 {
+    if text.len().to_f32() * font.size_pt * 0.4 + 16.0 < wide && text.len() < 8 { 0.0 } else { v.measure_text(text, font) + 16.0 }
+}
+
+fn hashes(wide: f32) -> str {
+    let out = ""
+    for _i in 0..(if wide > 28.0 { ((wide - 18.0) / 9.0).to_u64() } else { 1u64 }) { out.push("#") }
+    out
+}
+
 fn grid_box(mut v: ui.View<Msg>, ix: u64, text: str, w: f32, h: f32, st: ui.Style) {
     let long = text.len().to_f32() * 7.5 > w - 12.0
     let face = v.style(ui.Style { bg: st.bg, border_w: st.border_w, border: st.border, pad: ui.Insets.xy(6.0, 0.0), clip_children: long })
@@ -167,7 +177,7 @@ fn draw_calc_formula_bar(mut v: ui.View<Msg>, s: State) {
         let fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
         let fsid = v.style(fst)
         let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
-        v.field("c-bar-input", "Formula or value", s.bar_text, fspec, { move t => .BarInput(t) })
+        v.text_field("c-bar-input", "Formula or value", s.c_field, fspec, { move change => .CalcField(edit_from_change(change)) })
         bind_edit_keys(mut v)
         sec_btn(mut v, s.dark_mode, "c-bar-cancel", "✕", .CalcSelect(s.c_row, s.c_col))
         prim_btn(mut v, "c-bar-apply", "✓", .CommitBar)
@@ -249,14 +259,20 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
                         let rlabel = if grouped { "▪ ${r + 1}" } else { "${r + 1}" }
                         grid_box(mut v, cols, rlabel, CALC_ROW_HEAD_W * zc, CALC_ROW_H * zc, rn_st)
                     }
+                    let skip: u64 = 0
                     for ci in 0..cols {
                         let c = s.c_left + ci
                         if c > CALC_MAX_COL { break }
+                        if skip > 0 {
+                            skip -= 1
+                            continue
+                        }
                         let slot = visible[ri * cols + ci]
                         let cell = if slot is .Some(i) { sheet.cells[i].clone() } else { Cell { row: r, col: c } }
-                        let disp = if cell.raw.is_empty() { "" } else { format_cell_display(cell, cell_value(s.calc, s.calc.active, cell)) }
+                        let value = if cell.raw.is_empty() { FVal {} } else { cell_value(s.calc, s.calc.active, cell) }
+                        let disp = if cell.raw.is_empty() { "" } else { format_cell_display(cell, value) }
                         let is_sel = s.c_row == r && s.c_col == c
-                        let rule_hex = rule_color_for(sheet, c, disp.clone())
+                        let rule_hex = rule_color_for(sheet, c, disp)
                         let bg_hex = if !rule_hex.is_empty() { rule_hex } else if s.dark_mode { if cell.bg == "F3E6E8" { "2A1519" } else if cell.bg.is_empty() { "0B0B0E" } else { "1A1C24" } } else if cell.bg.is_empty() { "FFFFFF" } else { cell.bg }
                         let fg_u32 = if cell.fg.is_empty() { if s.dark_mode { 0xF3F4F8u32 } else { 0x16171Fu32 } } else { parse_hex_color(cell.fg) }
                         let face = if cell.bold { ui.FACE_BOLD } else { ui.FACE_REGULAR }
@@ -270,21 +286,33 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
                             pad: ui.Insets.xy(6.0, 2.0)
                         }
                         let wide = col_px(sheet, c) * zc
-                        let cut = disp.floor_char_boundary((wide / 3.0).to_u64())
-                        let shown = if disp.len() > cut { "${disp[0..cut]}…" } else { disp }
                         if is_sel && s.c_edit {
                             let csid = v.style(cstyle)
                             let spec = ui.FieldSpec { w: .Fixed(wide), h: .Fixed(27.0 * zc), style: csid, font: .Some(cstyle.font) }
-                            v.field("cell-edit", "", s.bar_text, spec, { move t => .BarInput(t) })
+                            v.text_field("cell-edit", "", s.c_field, spec, { move change => .CalcField(edit_from_change(change)) })
                             bind_edit_keys(mut v)
                         } else {
-                            grid_box(mut v, ci, shown, wide, CALC_ROW_H * zc, cstyle)
+                            let need = text_width(mut v, disp, cstyle.font, wide)
+                            let room = wide
+                            if need > wide && value.kind != 0 && cell.align == "left" {
+                                while need > room && ci + skip + 1 < cols {
+                                    let next = ci + skip + 1
+                                    if visible[ri * cols + next] is .Some(i) { if !sheet.cells[i].raw.is_empty() { break } }
+                                    if range_contains(sel, r, s.c_left + next) || range_contains(sel, r, c) && !single { break }
+                                    room += col_px(sheet, s.c_left + next) * zc + 1.0
+                                    skip += 1
+                                }
+                            }
+                            let shown = if need <= room { disp } else if value.kind == 0 { hashes(wide) } else { disp }
+                            grid_box(mut v, ci, shown, room, CALC_ROW_H * zc, cstyle)
                         }
                     }
                 }
             }
         }
         if !s.c_edit { draw_selection_frame(mut v, s) }
+        if s.c_marked && s.c_clip.sheet == s.calc.active { draw_marks(mut v, s, "c-marks", s.c_clip.area) }
+        if s.c_edit && s.c_point_len > 0 { draw_marks(mut v, s, "c-point", point_area(s)) }
         }
     }
     v.on_input { move e => calc_input(s, view, move e) }
@@ -298,12 +326,74 @@ fn draw_selection_frame(mut v: ui.View<Msg>, s: State) {
         v.row("c-frame-row", ui.Box { w: .Fill, h: .Fixed(at.h) }) { mut v =>
             v.rect("c-frame-x", ui.Box { w: .Fixed(at.x), h: .Fixed(1.0) })
             let line = v.style(ui.Style { border_w: 2.0, border: .Some(ucol(theme_accent())) })
-            v.col("c-frame-box", ui.Box { w: .Fixed(at.w), h: .Fixed(at.h), align: .End, justify: .End, style: line }) { mut v =>
-                if at.corner && !filling {
-                    let dot = v.style(ui.Style { bg: .Some(ucol(theme_accent())), border_w: 1.0, border: .Some(ucol(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 })) })
-                    v.rect("c-handle", ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: dot })
-                }
+            v.rect("c-frame-box", ui.Box { w: .Fixed(at.w), h: .Fixed(at.h), style: line })
+        }
+    }
+    if !at.corner || filling { return }
+    v.col("c-corner-at", ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.rect("c-corner-y", ui.Box { w: .Fixed(1.0), h: .Fixed(at.y + at.h - 5.0) })
+        v.row("c-corner-row", ui.Box { w: .Fill, h: .Fixed(8.0) }) { mut v =>
+            v.rect("c-corner-x", ui.Box { w: .Fixed(at.x + at.w - 5.0), h: .Fixed(1.0) })
+            let dot = v.style(ui.Style { bg: .Some(ucol(theme_accent())), border_w: 1.0, border: .Some(ucol(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 })) })
+            v.rect("c-handle", ui.Box { w: .Fixed(8.0), h: .Fixed(8.0), style: dot })
+        }
+    }
+}
+
+fn dash_line(mut c: ui.canvas.Ctx, a: ui.canvas.Pt, b: ui.canvas.Pt, step: f32, st: ui.canvas.StrokeStyle) {
+    let long = std.f32.abs(b.x - a.x) + std.f32.abs(b.y - a.y)
+    let ux = (b.x - a.x) / long
+    let uy = (b.y - a.y) / long
+    let at: f32 = 0.0
+    while at < long {
+        let end = if at + step * 0.55 < long { at + step * 0.55 } else { long }
+        c.line(ui.canvas.Pt.new(a.x + ux * at, a.y + uy * at), ui.canvas.Pt.new(a.x + ux * end, a.y + uy * end), st)
+        at += step
+    }
+}
+
+fn draw_marks(mut v: ui.View<Msg>, s: State, key: str, area: CellRange) {
+    let Option.Some(at) = grid_box_of(s, area) else { return }
+    v.col(key, ui.Box { w: .Fill, h: .Fill }) { mut v =>
+        v.rect("y", ui.Box { w: .Fixed(1.0), h: .Fixed(at.y) })
+        v.row("row", ui.Box { w: .Fill, h: .Fixed(at.h) }) { mut v =>
+            v.rect("x", ui.Box { w: .Fixed(at.x), h: .Fixed(1.0) })
+            v.canvas("dashes", ui.Size { w: at.w, h: at.h }) { mut c, _t =>
+                let st = ui.canvas.StrokeStyle { width: 2.0, ink: ucol(if s.dark_mode { 0xFFFFFFu32 } else { 0x16171Fu32 }) }
+                let fit = (at.w + at.h) * 2.0 / 230.0
+                let step: f32 = if fit > 9.0 { fit } else { 9.0 }
+                let a = ui.canvas.Pt.new(1.0, 1.0)
+                let b = ui.canvas.Pt.new(at.w - 1.0, 1.0)
+                let d = ui.canvas.Pt.new(at.w - 1.0, at.h - 1.0)
+                let e = ui.canvas.Pt.new(1.0, at.h - 1.0)
+                dash_line(mut c, a, b, step, st)
+                dash_line(mut c, b, d, step, st)
+                dash_line(mut c, d, e, step, st)
+                dash_line(mut c, e, a, step, st)
             }
+        }
+    }
+}
+
+pub fn draw_calc_menu(mut v: ui.View<Msg>, s: State, x: u64, y: u64) {
+    let back = v.style(ui.Style { overlay: true })
+    let left = if x.to_f32() + 210.0 > v.vp().w { v.vp().w - 214.0 } else { x.to_f32() }
+    let top = if y.to_f32() + 296.0 > v.vp().h { v.vp().h - 300.0 } else { y.to_f32() }
+    v.col("calc-menu-back", ui.Box { w: .Fill, h: .Fill, align: .Start, pad: ui.Insets { top, right: 0.0, bottom: 0.0, left }, style: back }) { mut v =>
+        v.on_click(.CalcMenuClose)
+        let card = v.style(ui.Style { bg: .Some(ucol(theme_ribbon(s.dark_mode))), border_w: 1.0, border: .Some(ucol(theme_border(s.dark_mode))), radius: 8.0, pad: ui.Insets.all(6.0), shadow_alpha: 0.3, shadow_blur: 16.0, shadow_dy: 4.0, overlay: true })
+        let item = v.style(ui.Style { bg: .Some(ucol(theme_ribbon(s.dark_mode))), hover_bg: .Some(ucol(theme_hover(s.dark_mode))), color: .Some(ucol(theme_text(s.dark_mode))), text_align: .Some(ui.TextAlign.Left), pad: ui.Insets.xy(12.0, 6.0), radius: 5.0, font: ui.Font.sized(12.5, ui.FACE_REGULAR) })
+        v.col("calc-menu", ui.Box { w: .Fixed(210.0), h: .Hug, style: card }) { mut v =>
+            v.button_styled("m-cut", "Cut", item, .CalcCut)
+            v.button_styled("m-copy", "Copy", item, .CalcCopy)
+            v.button_styled("m-paste", "Paste", item, .CalcPasteAsk)
+            v.rect("m-line", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border(s.dark_mode))) }) })
+            v.button_styled("m-insr", "Insert rows", item, .CalcInsertRow)
+            v.button_styled("m-delr", "Delete rows", item, .CalcDeleteRow)
+            v.button_styled("m-insc", "Insert columns", item, .CalcInsertCol)
+            v.button_styled("m-delc", "Delete columns", item, .CalcDeleteCol)
+            v.rect("m-line2", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border(s.dark_mode))) }) })
+            v.button_styled("m-clear", "Clear contents", item, .CalcDelete)
         }
     }
 }
@@ -317,9 +407,11 @@ fn calc_input(s: State, view: GridView, move e: ui.InputEvent) -> ui.Reply<Msg> 
     let zoom = zoom_scale(s.zoom)
     match move e.kind {
         .Down { button, clicks } => {
-            if !(button is .Left) { return .Pass }
             let hit = grid_hit(s, e.x, e.y)
+            if button is .Right { return .Send(Msg.CalcMenu((e.rect.x + e.x).to_u64(), (e.rect.y + e.y).to_u64(), hit, view)) }
+            if !(button is .Left) { return .Pass }
             if s.c_edit && hit == (GridHit.Cell { row: s.c_row, col: s.c_col }) { return .Pass }
+            if can_point(s) && hit is .Cell { row, col } { return .Send(Msg.CalcPoint(row, col, e.mods.shift)) }
             if clicks == 2 {
                 if hit is .Edge { col } { return .Send(Msg.CalcFitCol(col)) }
                 if hit is .Cell { return .Send(Msg.CalcEdit) }
@@ -340,6 +432,7 @@ fn calc_input(s: State, view: GridView, move e: ui.InputEvent) -> ui.Reply<Msg> 
                 .Rows => row == s.c_end_row
                 .Cols => col == s.c_end_col
                 .Fill => fill_target(selection_range(s), row, col) == s.c_fill
+                .Point => row == s.c_point.r1 && col == s.c_point.c1
                 _ => row == s.c_end_row && col == s.c_end_col
             }
             if same { .Take } else { .Send(Msg.CalcDragTo(row, col)) }
@@ -489,6 +582,7 @@ pub fn draw_calc(s: State, mut v: ui.View<Msg>) {
         }
         draw_calc_sheet_tabs(mut v, s)
         if s.modal.is_empty() {
+            v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .CalcToggleBold)
             let keys: [ui.KeyIn; 7] = [ui.KeyIn.Up, ui.KeyIn.Down, ui.KeyIn.Left, ui.KeyIn.Right, ui.KeyIn.PageUp, ui.KeyIn.PageDown, ui.KeyIn.Enter]
             for key in keys {
                 if calc_key(key, ui.Mods {}, view) is .Some(msg) { v.key(key, ui.Mods {}, msg) }

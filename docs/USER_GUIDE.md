@@ -104,7 +104,10 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 - `Delete` clears the selected cells and leaves their format.
 - Drag the square at the corner of the selection to fill down or right. Two or more numbers continue their series; one number, text and formulas repeat, and formulas move their references.
 - Drag the right edge of a column header to resize it; a double click there fits it to its text.
-- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste blocks, also to and from Excel and LibreOffice. Inside Blood Office a paste keeps formulas and formats, and moves the references of a copied formula unless they have `$`. One copied cell fills the whole selection.
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste blocks, also to and from Excel and LibreOffice. Inside Blood Office a paste keeps formulas and formats, and moves the references of a copied formula unless they have `$`. One copied cell fills the whole selection. A dashed line marks the copied cells until `Escape` or a change; after `Ctrl+X` the cells move when they are pasted.
+- While a formula waits for a value, a click on a cell writes its reference, and a drag writes a range.
+- The right button opens a menu to cut, copy, paste, and insert or delete rows and columns.
+- Long text runs over the empty cells to its right. A number that does not fit shows `###`.
 - `Ctrl` with an arrow key goes to the edge of the data. `Home` goes to column A, and `Ctrl+Home` to A1.
 - **PageUp / PageDown** jump the selection by pages.
 - The grid fills the window. The mouse wheel scrolls it, sideways with `Shift`, and **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** do the same. **Freeze Panes** keeps the rows above the selected cell in sight, up to 12. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
@@ -241,6 +244,7 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 | Arrow keys | Calc | Move the selected cell; with `Shift` extend the selection, with `Ctrl` go to the edge of the data |
 | `Enter` / `Tab` | Calc | Keep what was typed and move down / right; with `Shift` up / left |
 | `F2` | Calc | Edit the selected cell |
+| `Ctrl+B` | Calc | Bold |
 | `Delete` | Calc | Clear the selected cells |
 | `Ctrl+A` | Calc | Select the whole sheet |
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Calc | Copy, cut and paste the selected cells |

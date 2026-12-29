@@ -11,7 +11,7 @@ pub enum GridHit {
 }
 
 @derive(Eq, Copy)
-pub enum GridDrag { Idle, Cells, Rows, Cols, Edge, Fill }
+pub enum GridDrag { Idle, Cells, Rows, Cols, Edge, Fill, Point }
 
 pub fn selection_range(s: State) -> CellRange {
     CellRange {
@@ -78,6 +78,7 @@ pub fn calc_select(mut s: State, row: u64, col: u64) {
     s.c_end_row = row
     s.c_end_col = col
     s.c_edit = false
+    s.c_point_len = 0
     s.c_name = .None
     sync_bar(mut s)
 }
@@ -118,6 +119,7 @@ pub fn calc_press(mut s: State, hit: GridHit, extend: bool) {
 pub fn calc_drag_to(mut s: State, row: u64, col: u64) {
     match s.c_drag {
         .Idle | .Edge => {}
+        .Point => calc_point(mut s, row, col, true)
         .Fill => {
             s.c_fill = fill_target(selection_range(s), row, col)
             calc_reveal(mut s, row, col)
@@ -265,14 +267,14 @@ pub fn calc_key(key: ui.KeyIn, mods: ui.Mods, view: GridView) -> Option<Msg> {
 
 pub fn calc_ends_edit(msg: Msg) -> bool {
     match msg {
-        .BarInput(_) | .CalcType(_) | .CalcEdit | .CalcCancel | .CalcWheel(_, _) | .CalcRelease | .CalcPointer(_) | .Noop => false
+        .BarInput(_) | .CalcType(_) | .CalcEdit | .CalcCancel | .CalcWheel(_, _) | .CalcRelease | .CalcDragTo(_, _) | .CalcPointer(_) | .CalcField(_) | .CalcPoint(_, _, _) | .Noop => false
         _ => true
     }
 }
 
 pub fn calc_keeps_focus(msg: Msg) -> bool {
     match msg {
-        .BarInput(_) | .CalcNameInput(_) | .CalcWheel(_, _) | .CalcPointer(_) | .Noop => true
+        .BarInput(_) | .CalcNameInput(_) | .CalcWheel(_, _) | .CalcPointer(_) | .CalcField(_) | .Noop => true
         _ => false
     }
 }

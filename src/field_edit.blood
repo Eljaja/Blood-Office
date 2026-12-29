@@ -1,0 +1,53 @@
+namespace office
+
+@derive(Eq)
+pub struct FieldEdit {
+    pub op: u64 = 0
+    pub anchor: u64 = 0
+    pub caret: u64 = 0
+    pub text: str = ""
+    pub time_ns: u64 = 0
+    pub basis: Option<u64> = .None
+}
+
+pub fn edit_from_change(change: ui.FieldChange) -> FieldEdit {
+    let op: u64 = match change.operation {
+        .Select => 0
+        .Type => 1
+        .Commit => 2
+        .Paste => 3
+        .Backspace => 4
+        .ForwardDelete => 5
+        .Cut => 6
+        .Undo => 7
+        .Redo => 8
+    }
+    FieldEdit { op, anchor: change.selection.anchor, caret: change.selection.caret, text: change.text.clone(), time_ns: change.time_ns, basis: change.basis }
+}
+
+fn change_from_edit(edit: FieldEdit) -> ui.FieldChange {
+    let operation: ui.FieldOperation = match edit.op {
+        1 => .Type
+        2 => .Commit
+        3 => .Paste
+        4 => .Backspace
+        5 => .ForwardDelete
+        6 => .Cut
+        7 => .Undo
+        8 => .Redo
+        _ => .Select
+    }
+    let selection = ui.TextField {}.selection
+    selection.anchor = edit.anchor
+    selection.caret = edit.caret
+    ui.FieldChange { operation, selection, text: edit.text.clone(), time_ns: edit.time_ns, basis: edit.basis }
+}
+
+pub fn calc_load_field(mut s: State) {
+    if s.c_field.value != ui.field_single_line(s.bar_text) { s.c_field.set(s.bar_text) }
+}
+
+pub fn calc_field_edit(mut s: State, edit: FieldEdit) {
+    let _ = s.c_field.apply_change(change_from_edit(edit))
+    if s.c_field.value != ui.field_single_line(s.bar_text) { apply_ui_msg(mut s, .BarInput(s.c_field.value.clone())) }
+}
