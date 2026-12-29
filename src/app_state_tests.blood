@@ -436,3 +436,11 @@ test "a header typed into an opened docx is saved" {
     let back = import_docx(export_docx(s.writer)?)?
     assert back.header == "Acme"
 }
+
+test "slides shrink to the space and never grow past full size" {
+    assert fit_scale(850.0, 478.0, 2000.0, 2000.0) == 1.0
+    assert fit_scale(850.0, 478.0, 425.0, 2000.0) == 0.5
+    assert fit_scale(850.0, 478.0, 2000.0, 239.0) == 0.5
+    assert fit_scale(850.0, 478.0, 0.0, 0.0) == 0.2
+    assert slide_height("4:3", 800.0) == 600.0
+}
