@@ -1,0 +1,499 @@
+namespace office
+
+@derive(Eq, Copy)
+pub struct WPos {
+    pub para: u64 = 0
+    pub at: u64 = 0
+}
+
+@derive(Eq)
+pub enum WAct {
+    Type(str)
+    Compose(str)
+    Enter
+    Back(bool)
+    Del(bool)
+    Go(WPos, bool)
+    GoLine(WPos, bool, i64)
+    Pick(WPos, WPos)
+    Drag(WPos)
+    Release
+    Copy
+    Cut
+    PasteAsk
+    Paste(str)
+    List(bool)
+    Scroll
+    Focus(bool)
+    Over(bool)
+}
+
+@derive(Eq)
+pub struct WEditor {
+    pub caret: WPos = WPos {}
+    pub anchor: WPos = WPos {}
+    pub goal: Option<i64> = .None
+    pub scroll: i64 = 0
+    pub follow: bool = false
+    pub typing: bool = false
+    pub dragging: bool = false
+    pub focused: bool = false
+    pub over: bool = false
+    pub compose: str = ""
+    pub next: Option<WFmt> = .None
+    pub clip: Vec<WPara> = []
+    pub clip_text: str = ""
+}
+
+pub fn writer_sync(mut s: State) {
+    let n = s.writer.paragraphs.len()
+    if s.w_sel >= n { s.w_sel = n - 1 }
+    if s.w_ed.caret.para != s.w_sel || s.w_ed.anchor.para >= n {
+        s.w_ed.caret = WPos { para: s.w_sel, at: s.writer.paragraphs[s.w_sel].text.len() }
+        s.w_ed.anchor = s.w_ed.caret
+        s.w_ed.follow = true
+        s.w_ed.typing = false
+        s.w_ed.next = .None
+    }
+    s.w_ed.caret = clamp_pos(s, s.w_ed.caret)
+    s.w_ed.anchor = clamp_pos(s, s.w_ed.anchor)
+}
+
+fn clamp_pos(s: State, pos: WPos) -> WPos {
+    let text = s.writer.paragraphs[pos.para].text
+    WPos { para: pos.para, at: if pos.at >= text.len() { text.len() } else { text.floor_char_boundary(pos.at) } }
+}
+
+fn before(a: WPos, b: WPos) -> bool { a.para < b.para || a.para == b.para && a.at < b.at }
+
+pub fn writer_range(s: State) -> (WPos, WPos) {
+    if before(s.w_ed.anchor, s.w_ed.caret) { (s.w_ed.anchor, s.w_ed.caret) } else { (s.w_ed.caret, s.w_ed.anchor) }
+}
+
+pub fn writer_has_range(s: State) -> bool { s.w_ed.anchor != s.w_ed.caret }
+
+fn put_caret(mut s: State, pos: WPos) {
+    s.w_sel = pos.para
+    s.w_ed.caret = clamp_pos(s, pos)
+    s.w_ed.anchor = s.w_ed.caret
+    s.w_ed.goal = .None
+    s.w_ed.follow = true
+}
+
+fn shift_comments(mut s: State, after: u64, by: i64) {
+    for i in 0..s.writer.comments.len() {
+        let at = s.writer.comments[i].para
+        if at <= after { continue }
+        let to = at.to_i64() + by
+        s.writer.comments[i].para = if to < after.to_i64() { after } else { to.to_u64() }
+    }
+}
+
+pub fn writer_select_para(mut s: State, ix: u64) {
+    if ix < s.writer.paragraphs.len() { move_caret(mut s, WPos { para: ix, at: 0 }, false) }
+}
+
+fn is_text(s: State, ix: u64) -> bool { ix < s.writer.paragraphs.len() && !para_is_table(s.writer.paragraphs[ix]) }
+
+fn cut_picked(mut s: State) {
+    let (from, to) = writer_range(s)
+    if from == to { return }
+    let end = s.writer.paragraphs[to.para].text.len()
+    if from.para == to.para {
+        para_splice(mut s.writer.paragraphs[from.para], from.at, to.at, "")
+    } else {
+        let first = s.writer.paragraphs[from.para].text.len()
+        para_splice(mut s.writer.paragraphs[from.para], from.at, first, "")
+        let tail = para_cut(s.writer.paragraphs[to.para], to.at, end)
+        if s.writer.paragraphs[from.para].text.is_empty() && from.at == 0 { s.writer.paragraphs[from.para] = WPara { orig_xml: "", orig_key: "", ..tail } }
+        else { para_join(mut s.writer.paragraphs[from.para], tail) }
+        let kept: Vec<WPara> = []
+        for i in 0..s.writer.paragraphs.len() { if i <= from.para || i > to.para { kept.push(s.writer.paragraphs[i].clone()) } }
+        s.writer.paragraphs = kept
+        shift_comments(mut s, from.para, from.para.to_i64() - to.para.to_i64())
+    }
+    put_caret(mut s, from)
+}
+
+fn begin_edit(mut s: State, typing: bool) {
+    if !(typing && s.w_ed.typing) { w_snapshot(mut s) }
+    s.w_ed.typing = typing
+    s.w_dirty = true
+}
+
+fn insert_text(mut s: State, text: str) {
+    let at = s.w_ed.caret
+    para_splice(mut s.writer.paragraphs[at.para], at.at, at.at, text)
+    if s.w_ed.next is .Some(fmt) {
+        para_format(mut s.writer.paragraphs[at.para], at.at, at.at + text.len(), .Clear(fmt.clone()))
+        s.w_ed.next = .None
+    }
+    put_caret(mut s, WPos { para: at.para, at: at.at + text.len() })
+}
+
+fn type_text(mut s: State, text: str) {
+    let ranged = writer_has_range(s)
+    let at = s.w_ed.caret
+    let line = s.writer.paragraphs[at.para].text
+    let new_word = at.at > 0 && line.byte(at.at - 1) == ' ' && text != " "
+    begin_edit(mut s, !ranged && !new_word)
+    cut_picked(mut s)
+    insert_text(mut s, text)
+    s.w_ed.typing = true
+}
+
+fn following_para(cur: WPara, tail: WPara) -> WPara {
+    let heading = cur.style != "Normal" && cur.style != "Quote" && cur.style != "Code"
+    if tail.text.is_empty() && heading { return para_default("Normal") }
+    WPara { orig_xml: "", orig_key: "", ..tail.clone() }
+}
+
+fn enter(mut s: State) {
+    begin_edit(mut s, false)
+    cut_picked(mut s)
+    let at = s.w_ed.caret
+    let cur = s.writer.paragraphs[at.para].clone()
+    if cur.text.is_empty() && cur.list_kind != "none" {
+        s.writer.paragraphs[at.para].list_kind = "none"
+        return
+    }
+    let end = cur.text.len()
+    let tail = para_cut(cur, at.at, end)
+    if at.at == end { para_set_fmt(mut tail, para_fmt_at(cur, end)) }
+    para_splice(mut s.writer.paragraphs[at.para], at.at, end, "")
+    s.writer = writer_insert_para(s.writer, at.para + 1, following_para(cur, tail))
+    shift_comments(mut s, at.para, 1)
+    put_caret(mut s, WPos { para: at.para + 1, at: 0 })
+}
+
+pub fn word_left(text: str, from: u64) -> u64 {
+    let at = from
+    while at > 0 && text.byte(at - 1) == ' ' { at -= 1 }
+    while at > 0 && text.byte(at - 1) != ' ' { at -= 1 }
+    at
+}
+
+pub fn word_right(text: str, from: u64) -> u64 {
+    let at = from
+    while at < text.len() && text.byte(at) != ' ' { at += 1 }
+    while at < text.len() && text.byte(at) == ' ' { at += 1 }
+    at
+}
+
+pub fn word_around(text: str, at: u64) -> (u64, u64) {
+    let from = at
+    let to = at
+    while from > 0 && word_byte(text.byte(from - 1)) { from -= 1 }
+    while to < text.len() && word_byte(text.byte(to)) { to += 1 }
+    if from == to && to < text.len() { to = next_char(text, to) }
+    (from, to)
+}
+
+fn word_byte(b: u8) -> bool { b >= 128 || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b == '_' || b == '\'' }
+
+pub fn pos_left(s: State, from: WPos, word: bool) -> WPos {
+    let text = s.writer.paragraphs[from.para].text
+    if from.at > 0 { return WPos { para: from.para, at: if word { word_left(text, from.at) } else { prev_char(text, from.at) } } }
+    let i = from.para
+    while i > 0 {
+        i -= 1
+        if is_text(s, i) { return WPos { para: i, at: s.writer.paragraphs[i].text.len() } }
+    }
+    from
+}
+
+pub fn pos_right(s: State, from: WPos, word: bool) -> WPos {
+    let text = s.writer.paragraphs[from.para].text
+    if from.at < text.len() { return WPos { para: from.para, at: if word { word_right(text, from.at) } else { next_char(text, from.at) } } }
+    for i in from.para + 1..s.writer.paragraphs.len() { if is_text(s, i) { return WPos { para: i, at: 0 } } }
+    from
+}
+
+fn erase(mut s: State, back: bool, word: bool) {
+    if writer_has_range(s) {
+        begin_edit(mut s, false)
+        cut_picked(mut s)
+        return
+    }
+    let at = s.w_ed.caret
+    if back && at.at == 0 {
+        let p = s.writer.paragraphs[at.para].clone()
+        if p.list_kind != "none" || p.indent_left > 0 {
+            begin_edit(mut s, false)
+            if p.list_kind != "none" { s.writer.paragraphs[at.para].list_kind = "none" }
+            else { s.writer.paragraphs[at.para].indent_left = if p.indent_left > 360 { p.indent_left - 360 } else { 0 } }
+            return
+        }
+    }
+    let other = if back { pos_left(s, at, word) } else { pos_right(s, at, word) }
+    if other == at { return }
+    if other.para > at.para + 1 || at.para > other.para + 1 { return }
+    begin_edit(mut s, other.para == at.para && !word)
+    s.w_ed.anchor = other
+    cut_picked(mut s)
+}
+
+fn picked_parts(s: State) -> Vec<WPara> {
+    let (from, to) = writer_range(s)
+    let out: Vec<WPara> = []
+    for i in from.para..to.para + 1 {
+        let p = s.writer.paragraphs[i]
+        let start = if i == from.para { from.at } else { 0u64 }
+        let end = if i == to.para { to.at } else { p.text.len() }
+        out.push(if para_is_table(p) { p.clone() } else { para_cut(p, start, end) })
+    }
+    out
+}
+
+pub fn writer_copy(mut s: State) -> bool {
+    if !writer_has_range(s) { return false }
+    let parts = picked_parts(s)
+    let texts: Vec<str> = []
+    for p in parts { texts.push(if para_is_table(p) { writer_plain_text(WriterDoc { paragraphs: [p.clone()] }) } else { p.text.clone() }) }
+    s.w_ed.clip = parts
+    s.w_ed.clip_text = std.text.join(texts, "\n")
+    s.clip_out = .Some(s.w_ed.clip_text.clone())
+    true
+}
+
+fn plain_parts(s: State, text: str) -> Vec<WPara> {
+    let at = s.w_ed.caret
+    let like = s.writer.paragraphs[at.para]
+    let fmt = para_fmt_at(like, at.at)
+    let out: Vec<WPara> = []
+    for line in text.replace("\r\n", "\n").split("\n") {
+        let p = WPara { text: line.clone(), spans: [], orig_xml: "", orig_key: "", ..like.clone() }
+        para_set_fmt(mut p, fmt)
+        out.push(p)
+    }
+    if out.len() > 1 && out[out.len() - 1].text.is_empty() { let _ = (try out.pop()).ok() }
+    out
+}
+
+pub fn writer_paste(mut s: State, text: str) {
+    if text.is_empty() { return }
+    begin_edit(mut s, false)
+    cut_picked(mut s)
+    let parts = if text == s.w_ed.clip_text { s.w_ed.clip.clone() } else { plain_parts(s, text) }
+    let at = s.w_ed.caret
+    let cur = s.writer.paragraphs[at.para].clone()
+    let n = parts.len()
+    let head = para_cut(cur, 0, at.at)
+    let tail = para_cut(cur, at.at, cur.text.len())
+    if n == 1 && !para_is_table(parts[0]) {
+        para_join(mut head, parts[0])
+        let end = head.text.len()
+        para_join(mut head, tail)
+        s.writer.paragraphs[at.para] = head
+        put_caret(mut s, WPos { para: at.para, at: end })
+        return
+    }
+    let out: Vec<WPara> = []
+    for i in 0..at.para { out.push(s.writer.paragraphs[i].clone()) }
+    let from: u64 = if para_is_table(parts[0]) { 0 } else { 1 }
+    if from == 1 {
+        if head.text.is_empty() { head = parts[0].clone() } else { para_join(mut head, parts[0]) }
+    }
+    out.push(head)
+    for i in from..n { out.push(parts[i].clone()) }
+    let last = out.len() - 1
+    if para_is_table(out[last]) { out.push(WPara { orig_xml: "", orig_key: "", ..tail.clone() }) }
+    let to = out.len() - 1
+    let end = out[to].text.len()
+    if to == last { para_join(mut out[to], tail) } else { end = 0 }
+    for i in at.para + 1..s.writer.paragraphs.len() { out.push(s.writer.paragraphs[i].clone()) }
+    shift_comments(mut s, at.para, out.len().to_i64() - s.writer.paragraphs.len().to_i64())
+    s.writer.paragraphs = out
+    put_caret(mut s, WPos { para: to, at: end })
+}
+
+fn move_caret(mut s: State, pos: WPos, extend: bool) {
+    let anchor = s.w_ed.anchor
+    put_caret(mut s, pos)
+    if extend { s.w_ed.anchor = anchor }
+    s.w_ed.typing = false
+    s.w_ed.next = .None
+}
+
+fn step_list(mut s: State, back: bool) {
+    let (from, to) = writer_range(s)
+    let p = s.writer.paragraphs[from.para]
+    let whole = from.para != to.para || p.list_kind != "none" || from.at == 0 && back
+    if !whole {
+        if !back { type_text(mut s, "\t") }
+        return
+    }
+    begin_edit(mut s, false)
+    for i in from.para..to.para + 1 {
+        let cur = s.writer.paragraphs[i].indent_left
+        s.writer.paragraphs[i].indent_left = if back { if cur > 360 { cur - 360 } else { 0 } } else if cur < 4320 { cur + 360 } else { cur }
+    }
+}
+
+pub fn writer_act(mut s: State, scroll: i64, move act: WAct) {
+    writer_sync(mut s)
+    s.w_ed.scroll = scroll
+    s.w_ed.follow = false
+    if !is_text(s, s.w_sel) {
+        match act {
+            .Type(_) | .Enter | .Back(_) | .Del(_) | .Paste(_) | .List(_) | .Cut | .Copy => return
+            _ => {}
+        }
+    }
+    match move act {
+        .Type(text) => {
+            s.w_ed.compose = ""
+            type_text(mut s, text)
+        }
+        .Compose(text) => { s.w_ed.compose = text }
+        .Enter => enter(mut s)
+        .Back(word) => erase(mut s, true, word)
+        .Del(word) => erase(mut s, false, word)
+        .Go(pos, extend) => {
+            move_caret(mut s, pos, extend)
+            s.w_ed.dragging = false
+        }
+        .GoLine(pos, extend, goal) => {
+            move_caret(mut s, pos, extend)
+            s.w_ed.goal = .Some(goal)
+        }
+        .Pick(from, to) => {
+            move_caret(mut s, to, false)
+            s.w_ed.anchor = from
+        }
+        .Drag(pos) => {
+            move_caret(mut s, pos, s.w_ed.dragging)
+            s.w_ed.dragging = true
+        }
+        .Release => { s.w_ed.dragging = false }
+        .Copy => { if writer_copy(mut s) { s.status = "Copied." } }
+        .Cut => {
+            if writer_copy(mut s) {
+                begin_edit(mut s, false)
+                cut_picked(mut s)
+                s.status = "Cut."
+            }
+        }
+        .PasteAsk => { s.clip_ask = true }
+        .Paste(text) => writer_paste(mut s, text)
+        .List(back) => step_list(mut s, back)
+        .Scroll => {}
+        .Over(on) => { s.w_ed.over = on }
+        .Focus(on) => {
+            s.w_ed.focused = on
+            s.w_ed.compose = ""
+        }
+    }
+}
+
+pub fn writer_reset(mut s: State) {
+    s.w_ed = WEditor { clip: s.w_ed.clip.clone(), clip_text: s.w_ed.clip_text.clone(), focused: s.w_ed.focused }
+}
+
+pub fn writer_after_undo(mut s: State, old: WriterDoc) {
+    let now = s.writer.paragraphs.len()
+    let was = old.paragraphs.len()
+    let i: u64 = 0
+    while i < now && i < was && s.writer.paragraphs[i] == old.paragraphs[i] { i += 1 }
+    if i >= now { i = now - 1 }
+    let text = s.writer.paragraphs[i].text
+    let at = text.len()
+    if i < was {
+        let end = old.paragraphs[i].text.len()
+        while at > 0 && end > 0 && text.byte(at - 1) == old.paragraphs[i].text.byte(end - 1) {
+            at -= 1
+            end -= 1
+        }
+    }
+    put_caret(mut s, WPos { para: i, at })
+    s.w_ed.typing = false
+}
+
+pub fn writer_fmt(s: State) -> WFmt {
+    if s.w_sel >= s.writer.paragraphs.len() { return WFmt {} }
+    let p = s.writer.paragraphs[s.w_sel]
+    if para_is_table(p) { return WFmt { bold: table_cell_bold(p.table, s.w_cell / p.table.cols, s.w_cell % p.table.cols) } }
+    if s.w_ed.next is .Some(fmt) { return fmt.clone() }
+    let (from, _) = writer_range(s)
+    if from.para >= s.writer.paragraphs.len() { return WFmt {} }
+    para_fmt_at(s.writer.paragraphs[from.para], if writer_has_range(s) { from.at + 1 } else { from.at })
+}
+
+pub fn writer_format(mut s: State, op: FmtOp) {
+    writer_sync(mut s)
+    if !is_text(s, s.w_sel) {
+        if op is .Bold(on) {
+            begin_edit(mut s, false)
+            let t = s.writer.paragraphs[s.w_sel].table.clone()
+            let cols = t.cols
+            s.writer.paragraphs[s.w_sel].table = table_with_cell_bold(t, s.w_cell / cols, s.w_cell % cols, on)
+        } else { s.status = "Table cells take bold and alignment only." }
+        return
+    }
+    let (from, to) = writer_range(s)
+    let p = s.writer.paragraphs[from.para]
+    if from == to && !p.text.is_empty() {
+        let (a, b) = word_around(p.text, from.at)
+        if !(a < from.at && from.at < b) {
+            s.w_ed.next = .Some(fmt_with(writer_fmt(s), op))
+            return
+        }
+        from = WPos { para: from.para, at: a }
+        to = WPos { para: to.para, at: b }
+    }
+    begin_edit(mut s, false)
+    s.w_ed.follow = false
+    for i in from.para..to.para + 1 {
+        if !is_text(s, i) { continue }
+        let end = if i == to.para { to.at } else { s.writer.paragraphs[i].text.len() }
+        para_format(mut s.writer.paragraphs[i], if i == from.para { from.at } else { 0 }, end, op)
+    }
+}
+
+pub fn writer_each(mut s: State, change: |mut WPara| -> ()) {
+    writer_sync(mut s)
+    let (from, to) = writer_range(s)
+    begin_edit(mut s, false)
+    for i in from.para..to.para + 1 { if is_text(s, i) { change(mut s.writer.paragraphs[i]) } }
+}
+
+pub fn writer_style(mut p: WPara, style: str) {
+    p.style = style.clone()
+    p.size_pt = style_default_size(style)
+    p.bold = style_default_bold(style)
+    for i in 0..p.spans.len() { p.spans[i].fmt.size_pt = p.size_pt }
+}
+
+pub fn writer_takes_focus(msg: Msg) -> bool {
+    match msg {
+        .WPage(_, act) => match act { .Scroll | .Focus(_) | .Over(_) => false, _ => true }
+        .WSelect(_) | .WStyle(_) | .WToggleBold | .WToggleItalic | .WToggleUnderline | .WToggleStrike | .WToggleHighlight | .WToggleVertAlign(_)
+        | .WFontSizeStep(_) | .WAlign(_) | .WColor(_) | .WFontFamily(_) | .WListToggle(_) | .WIndentStep(_) | .WLineStep(_) | .WClearFormat
+        | .WTableCell(_, _, _) | .WInsertBelow | .WDelete | .WTabSelect(_) | .WTabNew | .WTabClose(_) | .Undo | .Redo | .SwitchApp(_) => true
+        _ => false
+    }
+}
+
+pub fn writer_find_next(mut s: State) {
+    let hits = writer_find_paragraphs(s.writer, s.w_find)
+    if hits.is_empty() {
+        s.status = "No match for \"${s.w_find}\"."
+        return
+    }
+    writer_sync(mut s)
+    let (_, to) = writer_range(s)
+    let need = s.w_find.clone()
+    if is_text(s, to.para) && find_in(mut s, to.para, to.at, need) { return }
+    for h in hits { if h > to.para && find_in(mut s, h, 0, need) { return } }
+    for h in hits { if find_in(mut s, h, 0, need) { return } }
+}
+
+fn find_in(mut s: State, para: u64, from: u64, need: str) -> bool {
+    if !is_text(s, para) { return false }
+    let text = std.text.ascii_lower_str(s.writer.paragraphs[para].text)
+    let Option.Some(hit) = (try text[from..text.len()].find(std.text.ascii_lower_str(need))).ok() else { return false }
+    put_caret(mut s, WPos { para, at: from + hit + need.len() })
+    s.w_ed.anchor = WPos { para, at: from + hit }
+    s.status = "Match in paragraph ${para + 1}."
+    true
+}

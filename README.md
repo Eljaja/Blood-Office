@@ -275,6 +275,9 @@ src/
   app_files.blood      File dialogs (ui.desktop) and filesystem open/save
   gui_theme.blood      Design tokens, styles, ribbon helpers
   gui_writer.blood     Writer ribbon, outline rail, A4 canvas, inspector
+  gui_page.blood       Writer page: drawing and input
+  writer_layout.blood  Lines and pages
+  writer_edit.blood    Cursor, selection and edits
   gui_calc.blood       Calc ribbon, formula bar, grid, sheet tabs
   gui_slides.blood     Slides ribbon, thumbnails, 16:9 canvas, inspector, Present mode
   gui.blood            App shell, modals, status bar, shortcuts, update loop
@@ -330,7 +333,7 @@ Legacy binary formats (`.doc`, `.xls`, `.ppt`) and encrypted archives are not su
 
 Blood Office is a substantial native application, not a feature-complete Microsoft Office clone. Intentional boundaries of the current models and codecs:
 
-- **Writer:** formatting is stored per paragraph (one style, bold/italic/underline flag, size, and color); tables store one bold/alignment flag per cell. Floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
+- **Writer:** tables store one bold/alignment flag per cell. Floating images, headers/footers, footnotes, tracked changes, and embedded fonts are not round-tripped; inline runs from external `.docx` files are flattened on import.
 - **Calc:** formulas evaluate per cell on demand with a cycle-depth guard; conditional-format rules persist in the native `.bsheet` format, not yet in `.xlsx` exports. Cross-sheet references, defined names, pivot tables, charts, and macros are not implemented. Column widths are fixed on screen.
 - **Slides:** slides are structured around text placeholders, speaker notes, backgrounds, and accents; free-form shapes, embedded media, and animations are out of scope, and speaker notes are not written into `.pptx`.
 - **Platform:** Blood itself is pre-alpha, and `ui` on Windows is experimental upstream (D3D12 + DirectWrite).

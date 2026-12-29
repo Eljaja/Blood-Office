@@ -50,7 +50,11 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 
 ### Editing
 
-- Click any paragraph on the page to select it; the **Paragraph text** field under the page edits it in place.
+- Click anywhere on the page and type. `Enter` starts a paragraph, `Shift+Enter` a line; `Backspace` and `Delete` join paragraphs.
+- Select with the mouse, `Shift` and the arrows, a double click (word) or a triple click (paragraph). A selection can run over many paragraphs.
+- `Ctrl+C`, `Ctrl+X` and `Ctrl+V` keep the format inside Writer and use plain text with other programs.
+- `Tab` and `Shift+Tab` indent a list or a selection.
+- The page shows the real size, margins, orientation, columns, header, footer and watermark, and the text flows over as many pages as it needs. Line breaks can differ a little from Word, because fonts differ between systems.
 - Use the **DOCUMENT OUTLINE** rail on the left to jump between headings and paragraphs.
 - The inspector on the right shows the selected paragraph's position and structure controls:
   - **↑ Up / ↓ Down** reorder the selected paragraph.
@@ -60,8 +64,9 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 ### Formatting
 
 - **Styles:** Normal, Title, Subtitle, H1 (Heading 1), H2 (Heading 2), H3 (Heading 3), Quote, Code. Ribbon buttons highlight to reflect the selected paragraph's current style, emphasis, list type, and alignment.
-- **Emphasis:** `B` bold, `I` italic, `U` underline.
-- **Size:** `A-` and `A+` step the paragraph font size down or up.
+- Bold, color, size, font and the like apply to the selection. With no selection they apply to the word under the cursor, or to what is typed next. Styles, lists, alignment and indents apply to whole paragraphs.
+- **Emphasis:** `B` bold (`Ctrl+B`), `I` italic (`Ctrl+I`), `U` underline (`Ctrl+U`).
+- **Size:** `A-` and `A+` step the font size down or up.
 - **Color:** five ribbon swatches plus six inspector swatches apply text colors; color chips show hover and picked borders, and the inspector swatches display their real colors.
 - **Lists:** `• List` and `1. List` toggle bulleted and numbered paragraphs. Numbering continues automatically across consecutive list paragraphs.
 - **Alignment:** Left, Center, Right, Justify.
@@ -70,7 +75,7 @@ Writer is a focused word processor built around paragraph styles and a live A4 p
 
 Enter a search term under **Find & Replace** in the inspector. A live counter shows how many paragraphs match the current query.
 
-- **Find Next** selects the next matching paragraph after the current selection, wrapping around to the first match, and reports the match position in the status bar.
+- **Find Next** selects the next match after the cursor, wrapping around to the first match, and reports the match position in the status bar.
 - **Replace** replaces the next match from the current selection and reports how many paragraphs still match.
 - **All** replaces every occurrence in the document as a single undoable edit and reports how many occurrences were replaced.
 
@@ -311,7 +316,6 @@ Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid command-line
 |---|---|
 | Window fails to open or shows a GPU error | Update the graphics driver, or let Windows fall back to the built-in WARP adapter. Remote desktop sessions can use WARP. |
 | **Open…** shows no files | The dialog filters by the active studio: Writer `docx`/`md`/`txt`/`bdoc`, Calc `xlsx`/`csv`/`tsv`/`bsheet`, Slides `pptx`/`bslides`. Switch to the matching studio. |
-| A `.docx` file opens with flattened formatting | Writer models formatting per paragraph; mixed inline runs from other editors are flattened on import (see [COMPATIBILITY.md](COMPATIBILITY.md)). |
 | A formula shows `#NAME?` | Check the function spelling and that the formula starts with `=`. |
 | A formula shows `#CYCLE!` | A cell refers to itself directly or through a chain of references. |
 | A conversion fails silently in a script | Check the exit code (`1` for conversion failure, `2` for usage errors) and confirm both paths are writable. |

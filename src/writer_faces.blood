@@ -1,0 +1,44 @@
+namespace office
+
+const MAX_FACES: u64 = 48
+
+pub fn missing_face(s: State) -> Option<WFmt> {
+    if s.w_faces.len() >= MAX_FACES { return .None }
+    for p in s.writer.paragraphs {
+        if face_is_missing(s, para_fmt(p)) { return .Some(para_fmt(p)) }
+        for span in p.spans { if face_is_missing(s, span.fmt) { return .Some(span.fmt.clone()) } }
+    }
+    .None
+}
+
+fn face_is_missing(s: State, fmt: WFmt) -> bool {
+    let key = face_key(fmt)
+    if key.is_empty() { return false }
+    for known in s.w_faces { if known == key || known == "-${key}" { return false } }
+    true
+}
+
+fn face_file(key: str) -> str needs { std.sys.Process } {
+    let cmd = std.sys.command("fc-match")
+    cmd.args = ["-f", "%{file}", key.clone()]
+    let found = std.sys.Process.run(cmd) catch {
+        std.sys.IoError { .. } | std.sys.Nonzero { .. } => return ""
+    }
+    found.stdout.trim().clone()
+}
+
+pub fn load_faces(mut r: ui.app.Runner<ui.app.Main, Msg>, mut s: State) -> bool needs { std.sys.Process, ui.WindowHost } {
+    let changed = false
+    while missing_face(s) is .Some(fmt) {
+        let key = face_key(fmt)
+        let spec = if std.os.target() is .Linux { face_file(key) } else if fmt.italic || fmt.font.is_empty() { "" } else { fmt.font.clone() }
+        let slot = ui.FACE_USER + s.w_faces.len().to_u8()
+        let ready = false
+        if !spec.is_empty() {
+            let _ = r.with_window(ui.app.MAIN, |mut w| { ready = w.font(slot, spec, if fmt.bold { ui.FACE_BOLD } else { ui.FACE_REGULAR }) })
+        }
+        s.w_faces.push(if ready { key } else { "-${key}" })
+        changed = true
+    }
+    changed
+}

@@ -34,8 +34,6 @@ test "typing keeps formats in place and inherits from the left" {
     let q = bold_word()
     para_splice(mut q, 0, 13, "new")
     assert q.text == "new"
-    para_set_text(mut q, "new añil")
-    assert q.text == "new añil"
 }
 
 test "replace keeps the format around it" {
@@ -77,4 +75,13 @@ test "a styled heading keeps its look when one word differs" {
     let back = import_docx(export_docx(WriterDoc { paragraphs: [p.clone()] })?.view_of())?
     assert bold_text(back.paragraphs[0]) == "[Big ]"
     assert back.paragraphs[0].style == "Heading 1"
+}
+
+test "cutting and joining give the same paragraph back" {
+    let p = bold_word()
+    let left = para_cut(p, 0, 5)
+    let right = para_cut(p, 5, 13)
+    assert bold_text(left) == "[t]" && bold_text(right) == "[wo]"
+    para_join(mut left, right)
+    assert left.text == p.text && left.spans == p.spans
 }

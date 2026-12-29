@@ -1,0 +1,419 @@
+namespace office
+
+const PAGE_CHROME_H: f32 = 116.0
+const DESK_PAD: f32 = 20.0
+
+struct WPiece {
+    from: u64 = 0
+    to: u64 = 0
+    fmt: WFmt = WFmt {}
+    x: f32 = 0.0
+    w: f32 = 0.0
+}
+
+@derive(Copy)
+struct PageView {
+    x: f32 = 0.0
+    y: f32 = 0.0
+    w: f32 = 0.0
+    h: f32 = 0.0
+}
+
+pub fn writer_page_id() -> ui.Id { ui.key("app-stack").child("app-main").child("w-body").child("w-desk") }
+
+pub fn writer_cell_id() -> ui.Id { writer_page_id().child("w-cell").child("in").child("tedit") }
+
+pub fn writer_focus_id(s: State) -> ui.Id { if para_is_table(s.writer.paragraphs[s.w_sel]) { writer_cell_id() } else { writer_page_id() } }
+
+pub fn writer_layout(mut v: ui.View<Msg>, mut book: Widths, s: State) -> WLayout {
+    lay_out(mut book, s.writer, page_zoom(v, s), s.w_faces, |text, font| v.measure_text(text, font))
+}
+
+fn desk_width(v: ui.View<Msg>, s: State) -> f32 {
+    v.vp().w - (if s.sidebar_open { 200.0 } else { 0.0 }) - (if s.inspector_open { 248.0 } else { 34.0 })
+}
+
+fn page_zoom(v: ui.View<Msg>, s: State) -> f32 {
+    let zoom = zoom_scale(s.zoom)
+    if s.zoom > 100 { return zoom }
+    let fit = (desk_width(v, s) - 40.0) / page_of(s.writer, 1.0).w
+    if fit >= zoom { zoom } else if fit < 0.4 { 0.4 } else { fit }
+}
+
+fn page_left(v: ui.View<Msg>, mut book: Widths, s: State, lay: WLayout) -> f32 {
+    let w = desk_width(v, s)
+    if lay.page.w - lay.page.left - lay.page.right + 32.0 <= w { return (w - lay.page.w) / 2.0 }
+    let x = 16.0 - lay.page.left
+    if para_is_table(s.writer.paragraphs[s.w_sel]) { return x }
+    let Option.Some(ix) = line_of(lay, s.w_ed.caret.para, s.w_ed.caret.at) else { return x }
+    let over = caret_x(s, mut book, lay, ix) + x - w + 60.0
+    if over > 0.0 { x - over } else { x }
+}
+
+fn page_view(v: ui.View<Msg>, mut book: Widths, s: State, lay: WLayout) -> PageView {
+    let w = desk_width(v, s)
+    let h = v.vp().h - PAGE_CHROME_H - writer_ribbon_h(s)
+    let x = page_left(v, mut book, s, lay)
+    let limit = doc_height(lay) + DESK_PAD * 2.0 - h
+    let max: f32 = if limit > 0.0 { limit } else { 0.0 }
+    let y = s.w_ed.scroll.to_f32()
+    if s.w_ed.follow {
+        if line_of(lay, s.w_ed.caret.para, s.w_ed.caret.at) is .Some(i) {
+            let top = lay.lines[i].y + DESK_PAD
+            let low = top + lay.lines[i].h
+            if top - y < 12.0 { y = top - 48.0 }
+            if low - y > h - 12.0 { y = low - h + 48.0 }
+        }
+    }
+    y = if y > max { max } else if y < 0.0 { 0.0 } else { std.f32.floor(y) }
+    PageView { x: std.f32.floor(x), y, w, h }
+}
+
+fn put_at(mut v: ui.View<Msg>, key: str, ix: u64, x: f32, y: f32, w: f32, h: f32, body: |mut ui.View<Msg>| -> ()) {
+    let left = if x > 0.0 { x } else { 0.0 }
+    let top = if y > 0.0 { y } else { 0.0 }
+    let tall = if y < 0.0 { h + y } else { h }
+    let wide = if x < 0.0 { w + x } else { w }
+    if tall <= 0.0 || wide <= 0.0 { return }
+    v.col_at(key, ix, ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left, top } }) { mut v =>
+        v.row("in", ui.Box { w: .Fixed(wide), h: .Fixed(tall), align: .End }) { mut v =>
+            v.col("at", ui.Box { w: .Fixed(wide), h: .Fixed(h), align: if x < 0.0 { ui.Align.End } else { ui.Align.Start } }) { mut v => body(mut v) }
+        }
+    }
+}
+
+fn paint(mut v: ui.View<Msg>, key: str, ix: u64, x: f32, y: f32, w: f32, h: f32, color: u32) {
+    let st = v.style(ui.Style { bg: .Some(ucol(color)) })
+    put_at(mut v, key, ix, x, y, w, h, |mut v| v.rect("box", ui.Box { w: .Fixed(w), h: .Fixed(h), style: st }))
+}
+
+fn line_pieces(mut v: ui.View<Msg>, s: State, zoom: f32, p: WPara, line: WLine) -> Vec<WPiece> {
+    let out: Vec<WPiece> = []
+    let x: f32 = 0.0
+    for seg in para_segments(p, line.from, line.to) {
+        let font = fmt_font(p, seg.fmt, zoom, s.w_faces)
+        let from = seg.from
+        while from < seg.to {
+            let to = from
+            while to < seg.to && p.text.byte(to) != '\t' && !(line.stretch > 0.0 && p.text.byte(to) == ' ') { to += 1 }
+            if to > from {
+                let w = v.measure_text(p.text[from..to], font)
+                out.push(WPiece { from, to, fmt: seg.fmt.clone(), x, w })
+                x += w
+            }
+            if to < seg.to {
+                let w = if p.text.byte(to) == '\t' { tab_width(x, zoom) } else { v.measure_text(" ", font) + line.stretch }
+                out.push(WPiece { from: to, to: to + 1, fmt: seg.fmt.clone(), x, w })
+                x += w
+                to += 1
+            }
+            from = to
+        }
+    }
+    out
+}
+
+fn piece_x(mut v: ui.View<Msg>, s: State, zoom: f32, p: WPara, pieces: Vec<WPiece>, at: u64) -> f32 {
+    let x: f32 = 0.0
+    for piece in pieces {
+        if at >= piece.to { x = piece.x + piece.w }
+        else if at > piece.from { x = piece.x + v.measure_text(p.text[piece.from..at], fmt_font(p, piece.fmt, zoom, s.w_faces)) }
+    }
+    x
+}
+
+fn ink_of(p: WPara, fmt: WFmt, dark: bool) -> u32 {
+    let own = WPara { color: fmt.color.clone(), rev: p.rev.clone() }
+    if p.rev == "ins" { 0x2F855Au32 } else if p.rev == "del" { 0xC0392Bu32 } else { para_visual_color(own, dark) }
+}
+
+fn draw_line_text(mut v: ui.View<Msg>, s: State, zoom: f32, p: WPara, pieces: Vec<WPiece>, ix: u64, x: f32, line: WLine, y: f32) {
+    for i in 0..pieces.len() {
+        let piece = pieces[i]
+        let font = fmt_font(p, piece.fmt, zoom, s.w_faces)
+        let ink = ink_of(p, piece.fmt, s.dark_mode)
+        let key = ix * 512 + i
+        let blank = p.text.byte(piece.from) == '\t' || line.stretch > 0.0 && p.text.byte(piece.from) == ' '
+        let tall = font.size_pt * 1.2
+        let raise: f32 = if piece.fmt.vert == "sup" { line.h * 0.35 } else { 0.0 }
+        let low = y + (line.h + tall) / 2.0 - raise
+        if !piece.fmt.highlight.is_empty() { paint(mut v, "mk", key, x + piece.x, y, piece.w, line.h, parse_hex_color(piece.fmt.highlight)) }
+        if !blank {
+            let st = v.style(ui.Style { font, color: .Some(ucol(if !piece.fmt.highlight.is_empty() && s.dark_mode { 0x16171Fu32 } else { ink })) })
+            let box = line.h
+            put_at(mut v, "tx", key, x + piece.x, y - raise, piece.w + 6.0, box, |mut v| v.text_box("t", p.text[piece.from..piece.to], .Fixed(piece.w + 6.0), .Fixed(box), st))
+        }
+        if piece.fmt.underline { paint(mut v, "ul", key, x + piece.x, low - 1.0, piece.w, if zoom > 1.4 { 2.0 } else { 1.0 }, ink) }
+        if piece.fmt.strike || p.rev == "del" { paint(mut v, "sk", key, x + piece.x, y + line.h * 0.52, piece.w, if zoom > 1.4 { 2.0 } else { 1.0 }, ink) }
+    }
+}
+
+fn range_in_line(s: State, line: WLine) -> Option<(u64, u64, bool)> {
+    if !writer_has_range(s) { return .None }
+    let (from, to) = writer_range(s)
+    if line.para < from.para || line.para > to.para { return .None }
+    let a = if line.para == from.para && from.at > line.from { from.at } else { line.from }
+    let b = if line.para == to.para && to.at < line.to { to.at } else { line.to }
+    let more = line.last && line.para < to.para
+    if a > line.to || b < line.from || a >= b && !more { .None } else { .Some((a, b, more)) }
+}
+
+fn draw_page_frame(mut v: ui.View<Msg>, s: State, lay: WLayout, view: PageView, page: u64) {
+    let zoom = lay.page.zoom
+    let y = page.to_f32() * (lay.page.h + PAGE_GAP) + DESK_PAD - view.y
+    let base = if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }
+    let fill = if s.writer.page_color.is_empty() { base } else { parse_hex_color(s.writer.page_color) }
+    let edge = if s.dark_mode { 0x3B3C4Au32 } else { 0xC9CBD8u32 }
+    paint(mut v, "pe", page, view.x - 1.0, y - 1.0, lay.page.w + 2.0, lay.page.h + 2.0, edge)
+    paint(mut v, "pg", page, view.x, y, lay.page.w, lay.page.h, fill)
+    if !s.writer.page_border.is_empty() {
+        let inset = 32.0 * zoom
+        let ink = parse_hex_color(s.writer.page_border)
+        let w = lay.page.w - inset * 2.0
+        let h = lay.page.h - inset * 2.0
+        paint(mut v, "bt", page, view.x + inset, y + inset, w, 2.0, ink)
+        paint(mut v, "bb", page, view.x + inset, y + inset + h, w, 2.0, ink)
+        paint(mut v, "bl", page, view.x + inset, y + inset, 2.0, h, ink)
+        paint(mut v, "br", page, view.x + inset + w, y + inset, 2.0, h, ink)
+    }
+    let small = ui.Style { font: ui.Font.sized(11.0 * PT_PX * zoom, ui.FACE_REGULAR), color: .Some(ucol(0x8A8F9Cu32)) }
+    let wide = lay.page.w - lay.page.left - lay.page.right
+    let tall = 22.0 * zoom
+    for (key, text, top) in [("hd", s.writer.header.clone(), y + 48.0 * zoom), ("ft", s.writer.footer.clone(), y + lay.page.h - 48.0 * zoom - tall)] {
+        if text.is_empty() { continue }
+        let st = v.style(small)
+        put_at(mut v, key, page, view.x + lay.page.left, top, wide, tall, |mut v| v.text_box("t", text, .Fixed(wide), .Fixed(tall), st))
+    }
+    if !s.writer.watermark.is_empty() {
+        let size = 72.0 * zoom
+        let mark = v.style(ui.Style { font: ui.Font.sized(size, ui.FACE_BOLD), color: .Some(ucol(if s.dark_mode { 0x23242Eu32 } else { 0xE4E6EDu32 })), text_align: .Some(ui.TextAlign.Center), rotation: -45.0 })
+        put_at(mut v, "wm", page, view.x, y + lay.page.h / 2.0 - size, lay.page.w, size * 2.0, |mut v| v.text_box("t", s.writer.watermark, .Fixed(lay.page.w), .Fixed(size * 2.0), mark))
+    }
+}
+
+fn draw_table_row(mut v: ui.View<Msg>, mut book: Widths, s: State, zoom: f32, line: WLine, x: f32, y: f32) {
+    let t = s.writer.paragraphs[line.para].table
+    let r = line.from
+    let wide = line.w / t.cols.to_f32()
+    let pad = cell_pad(zoom)
+    let head = t.header && r == 0
+    let rule = if s.dark_mode { 0x3B3C4Au32 } else { 0xC9CBD8u32 }
+    let ink = if head { 0xFFFFFFu32 } else if s.dark_mode { 0xF3F4F8u32 } else { 0x16171Fu32 }
+    if head { paint(mut v, "rh", line.para * 4096 + r, x, y, line.w, line.h, 0xB01E2Eu32) }
+    if r == 0 { paint(mut v, "rt", line.para, x, y, line.w, 1.0, rule) }
+    paint(mut v, "rb", line.para * 4096 + r, x, y + line.h - 1.0, line.w, 1.0, rule)
+    for c in 0..t.cols {
+        let left = x + wide * c.to_f32()
+        let key = (line.para * 4096 + r) * 64 + c
+        paint(mut v, "rl", key, left, y, 1.0, line.h, rule)
+        if c + 1 == t.cols { paint(mut v, "rr", key, left + wide - 1.0, y, 1.0, line.h, rule) }
+        let p = cell_para(t, r, c)
+        let font = fmt_font(p, para_fmt(p), zoom, s.w_faces)
+        if s.w_sel == line.para && s.w_cell == r * t.cols + c {
+            paint(mut v, "ce", 0, left, y, wide, line.h, theme_accent())
+            let fst = ui.Style { font, color: .Some(ucol(if s.dark_mode { 0xF3F4F8u32 } else { 0x16171Fu32 })), bg: .Some(ucol(if s.dark_mode { 0x16171Fu32 } else { 0xFFFFFFu32 })), text_align: .Some(ui_text_align(p.align)), pad: ui.Insets.xy(pad - 2.0, 2.0) }
+            let spec = ui.FieldSpec { w: .Fixed(wide - 4.0), h: .Fixed(line.h - 4.0), font: .Some(font), style: v.style(fst) }
+            v.col("w-cell", ui.Box { w: .Fill, h: .Fill, pad: ui.Insets { left: if left + 2.0 > 0.0 { left + 2.0 } else { 0.0 }, top: if y + 2.0 > 0.0 { y + 2.0 } else { 0.0 } } }) { mut v =>
+                v.row("in", ui.Box { w: .Hug, h: .Hug }) { mut v => v.field("tedit", "Cell text", p.text, spec, { move text => .WTableInput(text) }) }
+            }
+            continue
+        }
+        let st = v.style(ui.Style { font, color: .Some(ucol(ink)), text_align: .Some(ui_text_align(p.align)) })
+        let top = y + pad * 0.7
+        let rows = wrap_para(mut book, p, wide - pad * 2.0, 0.0, zoom, s.w_faces, |text, font| v.measure_text(text, font))
+        for i in 0..rows.len() {
+            let row = rows[i]
+            put_at(mut v, "ct", key * 64 + i, left + pad, top, wide - pad * 2.0 + 4.0, row.h, |mut v| v.text_box("t", p.text[row.from..line_end(p, row)], .Fixed(wide - pad * 2.0 + 4.0), .Fixed(row.h), st))
+            top += row.h
+        }
+    }
+}
+
+pub fn draw_writer_page(mut v: ui.View<Msg>, mut book: Widths, s: State, lay: WLayout) {
+    let view = page_view(v, mut book, s, lay)
+    let zoom = lay.page.zoom
+    let desk = v.style(ui.Style { bg: .Some(ucol(theme_desk(s.dark_mode))), clip_children: true })
+    v.stack("w-desk", ui.Box { w: .Fill, h: .Fill, style: desk }) { mut v =>
+        for page in 0..lay.pages {
+            let top = page.to_f32() * (lay.page.h + PAGE_GAP) + DESK_PAD - view.y
+            if top < view.h && top + lay.page.h > 0.0 { draw_page_frame(mut v, s, lay, view, page) }
+        }
+        let caret = if s.w_ed.focused && !para_is_table(s.writer.paragraphs[s.w_sel]) { line_of(lay, s.w_ed.caret.para, s.w_ed.caret.at) } else { Option<u64>.None }
+        let tint = blend(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, theme_accent(), if s.dark_mode { 45 } else { 30 })
+        for i in 0..lay.lines.len() {
+            let line = lay.lines[i]
+            let x = line.x + view.x
+            let y = line.y + DESK_PAD - view.y
+            if y + line.h <= 0.0 || y >= view.h { continue }
+            if line.kind is .Row {
+                draw_table_row(mut v, mut book, s, zoom, line, x, y)
+                continue
+            }
+            let note = if line.kind is .Note { Option<WPara>.Some(note_para(lay.notes[line.para])) } else { Option<WPara>.None }
+            let p = if note is .Some(own) { own } else { s.writer.paragraphs[line.para].clone() }
+            let pieces = line_pieces(mut v, s, zoom, p, line)
+            if line.kind is .Text {
+                if range_in_line(s, line) is .Some((from, to, more)) {
+                    let a = piece_x(mut v, s, zoom, p, pieces, from)
+                    let b = piece_x(mut v, s, zoom, p, pieces, to) + (if more { 6.0 } else { 0.0 })
+                    paint(mut v, "sl", i, x + a, y, b - a, line.h, tint)
+                }
+                if line.from == 0 && p.list_kind != "none" {
+                    let mark = if p.list_kind == "bullet" { "•" } else { "${list_num_for(s.writer.paragraphs, line.para)}." }
+                    let st = v.style(ui.Style { font: fmt_font(p, para_fmt(p), zoom, s.w_faces), color: .Some(ucol(ink_of(p, para_fmt(p), s.dark_mode))) })
+                    put_at(mut v, "li", i, x - 24.0 * zoom, y, 30.0 * zoom, line.h, |mut v| v.text_box("t", mark, .Fixed(30.0 * zoom), .Fixed(line.h), st))
+                }
+                if s.writer.line_numbers {
+                    let st = v.style(ui.Style { font: ui.Font.sized(9.0 * PT_PX * zoom, ui.FACE_REGULAR), color: .Some(ucol(0x8A8F9Cu32)), text_align: .Some(ui.TextAlign.Right) })
+                    put_at(mut v, "no", i, view.x + lay.page.left - 58.0 * zoom, y, 40.0 * zoom, line.h, |mut v| v.text_box("t", "${line.no}", .Fixed(40.0 * zoom), .Fixed(line.h), st))
+                }
+            }
+            draw_line_text(mut v, s, zoom, p, pieces, i, x, line, y)
+            if caret == .Some(i) {
+                let cx = x + piece_x(mut v, s, zoom, p, pieces, s.w_ed.caret.at)
+                let size = fmt_font(p, para_fmt_at(p, s.w_ed.caret.at), zoom, s.w_faces).size_pt * 1.25
+                paint(mut v, "caret", 0, cx, y + (line.h - size) / 2.0, if zoom > 1.4 { 2.0 } else { 1.5 }, size, if s.dark_mode { 0xFFFFFFu32 } else { 0x16171Fu32 })
+                if !s.w_ed.compose.is_empty() {
+                    let font = fmt_font(p, para_fmt_at(p, s.w_ed.caret.at), zoom, s.w_faces)
+                    let w = v.measure_text(s.w_ed.compose, font) + 6.0
+                    let st = v.style(ui.Style { font, color: .Some(ucol(theme_text(s.dark_mode))), bg: .Some(ucol(theme_hover(s.dark_mode))) })
+                    put_at(mut v, "ime", 0, cx, y, w, line.h, |mut v| v.text_box("t", s.w_ed.compose, .Fixed(w), .Fixed(line.h), st))
+                }
+            }
+        }
+        if s.writer.paragraphs.len() == 1 && s.writer.paragraphs[0].text.is_empty() && !para_is_table(s.writer.paragraphs[0]) {
+            let line = lay.lines[0]
+            let st = v.style(ui.Style { font: fmt_font(s.writer.paragraphs[0], para_fmt(s.writer.paragraphs[0]), zoom, s.w_faces), color: .Some(ucol(0x8A8F9Cu32)) })
+            put_at(mut v, "hint", 0, line.x + view.x + 4.0, line.y + DESK_PAD - view.y, 300.0, line.h, |mut v| v.text_box("t", "Type here", .Fixed(300.0), .Fixed(line.h), st))
+        }
+        draw_page_thumb(mut v, s, lay, view)
+    }
+    v.on_input { move e => page_input(s, book, lay, view, move e) }
+}
+
+fn draw_page_thumb(mut v: ui.View<Msg>, s: State, lay: WLayout, view: PageView) {
+    let total = doc_height(lay) + DESK_PAD * 2.0
+    if total <= view.h { return }
+    let tall = if view.h * view.h / total < 36.0 { 36.0 } else { view.h * view.h / total }
+    let y = (view.h - tall) * view.y / (total - view.h)
+    paint(mut v, "thumb", 0, view.w - 10.0, y, 7.0, tall, if s.dark_mode { 0x4A4C5Eu32 } else { 0xB4B8C6u32 })
+}
+
+
+fn page_pos(s: State, mut book: Widths, lay: WLayout, ix: u64, x: f32) -> WPos {
+    let line = lay.lines[ix]
+    let p = s.writer.paragraphs[line.para]
+    let at = stop_at(stops(mut book, p, line, lay.page.zoom, s.w_faces, |_text, _font| 0.0), x - line.x)
+    let end = line_end(p, line)
+    WPos { para: line.para, at: if at > end { end } else { at } }
+}
+
+fn caret_x(s: State, mut book: Widths, lay: WLayout, ix: u64) -> f32 {
+    let line = lay.lines[ix]
+    let p = s.writer.paragraphs[line.para]
+    line.x + stop_x(stops(mut book, p, line, lay.page.zoom, s.w_faces, |_text, _font| 0.0), s.w_ed.caret.at)
+}
+
+fn move_line(s: State, mut book: Widths, lay: WLayout, by: f32, extend: bool) -> Option<WAct> {
+    let Option.Some(ix) = line_of(lay, s.w_ed.caret.para, s.w_ed.caret.at) else { return .None }
+    let x = if s.w_ed.goal is .Some(g) { g.to_f32() } else { caret_x(s, mut book, lay, ix) }
+    let to = ix
+    if by == 1.0 || by == -1.0 {
+        let line = lay.lines[ix]
+        loop {
+            if by > 0.0 && to + 1 >= lay.lines.len() || by < 0.0 && to == 0 { return .Some(.Go(WPos { para: line.para, at: if by > 0.0 { line_end(s.writer.paragraphs[line.para], line) } else { line.from } }, extend)) }
+            to = if by > 0.0 { to + 1 } else { to - 1 }
+            if lay.lines[to].kind is .Text { break }
+        }
+    } else {
+        let y = lay.lines[ix].y + lay.lines[ix].h / 2.0 + by
+        if nearest_line(lay, x, y) is .Some(found) { to = found }
+    }
+    .Some(.GoLine(page_pos(s, mut book, lay, to, x), extend, x.to_i64()))
+}
+
+fn page_key(s: State, mut book: Widths, lay: WLayout, view: PageView, key: ui.KeyIn, mods: ui.Mods) -> Option<Msg> {
+    if mods.opt || mods.ctrl { return .None }
+    let ext = mods.shift
+    let caret = s.w_ed.caret
+    let last = s.writer.paragraphs.len() - 1
+    let far = WPos { para: last, at: s.writer.paragraphs[last].text.len() }
+    let act: WAct = match key {
+        .Left => if !ext && writer_has_range(s) { WAct.Go(writer_range(s).0, false) } else { WAct.Go(pos_left(s, caret, mods.cmd), ext) }
+        .Right => if !ext && writer_has_range(s) { WAct.Go(writer_range(s).1, false) } else { WAct.Go(pos_right(s, caret, mods.cmd), ext) }
+        .Up => move_line(s, mut book, lay, -1.0, ext) ?? WAct.Scroll
+        .Down => move_line(s, mut book, lay, 1.0, ext) ?? WAct.Scroll
+        .PageUp => move_line(s, mut book, lay, 40.0 - view.h, ext) ?? WAct.Scroll
+        .PageDown => move_line(s, mut book, lay, view.h - 40.0, ext) ?? WAct.Scroll
+        .Home => if mods.cmd { WAct.Go(WPos {}, ext) } else if line_of(lay, caret.para, caret.at) is .Some(i) { WAct.Go(WPos { para: caret.para, at: lay.lines[i].from }, ext) } else { return .None }
+        .End => if mods.cmd { WAct.Go(far, ext) } else if line_of(lay, caret.para, caret.at) is .Some(i) { WAct.Go(WPos { para: caret.para, at: line_end(s.writer.paragraphs[caret.para], lay.lines[i]) }, ext) } else { return .None }
+        .Enter => if ext { WAct.Type("\n") } else { WAct.Enter }
+        .Tab => WAct.List(ext)
+        .Space => WAct.Type(" ")
+        .Backspace => WAct.Back(mods.cmd)
+        .Delete => WAct.Del(mods.cmd)
+        .Escape => { if !writer_has_range(s) { return .None } else { WAct.Go(caret, false) } }
+        .Char { ch } => {
+            if !mods.cmd { return .None }
+            match ch {
+                'a' => WAct.Pick(WPos {}, far)
+                'c' => WAct.Copy
+                'x' => WAct.Cut
+                'v' => WAct.PasteAsk
+                'b' => return .Some(Msg.WToggleBold)
+                'i' => return .Some(Msg.WToggleItalic)
+                'u' => return .Some(Msg.WToggleUnderline)
+                _ => return .None
+            }
+        }
+        _ => return .None
+    }
+    .Some(Msg.WPage(view.y.to_i64(), act))
+}
+
+fn page_input(s: State, kept: Widths, lay: WLayout, view: PageView, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let book = Widths { fonts: kept.fonts.clone(), adv: kept.adv.clone(), rare: kept.rare.clone() }
+    let x = e.x - view.x
+    let y = e.y - DESK_PAD + view.y
+    let at = view.y.to_i64()
+    match move e.kind {
+        .Down { button, clicks } => {
+            if !(button is .Left) { return .Pass }
+            let Option.Some(ix) = line_at(lay, x, y) else { return .Pass }
+            let line = lay.lines[ix]
+            if line.kind is .Row {
+                let cols = s.writer.paragraphs[line.para].table.cols
+                let c = ((x - line.x) / (line.w / cols.to_f32())).to_u64()
+                if s.w_sel == line.para && s.w_cell == line.from * cols + c { return .Pass }
+                return .Send(Msg.WTableCell(line.para, line.from, c))
+            }
+            let pos = page_pos(s, mut book, lay, ix, x)
+            if clicks == 2 {
+                let (from, to) = word_around(s.writer.paragraphs[pos.para].text, pos.at)
+                return .Send(Msg.WPage(at, .Pick(WPos { para: pos.para, at: from }, WPos { para: pos.para, at: to })))
+            }
+            if clicks > 2 { return .Send(Msg.WPage(at, .Pick(WPos { para: pos.para, at: 0 }, WPos { para: pos.para, at: s.writer.paragraphs[pos.para].text.len() }))) }
+            .Send(Msg.WPage(at, if e.mods.shift { WAct.Go(pos, true) } else { WAct.Drag(pos) }))
+        }
+        .Move => {
+            let over = x >= 0.0 && x <= lay.page.w
+            if !s.w_ed.dragging { return if over == s.w_ed.over { .Pass } else { .Send(Msg.WPage(at, .Over(over))) } }
+            let Option.Some(ix) = nearest_line(lay, x, y) else { return .Take }
+            let pos = page_pos(s, mut book, lay, ix, x)
+            if pos == s.w_ed.caret { .Take } else { .Send(Msg.WPage(at, .Drag(pos))) }
+        }
+        .Up { .. } | .Cancel => if s.w_ed.dragging { .Send(Msg.WPage(at, .Release)) } else { .Take }
+        .Leave => if s.w_ed.over { .Send(Msg.WPage(at, .Over(false))) } else { .Pass }
+        .Wheel { dy, precise, .. } => .Send(Msg.WPage(at + (dy * (if precise { 1.0 } else { 3.0 })).to_i64(), .Scroll))
+        .Key { key, .. } => { if page_key(s, mut book, lay, view, key, e.mods) is .Some(msg) { .Send(msg) } else { .Pass } }
+        .Text { text } => .Send(Msg.WPage(at, .Type(text)))
+        .Composing { text, .. } => .Send(Msg.WPage(at, .Compose(text)))
+        .Focus => .Send(Msg.WPage(at, .Focus(true)))
+        .Blur => .Send(Msg.WPage(at, .Focus(false)))
+        _ => .Pass
+    }
+}
+
+pub fn caret_page(s: State, lay: WLayout) -> u64 {
+    if line_of(lay, s.w_ed.caret.para, s.w_ed.caret.at) is .Some(i) { (lay.lines[i].y / (lay.page.h + PAGE_GAP)).to_u64() + 1 } else { 1 }
+}

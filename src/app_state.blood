@@ -44,8 +44,7 @@ pub enum Msg {
     ConfirmRenameSheet
 
     WSelect(u64)
-    WTextInput(str)
-    WNewLine
+    WPage(i64, WAct)
     WStyle(str)
     WToggleBold
     WToggleItalic
@@ -272,6 +271,8 @@ pub struct State {
     pub c_dirty: bool = false
     pub s_dirty: bool = false
 
+    pub w_ed: WEditor = WEditor {}
+    pub w_faces: Vec<str> = []
     pub w_sel: u64 = 2
     pub w_cell: u64 = 0
     pub w_find: str = ""
@@ -392,17 +393,6 @@ fn c_snapshot(mut s: State) {
     s.c_dirty = true
 }
 
-fn writer_fmt(s: State) -> WFmt {
-    if s.w_sel < s.writer.paragraphs.len() { para_fmt(s.writer.paragraphs[s.w_sel]) } else { WFmt {} }
-}
-
-fn writer_format(mut s: State, op: FmtOp) {
-    if s.w_sel >= s.writer.paragraphs.len() { return }
-    w_snapshot(mut s)
-    let end = s.writer.paragraphs[s.w_sel].text.len()
-    para_format(mut s.writer.paragraphs[s.w_sel], 0, end, op)
-}
-
 fn w_page_changed(mut s: State) {
     s.writer.src_prefix = ""
     s.writer.src_suffix = ""
@@ -459,8 +449,9 @@ pub fn apply_undo(mut s: State) {
     if s.active == 0 {
         if (try s.w_undo.pop()).ok() is .Some(prev) {
             s.w_redo.push(s.writer.clone())
+            let old = s.writer.clone()
             s.writer = prev.clone()
-            if s.w_sel >= s.writer.paragraphs.len() { s.w_sel = s.writer.paragraphs.len() - 1 }
+            writer_after_undo(mut s, old)
             s.w_dirty = true
         }
     } else if s.active == 1 {
@@ -483,8 +474,10 @@ pub fn apply_undo(mut s: State) {
 pub fn apply_redo(mut s: State) {
     if s.active == 0 {
         if (try s.w_redo.pop()).ok() is .Some(nxt) {
-            s.w_undo.push(s.writer.clone())
+            let old = s.writer.clone()
+            s.w_undo.push(old.clone())
             s.writer = nxt.clone()
+            writer_after_undo(mut s, old)
             s.w_dirty = true
         }
     } else if s.active == 1 {
@@ -525,6 +518,7 @@ fn tab_load(mut s: State, ix: u64) {
         s.w_path = s.w_tabs[ix].path.clone()
         s.w_dirty = s.w_tabs[ix].dirty
         s.w_sel = s.w_tabs[ix].sel
+        writer_reset(mut s)
         s.zoom = s.w_tabs[ix].zoom
         s.w_tab_ix = ix
         s.w_undo = []
@@ -548,7 +542,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         }
         .CloseModal => { s.modal = "" }
         .NewBlank => {
-            if s.active == 0 { w_snapshot(mut s); s.writer = writer_blank("Untitled Document"); s.w_path = ""; s.w_sel = 0; s.w_dirty = false }
+            if s.active == 0 { w_snapshot(mut s); s.writer = writer_blank("Untitled Document"); s.w_path = ""; s.w_sel = 0; writer_reset(mut s); s.w_dirty = false }
             else if s.active == 1 { c_snapshot(mut s); s.calc = calc_blank("Untitled Spreadsheet"); s.c_path = ""; s.c_row = 0; s.c_col = 0; sync_bar(mut s); s.c_dirty = false }
             else { s_snapshot(mut s); s.slides = deck_blank("Untitled Presentation"); s.s_path = ""; s.s_dirty = false }
             s.modal = ""
@@ -571,41 +565,10 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             s.status = "Sheet renamed."
         }
         .WSelect(ix) => {
-            if ix < s.writer.paragraphs.len() { s.w_sel = ix }
+            writer_select_para(mut s, ix)
         }
-        .WTextInput(t) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                para_set_text(mut s.writer.paragraphs[s.w_sel], t)
-                s.w_dirty = true
-            }
-        }
-        .WNewLine => {
-            if s.w_sel < s.writer.paragraphs.len() && !para_is_table(s.writer.paragraphs[s.w_sel]) {
-                w_snapshot(mut s)
-                let cur = s.writer.paragraphs[s.w_sel].clone()
-                let next = WPara {
-                    style: cur.style.clone()
-                    align: cur.align.clone()
-                    bold: cur.bold
-                    italic: cur.italic
-                    underline: cur.underline
-                    size_pt: cur.size_pt
-                    color: cur.color.clone()
-                    list_kind: cur.list_kind.clone()
-                    font: cur.font.clone()
-                }
-                s.writer = writer_insert_para(s.writer.clone(), s.w_sel + 1, next)
-                s.w_sel = s.w_sel + 1
-            }
-        }
-        .WStyle(st) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                s.writer.paragraphs[s.w_sel].style = st.clone()
-                s.writer.paragraphs[s.w_sel].size_pt = style_default_size(st)
-                s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
-            }
-        }
+        .WPage(scroll, act) => writer_act(mut s, scroll, move act)
+        .WStyle(st) => writer_each(mut s, |mut p| writer_style(mut p, st))
         .WToggleBold => { let on = writer_fmt(s).bold; writer_format(mut s, .Bold(!on)) }
         .WToggleItalic => { let on = writer_fmt(s).italic; writer_format(mut s, .Italic(!on)) }
         .WToggleUnderline => { let on = writer_fmt(s).underline; writer_format(mut s, .Underline(!on)) }
@@ -614,21 +577,16 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             writer_format(mut s, .Size(if up { if size >= 96 { 96 } else { size + 1 } } else if size <= 6 { 6 } else { size - 1 }))
         }
         .WAlign(a) => {
-            if s.w_sel < s.writer.paragraphs.len() {
+            if s.w_sel < s.writer.paragraphs.len() && para_is_table(s.writer.paragraphs[s.w_sel]) {
                 w_snapshot(mut s)
-                if para_is_table(s.writer.paragraphs[s.w_sel]) {
-                    let cols = s.writer.paragraphs[s.w_sel].table.cols
-                    s.writer.paragraphs[s.w_sel].table = table_with_cell_align(s.writer.paragraphs[s.w_sel].table.clone(), s.w_cell / cols, s.w_cell % cols, a)
-                } else { s.writer.paragraphs[s.w_sel].align = a }
-            }
+                let cols = s.writer.paragraphs[s.w_sel].table.cols
+                s.writer.paragraphs[s.w_sel].table = table_with_cell_align(s.writer.paragraphs[s.w_sel].table.clone(), s.w_cell / cols, s.w_cell % cols, a)
+            } else { writer_each(mut s, |mut p| p.align = a.clone()) }
         }
         .WColor(c) => writer_format(mut s, .Color(c))
         .WListToggle(kind) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur = s.writer.paragraphs[s.w_sel].list_kind
-                s.writer.paragraphs[s.w_sel].list_kind = if cur == kind { "none" } else { kind }
-            }
+            let on = s.writer.paragraphs[s.w_sel].list_kind != kind
+            writer_each(mut s, |mut p| p.list_kind = if on { kind.clone() } else { "none" })
         }
         .WToggleStrike => { let on = writer_fmt(s).strike; writer_format(mut s, .Strike(!on)) }
         .WToggleVertAlign(kind) => { let cur = writer_fmt(s).vert; writer_format(mut s, .Vert(if cur == kind { "" } else { kind })) }
@@ -645,19 +603,16 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         }
         .WFontFamily(f) => writer_format(mut s, .Font(f))
         .WIndentStep(delta) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let next = s.writer.paragraphs[s.w_sel].indent_left + delta
-                s.writer.paragraphs[s.w_sel].indent_left = if next < 0 { 0 } else { if next > 4320 { 4320 } else { next } }
+            writer_each(mut s) { mut p =>
+                let next = p.indent_left + delta
+                p.indent_left = if next < 0 { 0 } else if next > 4320 { 4320 } else { next }
             }
         }
         .WLineStep(delta) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_l = s.writer.paragraphs[s.w_sel].line
-                let base = if cur_l == 0 { 276 } else { cur_l }
+            writer_each(mut s) { mut p =>
+                let base = if p.line == 0 { 276u64 } else { p.line }
                 let next = if delta > 0 { base + 60 } else { base - 60 }
-                s.writer.paragraphs[s.w_sel].line = if next < 240 { 240 } else { if next > 720 { 720 } else { next } }
+                p.line = if next < 240 { 240 } else if next > 720 { 720 } else { next }
             }
         }
         .RibbonTab(t) => { s.ribbon_tab = t }
@@ -847,16 +802,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .WMoveDown => move_selected_para(mut s, false)
         .WFindInput(q) => { s.w_find = q }
         .WReplInput(r) => { s.w_repl = r }
-        .WFindNext => {
-            let hits = writer_find_paragraphs(s.writer, s.w_find)
-            if hits.is_empty() { s.status = "No matches found." }
-            else {
-                let next_ix = hits[0]
-                for h in hits { if h > s.w_sel { next_ix = h } }
-                s.w_sel = next_ix
-                s.status = "Match in paragraph ${s.w_sel + 1}."
-            }
-        }
+        .WFindNext => writer_find_next(mut s)
         .WReplaceAll => {
             w_snapshot(mut s)
             let (nd, n) = writer_replace_all(s.writer, s.w_find, s.w_repl)

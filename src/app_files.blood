@@ -95,6 +95,7 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
         }
         s.w_path = path.clone()
         s.w_sel = 0
+        writer_reset(mut s)
         s.w_undo = []
         s.w_redo = []
         s.w_dirty = false

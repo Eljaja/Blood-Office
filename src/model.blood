@@ -325,7 +325,7 @@ pub fn writer_sample() -> WriterDoc {
             table_para(table_from_grid([
                 [WCell { text: "Studio", bold: true }, WCell { text: "Opens", bold: true }, WCell { text: "Exports", bold: true }],
                 [WCell { text: "Writer" }, WCell { text: ".docx .md .txt .bdoc" }, WCell { text: ".docx .pdf .md" }],
-                [WCell { text: "Calc", align: "center" }, WCell { text: ".xlsx .csv .tsv .bsheet", align: "center" }, WCell { text: ".xlsx .csv", align: "center" }],
+                [WCell { text: "Calc" }, WCell { text: ".xlsx .csv .tsv .bsheet" }, WCell { text: ".xlsx .csv" }],
                 [WCell { text: "Slides" }, WCell { text: ".pptx .bslides" }, WCell { text: ".pptx .pdf" }],
             ], true))
             WPara { text: "Fast software should feel inevitable. Zero browser runtimes. Zero Electron. Just native code.", style: "Quote", italic: true, size_pt: 12, color: "555566" }
