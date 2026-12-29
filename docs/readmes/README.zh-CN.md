@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![发布](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![下载量](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![许可证：MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![项目网站](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![发布](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![下载量](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![许可证：MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![项目网站](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **一款使用 [Blood](https://github.com/anomalyco/blood) 编程语言编写的原生桌面办公套件——包含 Writer、Calc 和 Slides 三大组件。**
 
@@ -20,12 +20,12 @@
 [**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [**简体中文**](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="在 X 上关注我们"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="在 X 上关注我们"></a>
 </p>
 
 Blood Office 在一个 GPU 加速的窗口中运行三个完整的文档工作室，构建于 Blood 自有的 `ui` / `ui.app` / `ui.desktop` 包之上（在 Windows 上为 Win32 + Direct3D 12 + DirectWrite）。文档模型、电子表格公式引擎、OpenXML 编解码器、CSV/Markdown 支持以及 PDF 1.4 写入器全部是纯 Blood 源文件——应用中不含 Electron，没有浏览器引擎，也没有 C# 或 Python 运行时。
 
-> **语言状态：** Blood 尚处于 pre-alpha 阶段。Blood Office 在 `package.blood` 和 `package.lock` 中将编译器及各包锁定为 **`0.0.22`**。
+> **语言状态：** Blood 尚处于 pre-alpha 阶段。Blood Office 在 `package.blood` 和 `package.lock` 中将编译器及各包锁定为 **`0.0.26`**。
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office 在一个 GPU 加速的窗口中运行三个完整的文档工作�
 - [文档](#文档)
 - [范围与限制](#范围与限制)
 - [参与贡献](#参与贡献)
+- [Star History](#star-history)
 - [许可证与致谢](#许可证与致谢)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## 从源码构建
 
-Blood 的包管理器会从 `anomalyco/blood` 的 `v0.0.22` 标签获取 `ui`、`ui.app`、`ui.desktop`、`zip` 和 `xml`（`source: .Blood`，锁定在 `package.lock` 中）。`pdf` 是仅用于测试的依赖项，用来交叉校验导出的 PDF。
+Blood 的包管理器会从 `anomalyco/blood` 的 `v0.0.26` 标签获取 `ui`、`ui.app`、`ui.desktop`、`zip` 和 `xml`（`source: .Blood`，锁定在 `package.lock` 中）。`pdf` 是仅用于测试的依赖项，用来交叉校验导出的 PDF。
 
 ### Windows — Visual Studio C++ Build Tools（标准流程）
 
@@ -281,10 +282,20 @@ Blood Office 是一个规模可观的本地应用，而不是功能完备的 Mic
 
 欢迎提交 Issue 和拉取请求。请先阅读 [CONTRIBUTING.md](../../CONTRIBUTING.md)，提交缺陷报告和功能请求时请使用 issue 表单，并在创建拉取请求之前运行其中列出的质量门禁。安全问题请遵循 [SECURITY.md](../../SECURITY.md)。
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## 许可证与致谢
 
 [MIT 许可证](../../LICENSE)。
 
-为 [Blood](https://github.com/anomalyco/blood) 语言生态而构建（Blood 采用 MIT 许可证，`anomalyco/blood`，编译器和包版本为 `v0.0.22`）。使用 Blood 官方的 `ui`、`ui.app`、`ui.desktop`、`zip` 和 `xml` 运行时包，以及用于测试验证的 `pdf` 包。
+为 [Blood](https://github.com/anomalyco/blood) 语言生态而构建（Blood 采用 MIT 许可证，`anomalyco/blood`，编译器和包版本为 `v0.0.26`）。使用 Blood 官方的 `ui`、`ui.app`、`ui.desktop`、`zip` 和 `xml` 运行时包，以及用于测试验证的 `pdf` 包。

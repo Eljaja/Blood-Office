@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Релиз](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Загрузки](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Лицензия: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Сайт проекта](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Релиз](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Загрузки](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Лицензия: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Сайт проекта](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Нативный офисный пакет для рабочего стола — Writer, Calc и Slides — написанный на языке программирования [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,12 +20,12 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [**Русский**](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Подпишитесь на нас в X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Подпишитесь на нас в X"></a>
 </p>
 
 Blood Office — три полноценные студии документов в одном окне с ускорением на GPU, построенные на собственных пакетах Blood `ui` / `ui.app` / `ui.desktop` (Win32 + Direct3D 12 + DirectWrite в Windows). Модели документов, движок формул электронной таблицы, кодеки OpenXML, поддержка CSV/Markdown и генератор PDF 1.4 — чистые исходные файлы Blood: ни Electron, ни браузерного движка, ни среды выполнения C# или Python в приложении.
 
-> **Статус языка:** Blood находится в пре-альфа-стадии. Blood Office закрепляет компилятор и пакеты на версии **`0.0.22`** в `package.blood` и `package.lock`.
+> **Статус языка:** Blood находится в пре-альфа-стадии. Blood Office закрепляет компилятор и пакеты на версии **`0.0.26`** в `package.blood` и `package.lock`.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office — три полноценные студии документов
 - [Документация](#документация)
 - [Область применения и ограничения](#область-применения-и-ограничения)
 - [Участие в разработке](#участие-в-разработке)
+- [Star History](#star-history)
 - [Лицензия и авторы](#лицензия-и-авторы)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## Сборка из исходного кода
 
-Менеджер пакетов Blood загружает `ui`, `ui.app`, `ui.desktop`, `zip` и `xml` из `anomalyco/blood` по тегу `v0.0.22` (`source: .Blood`, зафиксировано в `package.lock`). `pdf` — зависимость только для тестов, используемая для перекрёстной проверки экспортируемых PDF-файлов.
+Менеджер пакетов Blood загружает `ui`, `ui.app`, `ui.desktop`, `zip` и `xml` из `anomalyco/blood` по тегу `v0.0.26` (`source: .Blood`, зафиксировано в `package.lock`). `pdf` — зависимость только для тестов, используемая для перекрёстной проверки экспортируемых PDF-файлов.
 
 ### Windows — Visual Studio C++ Build Tools (стандартный сценарий)
 
@@ -281,10 +282,20 @@ Blood Office — это объёмное нативное приложение, 
 
 Issues и pull request'ы приветствуются. Начните с [CONTRIBUTING.md](../../CONTRIBUTING.md), используйте формы issue для отчётов об ошибках и запросов функций и прогоните перечисленные там ворота качества перед открытием pull request. Вопросы безопасности следует решать в соответствии с [SECURITY.md](../../SECURITY.md).
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## Лицензия и авторы
 
 [Лицензия MIT](../../LICENSE).
 
-Создано для экосистемы языка [Blood](https://github.com/anomalyco/blood) (Blood лицензирован по MIT, `anomalyco/blood`, компилятор и пакеты `v0.0.22`). Используются официальные рантайм-пакеты Blood `ui`, `ui.app`, `ui.desktop`, `zip` и `xml`, а также пакет `pdf` для тестовой проверки.
+Создано для экосистемы языка [Blood](https://github.com/anomalyco/blood) (Blood лицензирован по MIT, `anomalyco/blood`, компилятор и пакеты `v0.0.26`). Используются официальные рантайм-пакеты Blood `ui`, `ui.app`, `ui.desktop`, `zip` и `xml`, а также пакет `pdf` для тестовой проверки.

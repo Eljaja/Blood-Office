@@ -1,0 +1,82 @@
+namespace office
+
+test "doc ops replace text style and delete" {
+    let doc = writer_sample()
+    let before = doc.paragraphs.len()
+    let applied = apply_doc_ops(mut doc, "[{\"op\":\"set_title\",\"title\":\"Ops Doc\"},{\"op\":\"set_style\",\"index\":1,\"style\":\"Quote\"},{\"op\":\"insert_paragraph\",\"index\":1,\"text\":\"Inserted line\"},{\"op\":\"delete_paragraph\",\"index\":2}]")?
+    assert applied == 4
+    assert doc.title == "Ops Doc"
+    assert doc.paragraphs[1].text == "Inserted line"
+    assert doc.paragraphs.len() == before
+}
+
+test "sheet ops set cell keeps conditional rules" {
+    let book = calc_sample()
+    let applied = apply_sheet_ops(mut book, "[{\"op\":\"set_cell\",\"sheet\":0,\"ref\":\"B2\",\"value\":\"999\"},{\"op\":\"set_rule\",\"sheet\":0,\"col\":1,\"cmp\":\"lt\",\"value\":300,\"color\":\"1D6F42\"},{\"op\":\"rename_sheet\",\"sheet\":0,\"name\":\"Plan\"}]")?
+    assert applied == 3
+    assert get_cell(book.sheets[0], 1, 1).raw == "999"
+    assert book.sheets[0].name == "Plan"
+    assert book.sheets[0].rules.len() == 2
+    assert book.sheets[0].rules[1].op == "lt"
+}
+
+test "deck ops set notes and body" {
+    let deck = deck_sample()
+    let applied = apply_deck_ops(mut deck, "[{\"op\":\"set_notes\",\"slide\":0,\"notes\":\"Speak slowly\"},{\"op\":\"set_body\",\"slide\":1,\"body\":\"One\\nTwo\"}]")?
+    assert applied == 2
+    assert deck.slides[0].notes == "Speak slowly"
+    assert deck.slides[1].body == "One\nTwo"
+}
+
+test "mcp handle initialize tools and errors" {
+    let init = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"initialize\",\"params\":{}}")
+    assert init is .Some(s) && s.contains("\"protocolVersion\"") && s.contains("\"id\":7")
+    let list = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/list\"}")
+    assert list is .Some(s) && s.contains("docs_apply") && s.contains("sheet_apply")
+    let err = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"nope\"}")
+    assert err is .Some(s) && s.contains("-32601")
+    let note = mcp_handle_frame("{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}")
+    assert note is .None
+}
+
+test "chart points add remove and bsheet roundtrip" {
+    let book = calc_sample()
+    let pts = chart_points(book, 0, Chart { kind: "bar", title: "Sales", range: "A2:D6" })
+    assert pts.len() > 0
+    let applied = apply_sheet_ops(mut book, "[{\"op\":\"add_chart\",\"sheet\":0,\"kind\":\"pie\",\"range\":\"A2:D6\",\"title\":\"Mix\"},{\"op\":\"add_chart\",\"sheet\":0,\"kind\":\"line\",\"range\":\"D2:D6\"},{\"op\":\"remove_chart\",\"sheet\":0,\"index\":0}]")?
+    assert applied == 3
+    assert book.sheets[0].charts.len() == 1
+    assert book.sheets[0].charts[0].kind == "line"
+    let json = calc_to_json(book)
+    assert json.contains("\"charts\"")
+    let back = calc_from_json(json)?
+    assert back.sheets[0].charts.len() == 1
+    assert back.sheets[0].charts[0].range == "D2:D6"
+}
+
+test "old bsheet json without charts still decodes" {
+    let legacy = "{\"title\":\"Legacy\",\"sheets\":[{\"name\":\"S1\",\"cells\":[{\"row\":0,\"col\":0,\"raw\":\"5\"}],\"rules\":[]}],\"active\":0}"
+    let book = calc_from_json(legacy)?
+    assert book.sheets[0].name == "S1"
+    assert book.sheets[0].charts.len() == 0
+}
+
+test "agent skill markdown embeds cli and mcp surface" {
+    let md = agent_skill_md()
+    assert md.contains("docs_compare")
+    assert md.contains("blood-office mcp")
+    assert md.contains("docs read")
+    assert md.len() > 4000
+}
+
+test "docs read exposes table cells and replace_text reaches them" {
+    let t0 = table_with_cell(table_new(2, 2), 1, 1, "PENDING review")
+    let doc = WriterDoc { title: "Tables", paragraphs: [WPara { text: "Intro PENDING" }, table_para(t0)] }
+    let json = doc_read_json(doc, 0, 0)
+    assert json.contains("\"cells\":")
+    assert json.contains("PENDING review")
+    let applied = apply_doc_ops(mut doc, "[{\"op\":\"replace_text\",\"find\":\"PENDING\",\"replace\":\"DONE\"}]")?
+    assert applied == 2
+    assert doc.paragraphs[0].text == "Intro DONE"
+    assert doc.paragraphs[1].table.cells[3].text == "DONE review"
+}

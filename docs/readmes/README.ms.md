@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Keluaran](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Muat turun](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Lesen: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Laman projek](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Keluaran](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Muat turun](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Lesen: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Laman projek](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Sebuah suite pejabat desktop asli — Writer, Calc, dan Slides — yang ditulis dalam bahasa pengaturcaraan [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,12 +20,12 @@
 [**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [**Bahasa Melayu**](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Ikuti kami di X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Ikuti kami di X"></a>
 </p>
 
 Blood Office menjalankan tiga studio dokumen lengkap di dalam satu tetingkap yang dipercepatkan GPU, di atas pakej `ui` / `ui.app` / `ui.desktop` Blood sendiri (Win32 + Direct3D 12 + DirectWrite pada Windows). Model dokumen, enjin formula hamparan, kodek OpenXML, sokongan CSV/Markdown dan penulis PDF 1.4 ialah fail sumber Blood tulen — tiada Electron, tiada enjin pelayar, tiada runtime C# atau Python dalam aplikasi.
 
-> **Status bahasa:** Blood masih pra-alfa. Blood Office menetapkan pengkompil dan pakej pada **`0.0.22`** dalam `package.blood` dan `package.lock`.
+> **Status bahasa:** Blood masih pra-alfa. Blood Office menetapkan pengkompil dan pakej pada **`0.0.26`** dalam `package.blood` dan `package.lock`.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office menjalankan tiga studio dokumen lengkap di dalam satu tetingkap yan
 - [Dokumentasi](#dokumentasi)
 - [Skop dan batasan](#skop-dan-batasan)
 - [Menyumbang](#menyumbang)
+- [Star History](#star-history)
 - [Lesen dan penghargaan](#lesen-dan-penghargaan)
 
 ---
@@ -134,7 +135,7 @@ Kod keluar: `0` berjaya, `1` kegagalan penukaran atau I/O, `2` penggunaan tidak 
 
 ## Membina daripada kod sumber
 
-Pengurus pakej Blood mendapatkan `ui`, `ui.app`, `ui.desktop`, `zip` dan `xml` daripada `anomalyco/blood` pada tag `v0.0.22` (`source: .Blood`, terkunci dalam `package.lock`). `pdf` ialah kebergantungan khusus ujian yang digunakan untuk menyemak silang PDF yang dieksport.
+Pengurus pakej Blood mendapatkan `ui`, `ui.app`, `ui.desktop`, `zip` dan `xml` daripada `anomalyco/blood` pada tag `v0.0.26` (`source: .Blood`, terkunci dalam `package.lock`). `pdf` ialah kebergantungan khusus ujian yang digunakan untuk menyemak silang PDF yang dieksport.
 
 ### Windows — Visual Studio C++ Build Tools (aliran standard)
 
@@ -281,10 +282,20 @@ Blood Office ialah aplikasi asli yang agak besar, bukan klon Microsoft Office ya
 
 Isu dan pull request dialu-alukan. Mulakan dengan [CONTRIBUTING.md](../../CONTRIBUTING.md), gunakan borang isu untuk laporan pepijat dan permintaan ciri, dan jalankan gerbang kualiti yang tersenarai di sana sebelum membuka pull request. Isu keselamatan patut mengikuti [SECURITY.md](../../SECURITY.md).
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## Lesen dan penghargaan
 
 [Lesen MIT](../../LICENSE).
 
-Dibina untuk ekosistem bahasa [Blood](https://github.com/anomalyco/blood) (Blood dilesenkan MIT, `anomalyco/blood`, pengkompil dan pakej `v0.0.22`). Menggunakan pakej runtime rasmi Blood `ui`, `ui.app`, `ui.desktop`, `zip` dan `xml`, serta pakej `pdf` untuk pengesahan ujian.
+Dibina untuk ekosistem bahasa [Blood](https://github.com/anomalyco/blood) (Blood dilesenkan MIT, `anomalyco/blood`, pengkompil dan pakej `v0.0.26`). Menggunakan pakej runtime rasmi Blood `ui`, `ui.app`, `ui.desktop`, `zip` dan `xml`, serta pakej `pdf` untuk pengesahan ujian.

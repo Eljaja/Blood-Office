@@ -36,33 +36,59 @@ fn docx_align_jc(align: str) -> str {
     }
 }
 
-fn docx_para_xml(p: WPara) -> str {
+fn docx_run_xml(p: WPara, deleted: bool) -> str {
     let out = std.bytes.Bytes.new()
-    out.push_str("<w:p><w:pPr>")
+    out.push_str("<w:r><w:rPr>")
+    if p.font != "" { out.push_str("<w:rFonts w:ascii=\"${xml_escape(p.font)}\" w:hAnsi=\"${xml_escape(p.font)}\"/>") }
+    else if p.style == "Code" { out.push_str("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>") }
+    if p.bold { out.push_str("<w:b/>") }
+    if p.italic { out.push_str("<w:i/>") }
+    if p.strike { out.push_str("<w:strike/>") }
+    if p.color != "1E1E28" && p.color != "" { out.push_str("<w:color w:val=\"${xml_escape(p.color)}\"/>") }
+    let half = p.size_pt * 2
+    out.push_str("<w:sz w:val=\"${half}\"/><w:szCs w:val=\"${half}\"/>")
+    if p.underline { out.push_str("<w:u w:val=\"single\"/>") }
+    if p.highlight != "" { out.push_str("<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"${xml_escape(p.highlight)}\"/>") }
+    if p.vert == "sub" { out.push_str("<w:vertAlign w:val=\"subscript\"/>") }
+    else if p.vert == "sup" { out.push_str("<w:vertAlign w:val=\"superscript\"/>") }
+    out.push_str("</w:rPr>")
+    let tag = if deleted { "w:delText" } else { "w:t" }
+    let segs = p.text.split("\n")
+    for i in 0..segs.len() {
+        if i > 0 { out.push_str("<w:br/>") }
+        out.push_str("<${tag} xml:space=\"preserve\">${xml_escape(segs[i])}</${tag}>")
+    }
+    out.push_str("</w:r>")
+    out.to_str() ?? ""
+}
+
+fn docx_para_props(p: WPara) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<w:pPr>")
     let sid = docx_style_id(p.style)
     if !sid.is_empty() { out.push_str("<w:pStyle w:val=\"${sid}\"/>") }
-    if p.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(p.align)}\"/>") }
     if p.list_kind == "bullet" {
         out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr>")
     } else if p.list_kind == "number" {
         out.push_str("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"2\"/></w:numPr>")
     }
-    out.push_str("</w:pPr><w:r><w:rPr>")
-    if p.bold { out.push_str("<w:b/>") }
-    if p.italic { out.push_str("<w:i/>") }
-    if p.underline { out.push_str("<w:u w:val=\"single\"/>") }
-    if p.style == "Code" { out.push_str("<w:rFonts w:ascii=\"Consolas\" w:hAnsi=\"Consolas\"/>") }
-    if p.color != "1E1E28" && p.color != "" { out.push_str("<w:color w:val=\"${xml_escape(p.color)}\"/>") }
-    let half = p.size_pt * 2
-    out.push_str("<w:sz w:val=\"${half}\"/><w:szCs w:val=\"${half}\"/>")
-    out.push_str("</w:rPr>")
-    let segs = p.text.split("\n")
-    for i in 0..segs.len() {
-        if i > 0 { out.push_str("<w:br/>") }
-        out.push_str("<w:t xml:space=\"preserve\">${xml_escape(segs[i])}</w:t>")
+    if p.line > 0 { out.push_str("<w:spacing w:line=\"${p.line}\" w:lineRule=\"auto\"/>") }
+    if p.indent_left != 0 || p.indent_right != 0 || p.indent_first != 0 {
+        out.push_str("<w:ind w:left=\"${p.indent_left}\" w:right=\"${p.indent_right}\" w:firstLine=\"${p.indent_first}\"/>")
     }
-    out.push_str("</w:r></w:p>")
+    if p.align != "left" { out.push_str("<w:jc w:val=\"${docx_align_jc(p.align)}\"/>") }
+    out.push_str("</w:pPr>")
     out.to_str() ?? ""
+}
+
+fn docx_para_xml(p: WPara) -> str {
+    "<w:p>${docx_para_props(p)}${docx_run_xml(p, false)}</w:p>"
+}
+
+fn docx_para_marked_xml(p: WPara, deleted: bool, rev_id: u64) -> str {
+    let mark = if deleted { "w:del" } else { "w:ins" }
+    let run = docx_run_xml(p, deleted)
+    "<w:p>${docx_para_props(p)}<${mark} w:id=\"${rev_id}\" w:author=\"Blood Office\" w:date=\"2026-12-27T00:00:00Z\">${run}</${mark}></w:p>"
 }
 
 fn docx_styles_xml() -> str {
@@ -121,31 +147,326 @@ fn docx_table_xml(t: WTable) -> str {
     out.to_str() ?? ""
 }
 
+fn docx_pg_borders(hex: str) -> str {
+    if hex.is_empty() { return "" }
+    let out = std.bytes.Bytes.new()
+    out.push_str("<w:pgBorders w:offsetFrom=\"page\">")
+    for side in ["top", "left", "bottom", "right"] {
+        out.push_str("<w:${side} w:val=\"single\" w:sz=\"12\" w:space=\"24\" w:color=\"${hex}\"/>")
+    }
+    out.push_str("</w:pgBorders>")
+    out.to_str() ?? ""
+}
+
+fn docx_page_xml(doc: WriterDoc) -> str {
+    let landscape = doc.orientation == "landscape"
+    let pw = if landscape { "16838" } else { "11906" }
+    let ph = if landscape { "11906" } else { "16838" }
+    let has_hdr = doc.header != "" || doc.watermark != ""
+    let hdr = if has_hdr { "<w:headerReference w:type=\"default\" r:id=\"rId3\"/>" } else { "" }
+    let ftr = if doc.footer != "" { "<w:footerReference w:type=\"default\" r:id=\"rId4\"/>" } else { "" }
+    let cols = if doc.columns > 1u64 { "<w:cols w:num=\"${doc.columns}\" w:space=\"720\"/>" } else { "" }
+    let border = docx_pg_borders(doc.page_border.clone())
+    let lnum = if doc.line_numbers { "<w:lnNumType w:countBy=\"1\" w:restart=\"continuous\"/>" } else { "" }
+    "<w:sectPr>${hdr}${ftr}<w:pgSz w:w=\"${pw}\" w:h=\"${ph}\"/><w:pgMar w:top=\"${doc.margin_top}\" w:right=\"${doc.margin_right}\" w:bottom=\"${doc.margin_bottom}\" w:left=\"${doc.margin_left}\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/>${cols}${border}${lnum}</w:sectPr>"
+}
+
+fn docx_document_xml(doc: WriterDoc, body_text: str) -> str {
+    let bg = if doc.page_color.is_empty() { "" } else { "<w:background w:color=\"${doc.page_color}\"/>" }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:v=\"urn:schemas-microsoft-com:vml\">${bg}<w:body>${body_text}${docx_page_xml(doc)}</w:body></w:document>"
+}
+
+fn docx_watermark_pict(text: str) -> str {
+    if text.is_empty() { return "" }
+    let shape = "<v:shape id=\"WaterMarkObject\" type=\"#_x0000_t136\" style=\"position:absolute;width:468pt;height:117pt;rotation:315;z-index:-251657216\" fillcolor=\"silver\" stroked=\"f\"><v:fill opacity=\"0.5\"/><v:textpath style=\"font-family:Calibri;font-size:1pt\" string=\"${xml_escape(text)}\"/></v:shape>"
+    "<w:p><w:pPr><w:pStyle w:val=\"Header\"/></w:pPr><w:r><w:rPr><w:noProof/></w:rPr><w:pict>${shape}</w:pict></w:r></w:p>"
+}
+
+fn docx_hf_xml(doc: WriterDoc) -> str {
+    let mark = docx_watermark_pict(doc.watermark.clone())
+    let line = if doc.header.is_empty() { "" } else { "<w:p><w:r><w:t xml:space=\"preserve\">${xml_escape(doc.header)}</w:t></w:r></w:p>" }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:v=\"urn:schemas-microsoft-com:vml\">${line}${mark}</w:hdr>"
+}
+
+fn docx_ftr_xml(text: str) -> str {
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:ftr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:p><w:r><w:t xml:space=\"preserve\">${xml_escape(text)}</w:t></w:r></w:p></w:ftr>"
+}
+
+fn docx_footnotes_xml(doc: WriterDoc) -> str {
+    let buf = std.bytes.Bytes.new()
+    buf.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:footnotes xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>")
+    for i in 0..doc.footnotes.len() {
+        let body = doc.footnotes[i]
+        buf.push_str("<w:footnote w:id=\"${i + 1}\"><w:p><w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space=\"preserve\"> ${xml_escape(body)}</w:t></w:r></w:p></w:footnote>")
+    }
+    buf.push_str("</w:footnotes>")
+    buf.to_str() ?? ""
+}
+
+fn docx_reference_runs(doc: WriterDoc) -> str {
+    if doc.footnotes.len() == 0 && doc.citations.len() == 0 { return "" }
+    let buf = std.bytes.Bytes.new()
+    buf.push_str("<w:p>")
+    for i in 0..doc.footnotes.len() {
+        buf.push_str("<w:r><w:rPr><w:rStyle w:val=\"FootnoteReference\"/></w:rPr><w:footnoteReference w:id=\"${i + 1}\"/></w:r>")
+    }
+    for i in 0..doc.citations.len() {
+        let cite = doc.citations[i]
+        buf.push_str("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\"> CITATION ${xml_escape(cite)} </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>[${xml_escape(cite)}]</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>")
+    }
+    buf.push_str("</w:p>")
+    buf.to_str() ?? ""
+}
+
+fn docx_package(doc: WriterDoc, document_xml: str) -> Vec<u8> fails { OError } {
+    let title = doc.title.clone()
+    let author = doc.author.clone()
+    let ct_head = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/><!--HF-->
+"""
+    let rels_head = """
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/><!--HF-->
+"""
+    let has_hdr = doc.header != "" || doc.watermark != ""
+    let ct_mid = ct_head.replace("<!--HF-->", if has_hdr && doc.footer != "" { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/><Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else if has_hdr { "<Override PartName=\"/word/header1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml\"/>" } else if doc.footer != "" { "<Override PartName=\"/word/footer1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml\"/>" } else { "" })
+    let ct_fn = if doc.footnotes.len() > 0 { "<Override PartName=\"/word/footnotes.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml\"/>" } else { "" }
+    let ct_clean = ct_mid.replace("<!--HF-->", "${ct_fn}")
+    let content_types = "${ct_clean}</Types>"
+    let rels_mid = rels_head.replace("<!--HF-->", if has_hdr && doc.footer != "" { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/><Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else if has_hdr { "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/header\" Target=\"header1.xml\"/>" } else if doc.footer != "" { "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer\" Target=\"footer1.xml\"/>" } else { "" })
+    let rel_fn = if doc.footnotes.len() > 0 { "<Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes\" Target=\"footnotes.xml\"/>" } else { "" }
+    let rels_clean = rels_mid.replace("<!--HF-->", "${rel_fn}")
+    let doc_rels = "${rels_clean}</Relationships>"
+    let entries: Vec<ZipEntryText> = []
+    entries.push(ZipEntryText { path: "[Content_Types].xml", text: content_types })
+    entries.push(ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "word/document.xml") })
+    entries.push(ZipEntryText { path: "docProps/core.xml", text: core_props_xml(title, author) })
+    entries.push(ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Writer") })
+    entries.push(ZipEntryText { path: "word/document.xml", text: document_xml.clone() })
+    entries.push(ZipEntryText { path: "word/styles.xml", text: docx_styles_xml() })
+    entries.push(ZipEntryText { path: "word/numbering.xml", text: docx_numbering_xml() })
+    if has_hdr { entries.push(ZipEntryText { path: "word/header1.xml", text: docx_hf_xml(doc.clone()) }) }
+    if doc.footer != "" { entries.push(ZipEntryText { path: "word/footer1.xml", text: docx_ftr_xml(doc.footer.clone()) }) }
+    if doc.footnotes.len() > 0 { entries.push(ZipEntryText { path: "word/footnotes.xml", text: docx_footnotes_xml(doc.clone()) }) }
+    entries.push(ZipEntryText { path: "word/_rels/document.xml.rels", text: doc_rels })
+    zip_write_text_entries(entries)?
+}
+
+/// Rebuilds the archive from a source package: every untouched part is copied
+/// with its original compressed bytes, only word/document.xml is rewritten.
+fn docx_package_from_zip(src_zip: Vec<u8>, document_xml: str) -> Vec<u8> fails { OError } {
+    let opts = zip.Options.default()
+    let arch_src = zip.Archive.from_bytes_with(src_zip.view_of(), opts) catch { _ =>
+        fail OError.Invalid { message: "Not a valid ZIP/DOCX archive" }
+    }
+    let arch = zip.Archive.new()
+    for e in zip.Archive.entries(arch_src) {
+        if e.path == "word/document.xml" {
+            arch.put("word/document.xml", std.bytes.of_str(document_xml), .Deflated) catch { _ =>
+                fail OError.Invalid { message: "Failed to compress word/document.xml" }
+            }
+        } else {
+            arch.put_entry(e.clone()) catch { _ =>
+                fail OError.Invalid { message: "Failed to copy a package part" }
+            }
+        }
+    }
+    zip.Archive.to_bytes(arch)
+}
+
 pub fn export_docx(doc: WriterDoc) -> Vec<u8> fails { OError } {
     let body = std.bytes.Bytes.new()
+    let rev_id: u64 = 0
     for p in doc.paragraphs {
-        if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
+        let reuse = p.orig_xml != "" && p.orig_key == para_fingerprint(p)
+        if reuse {
+            body.push_str(p.orig_xml)
+        } else if para_is_table(p) {
+            body.push_str(docx_table_xml(p.table))
+        } else if p.rev == "ins" {
+            rev_id += 1
+            body.push_str(docx_para_marked_xml(p, false, rev_id))
+        } else if p.rev == "del" {
+            rev_id += 1
+            body.push_str(docx_para_marked_xml(p, true, rev_id))
+        } else {
+            body.push_str(docx_para_xml(p))
+        }
     }
-    let body_text = body.to_str() ?? ""
-    let document_xml = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>${body_text}<w:sectPr><w:pgSz w:w=\"11906\" w:h=\"16838\"/><w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:header=\"720\" w:footer=\"720\" w:gutter=\"0\"/></w:sectPr></w:body></w:document>"
-    let content_types = """
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/><Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/></Types>
-"""
-    let doc_rels = """
-<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/></Relationships>
-"""
-    zip_write_text_entries([
-        ZipEntryText { path: "[Content_Types].xml", text: content_types },
-        ZipEntryText { path: "_rels/.rels", text: root_rels_xml("http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument", "word/document.xml") },
-        ZipEntryText { path: "docProps/core.xml", text: core_props_xml(doc.title, doc.author) },
-        ZipEntryText { path: "docProps/app.xml", text: app_props_xml("Blood Office Writer") },
-        ZipEntryText { path: "word/document.xml", text: document_xml },
-        ZipEntryText { path: "word/styles.xml", text: docx_styles_xml() },
-        ZipEntryText { path: "word/numbering.xml", text: docx_numbering_xml() },
-        ZipEntryText { path: "word/_rels/document.xml.rels", text: doc_rels },
-    ])?
+    body.push_str(docx_reference_runs(doc.clone()))
+    if doc.src_prefix != "" && doc.src_zip.len() > 0 {
+        let document_xml = "${doc.src_prefix}${body.to_str() ?? ""}${doc.src_suffix}"
+        return docx_package_from_zip(doc.src_zip, document_xml)?
+    }
+    docx_package(doc.clone(), docx_document_xml(doc, body.to_str() ?? ""))?
+}
+
+pub struct RedlineResult {
+    pub bytes: Vec<u8> = []
+    pub ins: u64 = 0
+    pub del: u64 = 0
+}
+
+priv fn redline_key(p: WPara) -> str {
+    if para_is_table(p) {
+        let mut_key = "T${p.table.rows}x${p.table.cols}:"
+        for c in p.table.cells {
+            mut_key.push("${c.text}\u{1}")
+        }
+        mut_key
+    } else {
+        p.text.clone()
+    }
+}
+
+/// Builds a Word redline: paragraphs only in `orig` become w:del revisions,
+/// paragraphs only in `rev` become w:ins revisions, common paragraphs pass
+/// through. Tables pass through unmarked when they differ (Word table
+/// revision marks are out of scope).
+pub fn export_redline(orig: WriterDoc, rev: WriterDoc) -> RedlineResult fails { OError } {
+    let n = orig.paragraphs.len()
+    let m = rev.paragraphs.len()
+    let keys_a: Vec<str> = []
+    let keys_b: Vec<str> = []
+    for p in orig.paragraphs { keys_a.push(redline_key(p)) }
+    for p in rev.paragraphs { keys_b.push(redline_key(p)) }
+    let width = m + 1
+    let mut_dp: Vec<u64> = Vec.filled((n + 1) * width, 0)
+    for i in 1..n + 1 {
+        for j in 1..m + 1 {
+            let above = mut_dp[(i - 1) * width + j]
+            let left = mut_dp[i * width + (j - 1)]
+            let diag = mut_dp[(i - 1) * width + (j - 1)]
+            let best = if above > left { above } else { left }
+            if keys_a[i - 1] == keys_b[j - 1] {
+                let cand = diag + 1
+                mut_dp[i * width + j] = if cand > best { cand } else { best }
+            } else {
+                mut_dp[i * width + j] = best
+            }
+        }
+    }
+    let ops: Vec<(u64, u64, u64)> = []
+    let mut_i = n
+    let mut_j = m
+    while mut_i > 0 || mut_j > 0 {
+        if mut_i > 0 && mut_j > 0 && keys_a[mut_i - 1] == keys_b[mut_j - 1] {
+            ops.push((0, mut_i - 1, mut_j - 1))
+            mut_i -= 1
+            mut_j -= 1
+        } else if mut_j > 0 && (mut_i == 0 || mut_dp[mut_i * width + (mut_j - 1)] >= mut_dp[(mut_i - 1) * width + mut_j]) {
+            ops.push((1, 0, mut_j - 1))
+            mut_j -= 1
+        } else {
+            ops.push((2, mut_i - 1, 0))
+            mut_i -= 1
+        }
+    }
+    let body = std.bytes.Bytes.new()
+    let rev_id: u64 = 0
+    let mut_ins: u64 = 0
+    let mut_del: u64 = 0
+    let k = ops.len()
+    let idx = k
+    while idx > 0 {
+        let op = ops[idx - 1]
+        let (kind, ai, bi) = op
+        if kind == 0 {
+            let p = orig.paragraphs[ai]
+            if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else { body.push_str(docx_para_xml(p)) }
+        } else if kind == 1 {
+            let p = rev.paragraphs[bi]
+            if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else {
+                rev_id += 1
+                mut_ins += 1
+                body.push_str(docx_para_marked_xml(p, false, rev_id))
+            }
+        } else {
+            let p = orig.paragraphs[ai]
+            if para_is_table(p) { body.push_str(docx_table_xml(p.table)) } else {
+                rev_id += 1
+                mut_del += 1
+                body.push_str(docx_para_marked_xml(p, true, rev_id))
+            }
+        }
+        let next = idx - 1
+        idx = next
+    }
+    let bytes = docx_package(WriterDoc { title: "Redline: ${orig.title}", author: orig.author.clone(), header: orig.header.clone(), footer: orig.footer.clone() }, docx_document_xml(orig, body.to_str() ?? ""))?
+    RedlineResult { bytes, ins: mut_ins, del: mut_del }
+}
+
+fn docx_hf_part_text(raw: [u8], name: str) -> str {
+    let arch = zip.Archive.from_bytes_with(raw, zip.Options.default()) catch {
+        zip.Error.Malformed | zip.Error.Truncated | zip.Error.CrcMismatch | zip.Error.SizeMismatch | zip.Error.Overlap | zip.Error.InvalidName { .. } | zip.Error.DuplicateEntry | zip.Error.Unsupported { .. } | zip.Error.TooManyEntries { .. } | zip.Error.ArchiveTooLarge { .. } | zip.Error.EntryTooLarge { .. } | zip.Error.AggregateTooLarge { .. } | zip.Error.InflatedTooLarge { .. } | zip.Error.Missing => return ""
+    }
+    let xml_text = zip_read_text(arch, name)
+    if xml_text.is_empty() { return "" }
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let out = std.bytes.Bytes.new()
+    let in_t = false
+    loop {
+        let step = s.next() catch {
+            xml.Error.Malformed { .. } | xml.Error.Truncated { .. } | xml.Error.TooLarge { .. } | xml.Error.TooManyAttributes { .. } | xml.Error.WrongState { .. } => break
+        }
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "t") { in_t = true }
+                else if token.kind is .EndTag && token.named(buf, "t") { in_t = false }
+                else if in_t && token.kind is .Text { out.push_str(xml_text_content(buf, token)) }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out.to_str() ?? ""
+}
+
+fn docx_footnotes_text(raw: [u8]) -> Vec<str> {
+    let out: Vec<str> = []
+    let arch = zip.Archive.from_bytes_with(raw, zip.Options.default()) catch {
+        zip.Error.Malformed | zip.Error.Truncated | zip.Error.CrcMismatch | zip.Error.SizeMismatch | zip.Error.Overlap | zip.Error.InvalidName { .. } | zip.Error.DuplicateEntry | zip.Error.Unsupported { .. } | zip.Error.TooManyEntries { .. } | zip.Error.ArchiveTooLarge { .. } | zip.Error.EntryTooLarge { .. } | zip.Error.AggregateTooLarge { .. } | zip.Error.InflatedTooLarge { .. } | zip.Error.Missing => return out
+    }
+    let xml_text = zip_read_text(arch, "word/footnotes.xml")
+    if xml_text.is_empty() { return out }
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_t = false
+    let in_fn = false
+    let is_sep = false
+    let buf = std.bytes.Bytes.new()
+    loop {
+        let step = s.next() catch {
+            xml.Error.Malformed { .. } | xml.Error.Truncated { .. } | xml.Error.TooLarge { .. } | xml.Error.TooManyAttributes { .. } | xml.Error.WrongState { .. } => break
+        }
+        match step {
+            .Token { token } => {
+                let b2 = s.buffer()
+                if token.kind is .StartTag && token.named(b2, "footnote") {
+                    in_fn = true
+                    is_sep = xml_attr(b2, token, "type") != ""
+                    buf.clear()
+                } else if token.kind is .EndTag && token.named(b2, "footnote") {
+                    if in_fn && !is_sep {
+                        let t = buf.to_str() ?? ""
+                        out.push(t.trim().clone())
+                    }
+                    in_fn = false
+                    in_t = false
+                } else if in_fn && token.kind is .StartTag && token.named(b2, "t") { in_t = true }
+                else if in_fn && token.kind is .EndTag && token.named(b2, "t") { in_t = false }
+                else if in_fn && in_t && token.kind is .Text { buf.push_str(xml_text_content(b2, token)) }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
 }
 
 pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
@@ -159,6 +480,11 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let s = xml.Scanner.new()
     s.push(xml_bytes)
     s.finish()
+    let doc_text = std.text.from_utf8_lossy(xml_bytes.view_of())
+    let doc_len = doc_text.len()
+    let first_start: u64 = 0
+    let block_start: u64 = 0
+    let prev_end: u64 = 0
 
     let paras: Vec<WPara> = []
     let in_p = false
@@ -172,6 +498,21 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
     let row_cells: Vec<WCell> = []
     let cell_text = std.bytes.Bytes.new()
     let cell_bold = false
+    let page_landscape = false
+    let page_cols: u64 = 1
+    let page_border = ""
+    let page_lnum = false
+    let page_bg = ""
+    let in_pgb = false
+    let pg_mt: u64 = 1440
+    let pg_mr: u64 = 1440
+    let pg_mb: u64 = 1440
+    let pg_ml: u64 = 1440
+    let cur_had_fn = false
+    let in_instr = false
+    let instr_buf = std.bytes.Bytes.new()
+    let citations: Vec<str> = []
+    let cite_display: str = ""
 
     loop {
         let step = s.next() catch { _ => fail OError.Invalid { message: "Malformed XML in word/document.xml" } }
@@ -186,6 +527,7 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                         in_tbl = true
                         tbl_rows = []
                         row_cells = []
+                        if first_start == 0 { first_start = token.start; block_start = token.start } else { block_start = prev_end }
                     }
                 } else if is_end && token.named(buf, "tbl") {
                     if in_tbl && tbl_rows.len() > 0 {
@@ -193,7 +535,13 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                         for cell in tbl_rows[0] {
                             if !cell.bold { header = false }
                         }
-                        paras.push(table_para(table_from_grid(tbl_rows.clone(), header)))
+                        let tp = table_para(table_from_grid(tbl_rows.clone(), header))
+                        if block_start <= token.end && token.end <= doc_len {
+                            tp.orig_xml = doc_text[block_start..token.end].clone()
+                            tp.orig_key = para_fingerprint(tp)
+                        }
+                        paras.push(tp.clone())
+                        prev_end = token.end
                         tbl_rows = []
                     }
                     in_tbl = false
@@ -220,16 +568,54 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                         in_p = true
                         cur = WPara {}
                         cur_text.clear()
+                        cur_had_fn = false
+                        cite_display = ""
+                        if !in_tbl {
+                            if first_start == 0 { first_start = token.start; block_start = token.start } else { block_start = prev_end }
+                        }
                     }
                 } else if is_end && token.named(buf, "p") {
                     if in_p && !in_tbl {
                         cur.text = cur_text.to_str() ?? ""
-                        paras.push(cur.clone())
+                        let blank_ref_para = (cur_had_fn || !cite_display.is_empty()) && (cur.text.is_empty() || cur.text == cite_display)
+                        if !blank_ref_para {
+                            if block_start <= token.end && token.end <= doc_len {
+                                cur.orig_xml = doc_text[block_start..token.end].clone()
+                                cur.orig_key = para_fingerprint(cur)
+                            }
+                            paras.push(cur.clone())
+                        }
+                        prev_end = token.end
                     }
                     in_p = false
                     cur_text.clear()
+                    cur_had_fn = false
+                } else if in_p && (is_start || is_empty) && token.named(buf, "footnoteReference") {
+                    cur_had_fn = true
+                } else if in_p && is_start && token.named(buf, "instrText") {
+                    in_instr = true
+                    instr_buf.clear()
+                } else if in_p && is_end && token.named(buf, "instrText") {
+                    in_instr = false
+                    let instr = instr_buf.to_str() ?? ""
+                    let trimmed = instr.trim()
+                    if trimmed.starts_with("CITATION ") {
+                        let cite = trimmed[9..trimmed.len()].trim().clone()
+                        citations.push(cite.clone())
+                        cite_display = "${cite_display}[${cite}]"
+                    }
+                } else if in_instr && token.kind is .Text {
+                    instr_buf.push_str(xml_text_content(buf, token))
                 } else if in_p && is_start && token.named(buf, "t") {
                     in_t = true
+                } else if in_p && is_start && token.named(buf, "delText") {
+                    in_t = true
+                } else if is_end && token.named(buf, "delText") {
+                    in_t = false
+                } else if in_p && is_start && token.named(buf, "ins") {
+                    cur.rev = "ins"
+                } else if in_p && is_start && token.named(buf, "del") {
+                    cur.rev = "del"
                 } else if is_end && token.named(buf, "t") {
                     in_t = false
                 } else if in_t && token.kind is .Text {
@@ -278,6 +664,51 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
                 } else if in_p && (is_empty || is_start) && token.named(buf, "color") {
                     let cv = xml_attr(buf, token, "val")
                     if cv.len() == 6 { cur.color = cv }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "strike") {
+                    cur.strike = true
+                } else if in_p && (is_empty || is_start) && token.named(buf, "vertAlign") {
+                    let vv = std.text.ascii_lower_str(xml_attr(buf, token, "val"))
+                    cur.vert = if vv == "subscript" { "sub" } else if vv == "superscript" { "sup" } else { "" }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "shd") {
+                    let fv = xml_attr(buf, token, "fill")
+                    if fv.len() == 6 { cur.highlight = fv }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "rFonts") {
+                    let fv = xml_attr(buf, token, "ascii")
+                    if fv != "" { cur.font = fv }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "spacing") {
+                    let lv = xml_attr(buf, token, "line")
+                    if lv != "" { cur.line = std.num.parse_u64(lv) ?? 0 }
+                } else if in_p && (is_empty || is_start) && token.named(buf, "ind") {
+                    let lv = xml_attr(buf, token, "left")
+                    let rv = xml_attr(buf, token, "right")
+                    let fv2 = xml_attr(buf, token, "firstLine")
+                    if lv != "" { cur.indent_left = std.num.parse_i64(lv) ?? 0 }
+                    if rv != "" { cur.indent_right = std.num.parse_i64(rv) ?? 0 }
+                    if fv2 != "" { cur.indent_first = std.num.parse_i64(fv2) ?? 0 }
+                } else if (is_start || is_empty) && token.named(buf, "pgSz") {
+                    let wv = std.num.parse_u64(xml_attr(buf, token, "w")) ?? 11906
+                    let hv = std.num.parse_u64(xml_attr(buf, token, "h")) ?? 16838
+                    page_landscape = wv > hv
+                } else if (is_start || is_empty) && token.named(buf, "pgMar") {
+                    pg_mt = std.num.parse_u64(xml_attr(buf, token, "top")) ?? 1440
+                    pg_mr = std.num.parse_u64(xml_attr(buf, token, "right")) ?? 1440
+                    pg_mb = std.num.parse_u64(xml_attr(buf, token, "bottom")) ?? 1440
+                    pg_ml = std.num.parse_u64(xml_attr(buf, token, "left")) ?? 1440
+                } else if (is_start || is_empty) && token.named(buf, "cols") {
+                    let num = std.num.parse_u64(xml_attr(buf, token, "num")) ?? 1
+                    if num > 0u64 { page_cols = num }
+                } else if is_start && token.named(buf, "pgBorders") {
+                    in_pgb = true
+                } else if (is_start || is_empty) && in_pgb && token.named(buf, "top") {
+                    let col = xml_attr(buf, token, "color")
+                    if page_border.is_empty() && col != "" { page_border = col }
+                } else if is_end && token.named(buf, "pgBorders") {
+                    in_pgb = false
+                } else if (is_start || is_empty) && token.named(buf, "lnNumType") {
+                    page_lnum = true
+                } else if (is_start || is_empty) && token.named(buf, "background") {
+                    let col = xml_attr(buf, token, "color")
+                    if col != "" { page_bg = col }
                 }
             }
             .NeedMore => break
@@ -285,6 +716,13 @@ pub fn import_docx(raw: [u8]) -> WriterDoc fails { OError } {
         }
     }
     if paras.is_empty() { paras.push(WPara {}) }
-    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras }
+    let src_prefix = if first_start > 0 && first_start <= doc_len { doc_text[0..first_start].clone() } else { "" }
+    let src_suffix = if prev_end > 0 && prev_end <= doc_len { doc_text[prev_end..doc_len].clone() } else { "" }
+    let zip_buf = std.bytes.Bytes.new()
+    zip_buf.push_bytes(raw)
+    let hdr_text = docx_hf_part_text(raw, "word/header1.xml")
+    let ftr_text = docx_hf_part_text(raw, "word/footer1.xml")
+    let fn_texts = docx_footnotes_text(raw)
+    WriterDoc { title: "Imported Document", author: "Blood Office", paragraphs: paras, src_zip: zip_buf.into_vec(), src_prefix: src_prefix, src_suffix: src_suffix, orientation: if page_landscape { "landscape" } else { "portrait" }, margin_top: pg_mt, margin_right: pg_mr, margin_bottom: pg_mb, margin_left: pg_ml, header: hdr_text, footer: ftr_text, footnotes: fn_texts, citations: citations, page_color: page_bg, columns: page_cols, page_border: page_border, line_numbers: page_lnum }
 }
 

@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Kiadás](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Letöltések](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Licenc: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Projektoldal](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Kiadás](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Letöltések](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Licenc: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Projektoldal](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Natív asztali irodai csomag — Writer, Calc és Slides —, amely a [Blood](https://github.com/anomalyco/blood) programozási nyelven készült.**
 
@@ -20,12 +20,12 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [**Magyar**](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Kövess minket az X-en"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Kövess minket az X-en"></a>
 </p>
 
 A Blood Office három teljes dokumentumstúdiót futtat egy GPU-gyorsított ablakban, a Blood saját `ui` / `ui.app` / `ui.desktop` csomagjaira építve (Win32 + Direct3D 12 + DirectWrite Windowson). A dokumentummodellek, a táblázat képletmotorja, az OpenXML kodekek, a CSV/Markdown támogatás és a PDF 1.4 író tisztán Blood forrásfájlok — nincs Electron, nincs böngészőmotor, nincs C# vagy Python futtatókörnyezet az alkalmazásban.
 
-> **A nyelv állapota:** a Blood pre-alpha. A Blood Office a fordítót és a csomagokat **`0.0.22`** verzióra rögzíti a `package.blood`-ban és a `package.lock`-ban.
+> **A nyelv állapota:** a Blood pre-alpha. A Blood Office a fordítót és a csomagokat **`0.0.26`** verzióra rögzíti a `package.blood`-ban és a `package.lock`-ban.
 
 
 ---
@@ -43,6 +43,7 @@ A Blood Office három teljes dokumentumstúdiót futtat egy GPU-gyorsított abla
 - [Dokumentáció](#dokumentáció)
 - [Hatókör és korlátok](#hatókör-és-korlátok)
 - [Közreműködés](#közreműködés)
+- [Star History](#star-history)
 - [Licenc és köszönet](#licenc-és-köszönet)
 
 ---
@@ -134,7 +135,7 @@ Kilépési kódok: `0` siker, `1` konverziós vagy I/O hiba, `2` érvénytelen h
 
 ## Fordítás forráskódból
 
-A Blood csomagkezelője a `ui`, `ui.app`, `ui.desktop`, `zip` és `xml` csomagokat az `anomalyco/blood` repóból tölti, a `v0.0.22` tagen (`source: .Blood`, rögzítve a `package.lock`-ban). A `pdf` csak teszt függőség, az exportált PDF-ek keresztellenőrzésére szolgál.
+A Blood csomagkezelője a `ui`, `ui.app`, `ui.desktop`, `zip` és `xml` csomagokat az `anomalyco/blood` repóból tölti, a `v0.0.26` tagen (`source: .Blood`, rögzítve a `package.lock`-ban). A `pdf` csak teszt függőség, az exportált PDF-ek keresztellenőrzésére szolgál.
 
 ### Windows — Visual Studio C++ Build Tools (szokásos folyamat)
 
@@ -281,10 +282,20 @@ A Blood Office egy jelentős natív alkalmazás, nem teljes funkciójú Microsof
 
 Issue-k és pull requestek szívesen látottak. Kezdje a [CONTRIBUTING.md](../../CONTRIBUTING.md) fájllal, hibajelentésekhez és funkciókérésekhez használja az issue űrlapokat, és pull request megnyitása előtt futtassa le az ott felsorolt minőségi kapukat. A biztonsági problémákat a [SECURITY.md](../../SECURITY.md) szerint kell kezelni.
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## Licenc és köszönet
 
 [MIT licenc](../../LICENSE).
 
-A [Blood](https://github.com/anomalyco/blood) nyelvi ökoszisztémához készült (a Blood MIT licencű, `anomalyco/blood`, fordító és csomagok `v0.0.22`). A Blood hivatalos `ui`, `ui.app`, `ui.desktop`, `zip` és `xml` futtató csomagjait, valamint a `pdf` csomagot használja tesztellenőrzéshez.
+A [Blood](https://github.com/anomalyco/blood) nyelvi ökoszisztémához készült (a Blood MIT licencű, `anomalyco/blood`, fordító és csomagok `v0.0.26`). A Blood hivatalos `ui`, `ui.app`, `ui.desktop`, `zip` és `xml` futtató csomagjait, valamint a `pdf` csomagot használja tesztellenőrzéshez.

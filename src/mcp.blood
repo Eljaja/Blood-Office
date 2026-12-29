@@ -1,0 +1,221 @@
+namespace office
+
+// JSON-RPC 2.0 stdio Model Context Protocol server.
+// Line-delimited JSON in on stdin, responses on stdout. Exposes the
+// document ops (info, read, apply, convert) as MCP tools.
+
+priv fn mcp_out(msg: str) needs { std.sys.Stdio } fails { std.sys.IoError } {
+    std.sys.Stdio.write_out(std.bytes.of_str(msg))?
+}
+
+pub fn mcp_serve() -> u8 needs { std.sys.Fs, std.sys.Stdio } {
+    let reader = std.io.StdinLineReader.new(std.io.Options.default())
+    loop {
+        let text = ""
+        let nl = reader.next_line() catch {
+            std.sys.IoError { .. } => .None
+            std.Malformed { .. } => .None
+            std.io.TooLong { .. } => .None
+        }
+        match nl {
+            .None => { return 0u8 }
+            .Some(t) => { text = t }
+        }
+        let trimmed = text.trim()
+        if !trimmed.is_empty() {
+            match mcp_handle(trimmed) {
+                .Some(resp) => {
+                    mcp_out("${resp}\n") catch { std.sys.IoError { .. } => return 1u8 }
+                }
+                .None => { }
+            }
+        }
+    }
+}
+
+fn mcp_result(id_raw: str, result_json: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"id\":${id_raw},\"result\":${result_json}}"
+}
+
+fn mcp_error(id_raw: str, code: i64, msg: str) -> str {
+    "{\"jsonrpc\":\"2.0\",\"id\":${id_raw},\"error\":{\"code\":${code},\"message\":\"${json_escape(msg)}\"}}"
+}
+
+pub fn mcp_handle(line: str) -> Option<str> needs { std.sys.Fs, std.sys.Stdio } {
+    let parsed = std.json.Doc.parse(line) catch {
+        std.json.Bad { .. } => return .Some(mcp_error("", -32700, "bad JSON"))
+    }
+    let root = parsed.root()
+    let method = jn_str(root, "method", "")
+    if method == "tools/call" {
+        return mcp_call(root)
+    }
+    mcp_handle_frame(line)
+}
+
+pub fn mcp_handle_frame(line: str) -> Option<str> {
+    let parsed = std.json.Doc.parse(line) catch {
+        std.json.Bad { .. } => return .Some(mcp_error("", -32700, "bad JSON"))
+    }
+    let root = parsed.root()
+    let method = jn_str(root, "method", "")
+    if method == "tools/call" {
+        return .None
+    }
+    mcp_frame_parsed(root, method)
+}
+
+priv fn mcp_frame_parsed(root: std.json.DocNode, method: str) -> Option<str> {
+    let id_raw = if root.get("id") is .Some(v) {
+        std.text.from_utf8_lossy(v.raw_bytes())
+    } else {
+        ""
+    }
+    if method == "initialize" {
+        return .Some(mcp_result(id_raw, "{\"protocolVersion\":\"2024-11-05\",\"capabilities\":{\"tools\":{}},\"serverInfo\":{\"name\":\"blood-office\",\"version\":\"${app_version()}\"}}"))
+    }
+    if method == "notifications/initialized" || method == "initialized" {
+        return .None
+    }
+    if method == "ping" {
+        return .Some(mcp_result(id_raw, "{}"))
+    }
+    if method == "tools/list" {
+        return .Some(mcp_result(id_raw, mcp_tools_json()))
+    }
+    if id_raw == "" || id_raw == "null" {
+        return .None
+    }
+    .Some(mcp_error(id_raw, -32601, "method not found: ${method}"))
+}
+
+priv fn mcp_call(root: std.json.DocNode) -> Option<str> needs { std.sys.Fs, std.sys.Stdio } {
+    let id_raw = if root.get("id") is .Some(v) {
+        std.text.from_utf8_lossy(v.raw_bytes())
+    } else {
+        ""
+    }
+    if root.get("params") is .Some(pv) {
+        let name = jn_str(pv, "name", "")
+        if pv.get("arguments") is .Some(args) {
+            let text = mcp_tool(name, args) catch {
+                OError.Invalid { message } => "{\"ok\":false,\"error\":\"${json_escape(message)}\"}"
+                std.sys.IoError { .. } => "{\"ok\":false,\"error\":\"io error\"}"
+            }
+            return .Some(mcp_result(id_raw, "{\"content\":[{\"type\":\"text\",\"text\":\"${json_escape(text)}\"}],\"isError\":false}"))
+        }
+    }
+    .Some(mcp_error(id_raw, -32602, "tools/call requires params.name and params.arguments"))
+}
+
+fn mcp_tool(name: str, args: std.json.DocNode) -> str needs { std.sys.Fs, std.sys.Stdio } fails { OError, std.sys.IoError } {
+    if name == "info" {
+        let path = jn_str(args, "path", "")
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        if ext == "xlsx" || ext == "csv" || ext == "tsv" || ext == "bsheet" {
+            return sheet_read_json(load_calc_any(ext, raw, path_stem(path))?)
+        }
+        if ext == "pptx" || ext == "odp" || ext == "bslides" {
+            return deck_read_json(load_deck_any(ext, raw)?)
+        }
+        return doc_read_json(load_writer_any(ext, raw, path_stem(path))?, 0, 0)
+    }
+    if name == "docs_read" {
+        let path = jn_str(args, "path", "")
+        let range = jn_str(args, "range", "")
+        let (start, end) = parse_doc_range(range)
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        return doc_read_json(load_writer_any(ext, raw, path_stem(path))?, start, end)
+    }
+    if name == "sheet_read" {
+        let path = jn_str(args, "path", "")
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        return sheet_read_json(load_calc_any(ext, raw, path_stem(path))?)
+    }
+    if name == "slides_read" {
+        let path = jn_str(args, "path", "")
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        return deck_read_json(load_deck_any(ext, raw)?)
+    }
+    if name == "docs_apply" {
+        let path = jn_str(args, "path", "")
+        let ops_text = mcp_ops_text(args)
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        let doc = load_writer_any(ext, raw, path_stem(path))?
+        let applied = apply_doc_ops(mut doc, ops_text)?
+        save_writer_any(ext, path, doc)?
+        return "{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}"
+    }
+    if name == "sheet_apply" {
+        let path = jn_str(args, "path", "")
+        let ops_text = mcp_ops_text(args)
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        let book = load_calc_any(ext, raw, path_stem(path))?
+        let applied = apply_sheet_ops(mut book, ops_text)?
+        save_calc_any(ext, path, book)?
+        return "{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}"
+    }
+    if name == "slides_replace" {
+        let path = jn_str(args, "path", "")
+        let ops_text = mcp_ops_text(args)
+        let raw = std.sys.Fs.read(path)?
+        let ext = file_ext_lower(path)
+        let deck = load_deck_any(ext, raw)?
+        let applied = apply_deck_ops(mut deck, ops_text)?
+        save_deck_any(ext, path, deck)?
+        return "{\"ok\":true,\"applied\":${applied},\"file\":\"${json_escape(path)}\"}"
+    }
+    if name == "docs_compare" {
+        let orig_path = jn_str(args, "orig", "")
+        let rev_path = jn_str(args, "rev", "")
+        let out_flag = jn_str(args, "output", "")
+        let out_path = if out_flag.is_empty() { "redline.docx" } else { out_flag }
+        let orig_raw = std.sys.Fs.read(orig_path)?
+        let rev_raw = std.sys.Fs.read(rev_path)?
+        let orig = load_writer_any(file_ext_lower(orig_path), orig_raw, path_stem(orig_path))?
+        let rev = load_writer_any(file_ext_lower(rev_path), rev_raw, path_stem(rev_path))?
+        let rl = export_redline(orig, rev)?
+        std.sys.Fs.write(out_path, rl.bytes)?
+        return "{\"ok\":true,\"ins\":${rl.ins},\"del\":${rl.del},\"file\":\"${json_escape(out_path)}\"}"
+    }
+    if name == "convert" {
+        let in_path = jn_str(args, "input", "")
+        let out_path = jn_str(args, "output", "")
+        if convert_file(in_path, out_path) {
+            return "{\"ok\":true,\"input\":\"${json_escape(in_path)}\",\"output\":\"${json_escape(out_path)}\"}"
+        }
+        fail OError.Invalid { message: "conversion failed: ${in_path} -> ${out_path}" }
+    }
+    fail OError.Invalid { message: "unknown tool '${name}'" }
+}
+
+priv fn mcp_ops_text(args: std.json.DocNode) -> str {
+    if args.get("ops") is .Some(o) {
+        return std.text.from_utf8_lossy(o.raw_bytes())
+    }
+    "[]"
+}
+
+
+fn mcp_tools_json() -> str {
+    let schema = "{\"type\":\"object\"}"
+    let out = std.bytes.Bytes.new()
+    out.push_str("{\"tools\":[")
+    out.push_str("{\"name\":\"info\",\"description\":\"Summarize a Blood Office document (writer, spreadsheet, or slides) as JSON\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"docs_read\",\"description\":\"Read Writer paragraphs (optionally range A-B indices) as JSON\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"docs_apply\",\"description\":\"Apply atomic ops to a Writer document: set_title, set_author, replace_paragraph, set_style, insert_paragraph, delete_paragraph, replace_text, set_table_cell\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"sheet_read\",\"description\":\"Read Calc sheets, cells, and rules as JSON\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"sheet_apply\",\"description\":\"Apply atomic ops to a spreadsheet: set_cell, set_rule, clear_rules, rename_sheet\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"slides_read\",\"description\":\"Read slide titles, bodies, and notes as JSON\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"slides_replace\",\"description\":\"Apply atomic ops to a deck: set_title, set_body, set_subtitle, set_notes\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"docs_compare\",\"description\":\"Compare two documents and write a tracked-changes redline .docx (w:ins/w:del)\",\"inputSchema\":${schema}}")
+    out.push_str(",{\"name\":\"convert\",\"description\":\"Convert between supported document formats\",\"inputSchema\":${schema}}")
+    out.push_str("]}")
+    out.to_str() ?? "{\"tools\":[]}"
+}

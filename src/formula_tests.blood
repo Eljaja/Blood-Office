@@ -69,3 +69,109 @@ test "formula lookup text helpers and iferror" {
     let b7 = calc_set_cell(b6, 0, 0, 6, "=FIND(\"zzz\", \"abc\")")
     assert eval_cell(b7, 0, 0, 6).kind == 3
 }
+
+test "cross-sheet references and ranges resolve" {
+    let b0 = CalcBook { title: "X", sheets: [Sheet { name: "Main" }, Sheet { name: "Data" }], active: 0 }
+    let b1 = calc_set_cell(b0, 1, 0, 0, "42")
+    let b2 = calc_set_cell(b1, 1, 0, 1, "10")
+    let b3 = calc_set_cell(b2, 1, 0, 2, "20")
+    let b4 = calc_set_cell(b3, 1, 0, 3, "30")
+    let bs = calc_set_cell(b4, 0, 0, 0, "=Data!A1*2")
+    assert eval_cell(bs, 0, 0, 0).n == 84.0
+    let br = calc_set_cell(bs, 0, 0, 1, "=SUM(Data!B1:D1)")
+    assert eval_cell(br, 0, 0, 1).n == 60.0
+    let bq = calc_set_cell(br, 0, 0, 2, "='Data'!A1+1")
+    assert eval_cell(bq, 0, 0, 2).n == 43.0
+    let bmiss = calc_set_cell(bq, 0, 0, 3, "=Nope!A1")
+    assert cell_display(bmiss, 0, 0, 3) == "#REF!"
+}
+
+test "sumif countif averageif and vlookup across sheets" {
+    let b0 = CalcBook { title: "D", sheets: [Sheet { name: "S1" }, Sheet { name: "S2" }], active: 0 }
+    let b1 = calc_set_cell(b0, 1, 0, 0, "North")
+    let b2 = calc_set_cell(b1, 1, 1, 0, "South")
+    let b3 = calc_set_cell(b2, 1, 2, 0, "North")
+    let b4 = calc_set_cell(b3, 1, 0, 1, "100")
+    let b5 = calc_set_cell(b4, 1, 1, 1, "200")
+    let b6 = calc_set_cell(b5, 1, 2, 1, "300")
+    let bs = calc_set_cell(b6, 0, 0, 0, "=SUMIF(S2!A1:A3,\"North\",S2!B1:B3)")
+    let bc = calc_set_cell(bs, 0, 0, 1, "=COUNTIF(S2!B1:B3,\">150\")")
+    let ba = calc_set_cell(bc, 0, 0, 2, "=AVERAGEIF(S2!A1:A3,\"South\",S2!B1:B3)")
+    let bv = calc_set_cell(ba, 0, 0, 3, "=VLOOKUP(\"South\",S2!A1:B3,2,false)")
+    let bx = calc_set_cell(bv, 0, 0, 4, "=VLOOKUP(\"West\",S2!A1:B3,2,false)")
+    let bn = calc_set_cell(bx, 0, 0, 5, "=SUMIF(A1:A1,\">999999\")")
+    assert eval_cell(bs, 0, 0, 0).n == 400.0
+    assert eval_cell(bc, 0, 0, 1).n == 2.0
+    assert eval_cell(ba, 0, 0, 2).n == 200.0
+    assert eval_cell(bv, 0, 0, 3).n == 200.0
+    assert cell_display(bx, 0, 0, 4) == "#N/A"
+    assert eval_cell(bn, 0, 0, 5).n == 0.0
+}
+
+test "formula extended numeric and text functions" {
+    let b = calc_blank("T")
+    let b = calc_set_cell(b, 0, 0, 0, "=PRODUCT(2,3,4)")
+    assert eval_cell(b, 0, 0, 0).n == 24.0
+    let b = calc_set_cell(b, 0, 1, 0, "=MEDIAN(1,5,3)")
+    assert eval_cell(b, 0, 1, 0).n == 3.0
+    let b = calc_set_cell(b, 0, 2, 0, "=SIGN(-4)")
+    assert eval_cell(b, 0, 2, 0).n == -1.0
+    let b = calc_set_cell(b, 0, 3, 0, "=ROUNDUP(2.11,1)")
+    assert eval_cell(b, 0, 3, 0).n == 2.2
+    let b = calc_set_cell(b, 0, 4, 0, "=ROUNDDOWN(2.19,1)")
+    assert eval_cell(b, 0, 4, 0).n == 2.1
+    let b = calc_set_cell(b, 0, 5, 0, "=CEILING(4.2,1)")
+    assert eval_cell(b, 0, 5, 0).n == 5.0
+    let b = calc_set_cell(b, 0, 6, 0, "=FLOOR(4.8,1)")
+    assert eval_cell(b, 0, 6, 0).n == 4.0
+    let b = calc_set_cell(b, 0, 7, 0, "=TRUNC(4.9)")
+    assert eval_cell(b, 0, 7, 0).n == 4.0
+    let b = calc_set_cell(b, 0, 8, 0, "=LOG10(100)")
+    assert eval_cell(b, 0, 8, 0).n == 2.0
+    let b = calc_set_cell(b, 0, 9, 0, "=EXACT(\"a\",\"a\")")
+    assert cell_display(b, 0, 9, 0) == "TRUE"
+    let b = calc_set_cell(b, 0, 10, 0, "=REPT(\"ab\",3)")
+    assert cell_display(b, 0, 10, 0) == "ababab"
+    let b = calc_set_cell(b, 0, 11, 0, "=PROPER(\"hello world\")")
+    assert cell_display(b, 0, 11, 0) == "Hello World"
+    let b = calc_set_cell(b, 0, 12, 0, "=REPLACE(\"abcdef\",2,3,\"X\")")
+    assert cell_display(b, 0, 12, 0) == "aXef"
+    let b = calc_set_cell(b, 0, 13, 0, "=CHOOSE(2,10,20,30)")
+    assert eval_cell(b, 0, 13, 0).n == 20.0
+    let b = calc_set_cell(b, 0, 14, 0, "=ISNA(NA())")
+    assert cell_display(b, 0, 14, 0) == "TRUE"
+    let b = calc_set_cell(b, 0, 15, 0, "=NOPE()")
+    assert cell_display(b, 0, 15, 0) == "#NAME?"
+    let b = calc_set_cell(b, 0, 16, 0, "=1/0")
+    assert cell_display(b, 0, 16, 0) == "#DIV/0!"
+}
+
+test "formula date financial and lookup functions" {
+    let b = calc_blank("T")
+    let b = calc_set_cell(b, 0, 0, 0, "=YEAR(DATE(2026,12,27))")
+    assert eval_cell(b, 0, 0, 0).n == 2026.0
+    let b = calc_set_cell(b, 0, 1, 0, "=MONTH(DATE(2026,12,27))")
+    assert eval_cell(b, 0, 1, 0).n == 12.0
+    let b = calc_set_cell(b, 0, 2, 0, "=DAY(DATE(2026,12,27))")
+    assert eval_cell(b, 0, 2, 0).n == 27.0
+    let b = calc_set_cell(b, 0, 3, 0, "=DATE(2026,12,27)-DATE(2026,12,20)")
+    assert eval_cell(b, 0, 3, 0).n == 7.0
+    let b = calc_set_cell(b, 0, 4, 0, "=ROUND(PMT(0.05,10,-1000),2)")
+    assert eval_cell(b, 0, 4, 0).n > 120.0 && eval_cell(b, 0, 4, 0).n < 135.0
+    let b = calc_set_cell(b, 0, 5, 0, "=ROUND(FV(0.05,10,-100,0),2)")
+    assert eval_cell(b, 0, 5, 0).n > 1250.0 && eval_cell(b, 0, 5, 0).n < 1265.0
+    let b = calc_set_cell(b, 0, 6, 0, "=ROUND(NPV(0.1,100,100),2)")
+    assert eval_cell(b, 0, 6, 0).n > 170.0 && eval_cell(b, 0, 6, 0).n < 175.0
+    let b = calc_set_cell(b, 0, 7, 0, "=STDEVP(2,4,4,4,5,5,7,9)")
+    assert eval_cell(b, 0, 7, 0).n == 2.0
+    let b = calc_set_cell(b, 0, 8, 0, "=XLOOKUP(\"b\",\"a\",\"x\")")
+    assert cell_display(b, 0, 8, 0) == "#N/A"
+    let b = calc_set_cell(b, 0, 0, 1, "k1")
+    let b = calc_set_cell(b, 0, 0, 2, "k2")
+    let b = calc_set_cell(b, 0, 1, 1, "v1")
+    let b = calc_set_cell(b, 0, 1, 2, "v2")
+    let b = calc_set_cell(b, 0, 2, 1, "=XLOOKUP(\"k2\",B1:C1,B2:C2)")
+    assert cell_display(b, 0, 2, 1) == "v2"
+    let b = calc_set_cell(b, 0, 3, 1, "=HLOOKUP(\"k1\",B1:C2,2)")
+    assert cell_display(b, 0, 3, 1) == "v1"
+}

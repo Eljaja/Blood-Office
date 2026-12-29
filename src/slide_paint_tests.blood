@@ -1,0 +1,207 @@
+namespace office
+
+fn solid_png(w: u32, h: u32, r: u8, g: u8, b: u8) -> Vec<u8> fails { image.Error } {
+    let px: Vec<u8> = []
+    for _ in 0..(w.to_u64() * h.to_u64()) {
+        px.push(r)
+        px.push(g)
+        px.push(b)
+        px.push(255u8)
+    }
+    image.png_encode(image.Image { w: w, h: h, pixels: px })?
+}
+
+test "slide picture decode turns png bytes into an rgba raster" {
+    let png = solid_png(3u32, 2u32, 220u8, 30u8, 40u8)?
+    let pic = picture_decode(png) ?? Picture {}
+    assert pic.w == 3u64
+    assert pic.h == 2u64
+    assert pic.rgba.len() == 24u64
+    assert pic.rgba[0] == 220u8
+    assert pic.rgba[2] == 40u8
+    assert pic.rgba[3] == 255u8
+}
+
+test "slide picture decode rejects non-image bytes" {
+    let junk: Vec<u8> = [1u8, 2u8, 3u8, 4u8, 5u8, 6u8]
+    assert picture_decode(junk) is .None
+    let empty: Vec<u8> = []
+    assert picture_decode(empty) is .None
+}
+
+test "slide picture mosaic fills every cell with the source colour" {
+    let png = solid_png(2u32, 2u32, 240u8, 16u8, 32u8)?
+    let pic = picture_decode(png) ?? Picture {}
+    let cells = picture_mosaic(pic.clone(), 4u64, 4u64, "fill", 0xFFFFFFu32)
+    assert cells.len() == 16u64
+    assert cells[0] == 0xF01020u32
+    assert cells[15] == 0xF01020u32
+    let grid = picture_mosaic_grid(pic, 400.0, 100.0)
+    assert grid.0 == 16u64
+    assert grid.1 == 4u64
+}
+
+test "slide picture mosaic letterboxes in fit mode and crops in fill mode" {
+    let png = solid_png(4u32, 1u32, 10u8, 200u8, 30u8)?
+    let pic = picture_decode(png) ?? Picture {}
+    let fit = picture_mosaic(pic.clone(), 4u64, 4u64, "fit", 0x0000FFu32)
+    assert fit.len() == 16u64
+    assert fit[0] == 0x0000FFu32
+    assert fit[5] == 0x0000FFu32
+    assert fit[8] == 0x0AC81Eu32
+    assert fit[15] == 0x0000FFu32
+    let fill = picture_mosaic(pic.clone(), 4u64, 4u64, "fill", 0x0000FFu32)
+    assert fill[0] == 0x0AC81Eu32
+    assert fill[15] == 0x0AC81Eu32
+}
+
+test "slide picture shape decode reads shape bytes only for picture kinds" {
+    let png = solid_png(2u32, 2u32, 30u8, 60u8, 90u8)?
+    let pic_shape = Shape { id: 4u64, kind: "picture", w: 320.0, h: 180.0, data: png.clone(), crop: "fit" }
+    let decoded = shape_picture(pic_shape) ?? Picture {}
+    assert decoded.w == 2u64 && decoded.h == 2u64
+    let text_shape = Shape { id: 5u64, kind: "text", w: 320.0, h: 180.0, data: png }
+    assert shape_picture(text_shape) is .None
+}
+
+test "slide table shape cells pad the grid in row-major order" {
+    let sl = slide_blank("Table slide", "blank")
+    let sl2 = shape_add_table(sl, "16:9", 3u64, 2u64)
+    let added = slide_shapes(sl2.clone(), "16:9")
+    let tid = added[added.len() - 1u64].id
+    let sl3 = shape_set_cell(sl2, "16:9", tid, 1u64, 0u64, "Q1")
+    let sl4 = shape_set_cell(sl3, "16:9", tid, 1u64, 1u64, "Q2")
+    let shapes = slide_shapes(sl4, "16:9")
+    let sh = shapes[shapes.len() - 1u64]
+    let cells = shape_table_cells(sh.clone())
+    assert cells.len() == 6u64
+    assert cells[0].row == 0u64 && cells[0].col == 0u64
+    assert cells[0].header
+    assert cells[2].text == "Q1"
+    assert cells[3].text == "Q2"
+    assert cells[5].row == 2u64 && cells[5].col == 1u64
+    assert !cells[5].header
+    let m = shape_table_metrics(sh)
+    assert m.0 > 0.0 && m.1 > 0.0
+}
+
+test "slide table shape cells ignore non-table shapes" {
+    let plain = Shape { id: 1u64, kind: "text", text: "hi", rows: 2u64, cols: 2u64, cells: ["a", "b", "c", "d"] }
+    assert shape_table_cells(plain).len() == 0u64
+    let empty = Shape { id: 2u64, kind: "table" }
+    assert shape_table_cells(empty).len() == 0u64
+}
+
+test "group scale transforms children about their centre" {
+    let sl = slide_blank("Group", "blank")
+    let sl1 = shape_add_text(sl, "16:9", "A")
+    let sl2 = shape_add_text(sl1, "16:9", "B")
+    let shapes = slide_shapes(sl2.clone(), "16:9")
+    let id1 = shapes[0].id
+    let id2 = shapes[1].id
+    let grouped = shape_group(sl2, "16:9", [id1, id2])
+    let g = shape_by_id(grouped.clone(), "16:9", id1).group
+    assert g > 0u64
+    let before = shape_group_bounds(grouped.clone(), "16:9", g) ?? (0.0, 0.0, 0.0, 0.0)
+    let scaled = shape_group_scale(grouped.clone(), "16:9", g, 2.0)
+    let after = shape_group_bounds(scaled.clone(), "16:9", g) ?? (0.0, 0.0, 0.0, 0.0)
+    assert after.2 > before.2
+    assert after.3 > before.3
+    assert shape_by_id(scaled.clone(), "16:9", id1).w > shape_by_id(grouped.clone(), "16:9", id1).w
+    let moved = shape_group_move(grouped.clone(), "16:9", g, 12.0, 8.0)
+    let mb = shape_group_bounds(moved, "16:9", g) ?? (0.0, 0.0, 0.0, 0.0)
+    assert mb.0 == before.0 + 12.0
+    assert mb.1 == before.1 + 8.0
+    assert shape_group_bounds(grouped, "16:9", 0u64) is .None
+}
+
+test "pptx export crops fill-mode pictures and leaves fit-mode alone" {
+    let png = solid_png(4u32, 1u32, 200u8, 40u8, 60u8)?
+    let pic = Shape { id: 20u64, kind: "picture", x: 60.0, y: 40.0, w: 400.0, h: 225.0, data: png, crop: "fit" }
+    assert pptx_crop_src_rect(pic.clone()).is_empty()
+    let fill_pic = Shape { id: 21u64, kind: "picture", x: 60.0, y: 40.0, w: 400.0, h: 225.0, data: pic.data.clone(), crop: "fill" }
+    let rect = pptx_crop_src_rect(fill_pic.clone())
+    assert rect.starts_with("<a:srcRect l=\"")
+    let d = Deck { title: "Crop", slides: [Slide { title: "Crop", shapes: [fill_pic] }] }
+    let bytes = export_pptx(d)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    let raw = zip_read_bytes(arch, "ppt/slides/slide1.xml") ?? []
+    let txt = std.text.from_utf8_lossy(raw.view_of())
+    assert std.text.contains(txt, "<a:srcRect l=\"")
+}
+
+test "nested groups build a parent tree and scale recursively" {
+    let sl = slide_blank("Nested", "blank")
+    let s1 = shape_add_text(sl, "16:9", "A")
+    let s2 = shape_add_text(s1, "16:9", "B")
+    let s3 = shape_add_text(s2, "16:9", "C")
+    let shapes = slide_shapes(s3.clone(), "16:9")
+    let a = shapes[0].id
+    let b = shapes[1].id
+    let c = shapes[2].id
+    let inner = shape_group(s3, "16:9", [a, b])
+    let g1 = shape_by_id(inner.clone(), "16:9", a).group
+    let outer = shape_group(inner, "16:9", [a, b, c])
+    let out_g = shape_by_id(outer.clone(), "16:9", c).group
+    assert out_g > 0u64
+    assert out_g != g1
+    assert shape_by_id(outer.clone(), "16:9", a).group == g1
+    assert group_parent(outer.groups.view_of(), g1) == out_g
+    assert shape_group_members(outer.clone(), out_g).len() == 3
+    assert shape_group_members(outer.clone(), g1).len() == 2
+    let scaled = shape_group_scale(outer.clone(), "16:9", out_g, 2.0)
+    assert shape_by_id(scaled.clone(), "16:9", c).w > shape_by_id(outer.clone(), "16:9", c).w
+    assert shape_by_id(scaled, "16:9", a).w > shape_by_id(outer.clone(), "16:9", a).w
+    let un = shape_ungroup(outer.clone(), "16:9", [c])
+    assert shape_by_id(un.clone(), "16:9", c).group == 0u64
+    assert shape_by_id(un.clone(), "16:9", a).group == g1
+    assert group_parent(un.groups.view_of(), g1) == 0u64
+}
+
+test "pptx roundtrip keeps nested groups" {
+    let sl = slide_blank("Nested", "blank")
+    let s1 = shape_add_text(sl, "16:9", "A")
+    let s2 = shape_add_text(s1, "16:9", "B")
+    let s3 = shape_add_text(s2, "16:9", "C")
+    let shapes = slide_shapes(s3.clone(), "16:9")
+    let a = shapes[0].id
+    let b = shapes[1].id
+    let c = shapes[2].id
+    let inner = shape_group(s3, "16:9", [a, b])
+    let outer = shape_group(inner, "16:9", [a, b, c])
+    let g1 = shape_by_id(outer.clone(), "16:9", a).group
+    let out_g = shape_by_id(outer.clone(), "16:9", c).group
+    let deck = Deck { title: "Nested", slides: [outer] }
+    let bytes = export_pptx(deck)?
+    let arch = zip.Archive.from_bytes(bytes.clone())?
+    let raw = zip_read_bytes(arch, "ppt/slides/slide1.xml") ?? []
+    let txt = std.text.from_utf8_lossy(raw.view_of())
+    assert std.text.contains(txt, "Group ${out_g}")
+    assert std.text.contains(txt, "Group ${g1}")
+    let back = import_pptx(bytes)?
+    let sh = back.slides[0]
+    assert sh.shapes.len() == 3u64
+    let seen_a = false
+    let seen_c = false
+    for s in sh.shapes {
+        if s.text == "A" { seen_a = true; assert s.group == g1 }
+        if s.text == "C" { seen_c = true; assert s.group == out_g }
+    }
+    assert seen_a && seen_c
+    assert group_parent(sh.groups.view_of(), g1) == out_g
+}
+
+test "picture_decode reads a TGA image through the 0.0.26 image package" {
+    let px: Vec<u8> = []
+    for i in 0..16u64 {
+        px.push(200u8); px.push(30u8); px.push(40u8); px.push(255u8)
+    }
+    let tga = image.tga_encode(image.Image { w: 4u32, h: 4u32, pixels: px })?
+    let pic = picture_decode(tga)
+    assert pic is .Some(_)
+    if pic is .Some(p) {
+        assert p.w == 4u64
+        assert p.h == 4u64
+        assert p.rgba.len() == 64u64
+    }
+}

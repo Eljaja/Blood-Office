@@ -58,3 +58,341 @@ fn apply_ui_msg_copy(s: State, move msg: Msg) -> State {
     apply_ui_msg(mut local_s, move msg)
     local_s
 }
+
+test "apply_ui_msg ribbon tabs track changes and new formatting" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .RibbonTab("Layout"))
+    assert s.ribbon_tab == "Layout"
+    assert !s.track_changes
+    apply_ui_msg(mut s, .WToggleTrackChanges)
+    assert s.track_changes
+    apply_ui_msg(mut s, .WSelect(3))
+    apply_ui_msg(mut s, .WToggleStrike)
+    assert s.writer.paragraphs[3].strike
+    apply_ui_msg(mut s, .WToggleVertAlign("sup"))
+    assert s.writer.paragraphs[3].vert == "sup"
+    apply_ui_msg(mut s, .WToggleHighlight)
+    assert s.writer.paragraphs[3].highlight == "FFF59D"
+    apply_ui_msg(mut s, .WFontFamily("Georgia"))
+    assert s.writer.paragraphs[3].font == "Georgia"
+    apply_ui_msg(mut s, .WIndentStep(360))
+    assert s.writer.paragraphs[3].indent_left == 360
+    apply_ui_msg(mut s, .WLineStep(1))
+    assert s.writer.paragraphs[3].line == 336
+    apply_ui_msg(mut s, .WClearFormat)
+    assert !s.writer.paragraphs[3].strike
+    assert s.writer.paragraphs[3].font == ""
+    assert s.writer.paragraphs[3].indent_left == 0
+}
+
+test "apply_ui_msg comments add resolve delete" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .WToggleComments)
+    assert s.comments_open
+    apply_ui_msg(mut s, .WSelect(2))
+    apply_ui_msg(mut s, .WCommentInput("Please tighten this paragraph."))
+    apply_ui_msg(mut s, .WCommentAdd)
+    assert s.writer.comments.len() == 1
+    assert s.writer.comments[0].para == 2
+    assert s.writer.comments[0].text == "Please tighten this paragraph."
+    assert !s.writer.comments[0].resolved
+    apply_ui_msg(mut s, .WCommentResolve(0))
+    assert s.writer.comments[0].resolved
+    apply_ui_msg(mut s, .WCommentDelete(0))
+    assert s.writer.comments.len() == 0
+}
+
+test "apply_ui_msg multi-document tabs keep independent documents" {
+    let s = initial_state(0)
+    assert s.w_tabs.len() == 1
+    let before = s.writer.paragraphs.len()
+    apply_ui_msg(mut s, .WTabNew)
+    assert s.w_tabs.len() == 2
+    assert s.w_tab_ix == 1
+    assert s.writer.paragraphs.len() == 1
+    s.writer.title = "Second Tab"
+    apply_ui_msg(mut s, .WTabSelect(0))
+    assert s.w_tab_ix == 0
+    assert s.writer.paragraphs.len() == before
+    apply_ui_msg(mut s, .WTabSelect(1))
+    assert s.writer.title == "Second Tab"
+    apply_ui_msg(mut s, .WTabClose(0))
+    assert s.w_tabs.len() == 1
+    assert s.w_tab_ix == 0
+    assert s.writer.title == "Second Tab"
+}
+
+test "apply_ui_msg mail merge record navigation" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .MMPathInput("rec.csv"))
+    assert s.mm_path == "rec.csv"
+    s.mm_records = [["Name", "Total"], ["Acme", "10"], ["Globex", "20"]]
+    apply_ui_msg(mut s, .MMNext)
+    assert s.mm_rec == 1
+    apply_ui_msg(mut s, .MMNext)
+    assert s.mm_rec == 1
+    apply_ui_msg(mut s, .MMPrev)
+    assert s.mm_rec == 0
+    let merged = writer_merge_template(WriterDoc { title: "{Name}", paragraphs: [WPara { text: "Invoice {Name} — {Total}" }] }, s.mm_records[0], s.mm_records[1])
+    assert merged.paragraphs[0].text == "Invoice Acme — 10"
+    assert merged.title == "Acme"
+}
+
+test "apply_ui_msg zoom clamps and resets" {
+    let s = initial_state(0)
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomIn)
+    assert s.zoom == 110
+    apply_ui_msg(mut s, .ZoomSet(1000))
+    assert s.zoom == 400
+    apply_ui_msg(mut s, .ZoomOut)
+    assert s.zoom == 390
+    apply_ui_msg(mut s, .ZoomReset)
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomFit(1000))
+    assert s.zoom > 100 && s.zoom < 130
+    apply_ui_msg(mut s, .ZoomSet(1))
+    assert s.zoom == 25
+}
+
+test "apply_ui_msg calc and slides ribbon tabs and add chart" {
+    let s = initial_state(1)
+    apply_ui_msg(mut s, .CalcTab("Insert"))
+    assert s.calc_tab == "Insert"
+    let before = s.calc.sheets[s.calc.active].charts.len()
+    apply_ui_msg(mut s, .CalcAddChart("bar"))
+    assert s.calc.sheets[s.calc.active].charts.len() == before + 1
+    assert s.calc.sheets[s.calc.active].charts[before].kind == "bar"
+    apply_ui_msg(mut s, .SlideTab("Design"))
+    assert s.slide_tab == "Design"
+}
+
+test "apply_ui_msg per-tab zoom is stored and restored" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .WTabNew)
+    assert s.w_tab_ix == 1
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomSet(150))
+    assert s.zoom == 150
+    assert s.w_tabs[1].zoom == 150
+    apply_ui_msg(mut s, .WTabSelect(0))
+    assert s.zoom == 100
+    apply_ui_msg(mut s, .ZoomIn)
+    assert s.zoom == 110
+    apply_ui_msg(mut s, .WTabSelect(1))
+    assert s.zoom == 150
+    apply_ui_msg(mut s, .WTabClose(1))
+    assert s.zoom == 110
+}
+
+test "apply_ui_msg fit width and fit page zoom" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .ZoomFitWidth(1000))
+    let fw = s.zoom
+    assert fw > 110 && fw < 130
+    apply_ui_msg(mut s, .ZoomFitPage(1000, 700))
+    let fp = s.zoom
+    assert fp >= 25 && fp < fw
+    apply_ui_msg(mut s, .ZoomFitWidth(200))
+    assert s.zoom == 25
+}
+
+test "apply_ui_msg styles pane, inspector, and File ribbon tab" {
+    let s = initial_state(0)
+    assert !s.styles_open
+    apply_ui_msg(mut s, .ToggleStylesPane)
+    assert s.styles_open
+    apply_ui_msg(mut s, .ToggleStylesPane)
+    assert !s.styles_open
+    assert s.inspector_open
+    apply_ui_msg(mut s, .ToggleInspector)
+    assert !s.inspector_open
+    apply_ui_msg(mut s, .RibbonTab("File"))
+    assert s.ribbon_tab == "File"
+}
+
+test "apply_ui_msg slide transitions and animations" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .SlideTransition("fade"))
+    assert s.slides.slides[s.slides.active].transition == "fade"
+    apply_ui_msg(mut s, .SlideTransDurStep(1))
+    assert s.slides.slides[s.slides.active].trans_dur > 0.75
+    apply_ui_msg(mut s, .SlideTransAdvance("after"))
+    assert s.slides.slides[s.slides.active].trans_advance == "after"
+    apply_ui_msg(mut s, .SlideTransAfterStep(2))
+    assert s.slides.slides[s.slides.active].trans_after > 0.0
+    apply_ui_msg(mut s, .SlideTransApplyAll)
+    assert s.slides.slides[0].transition == "fade"
+    apply_ui_msg(mut s, .SlideAnim("wipe"))
+    assert s.slides.slides[s.slides.active].anim == "wipe"
+    apply_ui_msg(mut s, .SlideAnimStart("with_previous"))
+    assert s.slides.slides[s.slides.active].anim_start == "with_previous"
+    apply_ui_msg(mut s, .SlideAnimDurStep(1))
+    apply_ui_msg(mut s, .SlideAnimDelayStep(1))
+    assert s.slides.slides[s.slides.active].anim_delay > 0.0
+    apply_ui_msg(mut s, .SlideSetSize("4:3"))
+    assert s.slides.size == "4:3"
+    apply_ui_msg(mut s, .SlideViewMode("sorter"))
+    assert s.slide_view == "sorter"
+    apply_ui_msg(mut s, .SlideHideToggle)
+    assert s.slides.slides[s.slides.active].hidden
+    apply_ui_msg(mut s, .SlidePen("red"))
+    assert s.slide_pen == "red" && s.slide_draw
+    apply_ui_msg(mut s, .SlideInkClear)
+    assert !s.slide_draw
+    apply_ui_msg(mut s, .SlideThemePreset(7))
+    assert s.slides.theme == "midnight"
+}
+
+test "apply_ui_msg calc view toggles and name box navigation" {
+    let s = initial_state(1)
+    assert s.c_show_grid && s.c_show_fbar && s.c_show_headings
+    apply_ui_msg(mut s, .CalcToggleGrid)
+    assert !s.c_show_grid
+    apply_ui_msg(mut s, .CalcToggleFormulaBar)
+    assert !s.c_show_fbar
+    apply_ui_msg(mut s, .CalcToggleHeadings)
+    assert !s.c_show_headings
+    apply_ui_msg(mut s, .CalcNameGo("B12"))
+    assert s.c_row == 11 && s.c_col == 1
+    apply_ui_msg(mut s, .CalcNameGo("nonsense"))
+    assert s.c_row == 11
+    apply_ui_msg(mut s, .CalcFreezeHere)
+    assert s.c_freeze_row == 11
+    apply_ui_msg(mut s, .CalcUnfreeze)
+    assert s.c_freeze_row == 0
+    apply_ui_msg(mut s, .CalcTab("Page Layout"))
+    assert s.calc_tab == "Page Layout"
+    apply_ui_msg(mut s, .CalcTab("View"))
+    assert s.calc_tab == "View"
+}
+
+test "apply_ui_msg writer design, references and ink state" {
+    let s = initial_state(0)
+    apply_ui_msg(mut s, .WPageColor("FDF6E3"))
+    assert s.writer.page_color == "FDF6E3"
+    apply_ui_msg(mut s, .WWatermarkInput("DRAFT"))
+    assert s.writer.watermark == "DRAFT"
+    apply_ui_msg(mut s, .WFootnoteInput("A note"))
+    apply_ui_msg(mut s, .WInsertFootnote)
+    assert s.writer.footnotes.len() == 1 && s.writer.footnotes[0] == "A note"
+    apply_ui_msg(mut s, .WCitationInput("Sarem, 2026"))
+    apply_ui_msg(mut s, .WInsertCitation)
+    assert s.writer.citations.len() == 1
+    apply_ui_msg(mut s, .WPen("blue"))
+    assert s.w_pen == "blue" && s.w_draw
+    apply_ui_msg(mut s, .WInkClear)
+    assert !s.w_draw
+    let before = s.writer.paragraphs.len()
+    apply_ui_msg(mut s, .WInsertToc)
+    assert s.writer.paragraphs.len() > before
+    apply_ui_msg(mut s, .RibbonTab("References"))
+    assert s.ribbon_tab == "References"
+    apply_ui_msg(mut s, .RibbonTab("Draw"))
+    assert s.ribbon_tab == "Draw"
+}
+
+test "apply_ui_msg slide shape selection arrange and per-shape animation" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .ShapeSelect(2))
+    assert s.shape_sel.len() == 1 && s.shape_sel[0] == 2
+    apply_ui_msg(mut s, .SlideAnim("fade"))
+    let active = s.slides.slides[s.slides.active].clone()
+    assert shape_by_id(active, s.slides.size.clone(), 2).anim == "fade"
+    apply_ui_msg(mut s, .ShapeToggle(3))
+    assert s.shape_sel.len() == 2
+    apply_ui_msg(mut s, .ShapeZOrder("front"))
+    let after_z = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone())
+    assert after_z[after_z.len() - 1].id == 3
+    apply_ui_msg(mut s, .ShapeAlign("left"))
+    let a1 = s.slides.slides[s.slides.active].clone()
+    let left2 = shape_by_id(a1.clone(), s.slides.size.clone(), 2).x
+    let left3 = shape_by_id(a1.clone(), s.slides.size.clone(), 3).x
+    assert left2 == left3
+    apply_ui_msg(mut s, .ShapeRotate(1))
+    let a2 = s.slides.slides[s.slides.active].clone()
+    assert shape_by_id(a2, s.slides.size.clone(), 2).rot > 0.0
+    let before = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone()).len()
+    apply_ui_msg(mut s, .ShapeAddText)
+    assert slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone()).len() == before + 1
+    apply_ui_msg(mut s, .ShapeClear)
+    assert s.shape_sel.len() == 0
+    apply_ui_msg(mut s, .SlideAnim("push"))
+    assert s.slides.slides[s.slides.active].anim == "push"
+}
+
+test "apply_ui_msg calc data tools dedup text to columns and pivot" {
+    let s = initial_state(1)
+    apply_ui_msg(mut s, .NewBlank)
+    apply_ui_msg(mut s, .CalcSwitchSheet(0))
+    s.calc = calc_set_cell(s.calc, 0, 0, 0, "Name")
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "Group")
+    s.calc = calc_set_cell(s.calc, 0, 2, 0, "Amount")
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "Alpha")
+    s.calc = calc_set_cell(s.calc, 0, 2, 0, "Alpha")
+    s.calc = calc_set_cell(s.calc, 0, 1, 1, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "10")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "10")
+    apply_ui_msg(mut s, .CalcRemoveDuplicates)
+    let sheet = s.calc.sheets[0]
+    assert get_cell(sheet, 2, 2).raw.is_empty()
+    // text to columns splits a comma list in the selected column
+    s.c_col = 0
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "a,b,c")
+    apply_ui_msg(mut s, .CalcTextToColumns)
+    let sheet2 = s.calc.sheets[0]
+    assert get_cell(sheet2, 1, 0).raw == "a"
+    assert get_cell(sheet2, 1, 1).raw == "b"
+    assert get_cell(sheet2, 1, 2).raw == "c"
+    // pivot summary groups by the current column and adds a sheet
+    s.c_col = 0
+    s.calc = calc_set_cell(s.calc, 0, 1, 0, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 0, "5")
+    s.calc = calc_set_cell(s.calc, 0, 1, 1, "North")
+    s.calc = calc_set_cell(s.calc, 0, 2, 1, "7")
+    apply_ui_msg(mut s, .CalcPivotAgg("sum"))
+    assert s.c_pivot_agg == "sum"
+    let before = s.calc.sheets.len()
+    apply_ui_msg(mut s, .CalcAddPivot)
+    assert s.calc.sheets.len() == before + 1
+    assert s.calc.sheets[s.calc.active].name == "Pivot"
+}
+
+test "apply_ui_msg slide shape group table and group move" {
+    let s = initial_state(2)
+    apply_ui_msg(mut s, .ShapeAddTable)
+    let shapes = slide_shapes(s.slides.slides[s.slides.active].clone(), s.slides.size.clone())
+    let last = shapes[shapes.len() - 1]
+    assert last.kind == "table"
+    assert last.rows == 2 && last.cols == 3
+    assert last.cells.len() == 6
+    apply_ui_msg(mut s, .ShapeSelect(2))
+    apply_ui_msg(mut s, .ShapeToggle(3))
+    apply_ui_msg(mut s, .ShapeGroup)
+    let sl = s.slides.slides[s.slides.active].clone()
+    let g2 = shape_by_id(sl.clone(), s.slides.size.clone(), 2).group
+    let g3 = shape_by_id(sl, s.slides.size.clone(), 3).group
+    assert g2 > 0 && g2 == g3
+    apply_ui_msg(mut s, .ShapeSelect(2))
+    let before_x = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 3).x
+    apply_ui_msg(mut s, .ShapeMove(1, 0))
+    let after_x = shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 3).x
+    assert after_x > before_x
+    apply_ui_msg(mut s, .ShapeUngroup)
+    assert shape_by_id(s.slides.slides[s.slides.active].clone(), s.slides.size.clone(), 2).group == 0
+}
+
+test "writer Enter inserts a paragraph after the current one" {
+    let s = State { writer: writer_sample(), w_sel: 0 }
+    apply_ui_msg(mut s, .WTextInput("First line"))
+    let before = s.writer.paragraphs.len()
+    apply_ui_msg(mut s, .WNewLine)
+    assert s.writer.paragraphs.len() == before + 1
+    assert s.writer.paragraphs[0].text == "First line"
+    assert s.writer.paragraphs[1].text == ""
+    assert s.w_sel == 1
+    apply_ui_msg(mut s, .WTextInput("Second line"))
+    assert s.writer.paragraphs[0].text == "First line"
+    assert s.writer.paragraphs[1].text == "Second line"
+}

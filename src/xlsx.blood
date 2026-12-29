@@ -42,6 +42,7 @@ pub struct XlsxStyles {
     pub fonts: Vec<str> = []
     pub fills: Vec<str> = []
     pub xfs: Vec<str> = []
+    pub dxfs: Vec<str> = []
 }
 
 pub fn xlsx_style_index(mut styles: XlsxStyles, cell: Cell) -> u64 {
@@ -72,31 +73,62 @@ fn render_xlsx_styles(styles: XlsxStyles) -> str {
     out.push_str("</fills><borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>")
     out.push_str("<cellXfs count=\"${styles.xfs.len()}\">")
     for xf in styles.xfs { out.push_str(xf) }
-    out.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>")
+    out.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>")
+    out.push_str("<dxfs count=\"${styles.dxfs.len()}\">")
+    for dxf_color in styles.dxfs {
+        out.push_str("<dxf><font><color rgb=\"FF${dxf_color}\"/></font><fill><patternFill><bgColor rgb=\"FF${dxf_color}\"/></patternFill></fill></dxf>")
+    }
+    out.push_str("</dxfs></styleSheet>")
     out.to_str() ?? ""
 }
 
 fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst: Vec<str>) -> str {
     let sheet = book.sheets[sheet_ix]
     let rows: Vec<u64> = []
+    let by_row = Map.new<u64, Vec<Cell>>()
     for c in sheet.cells {
-        if !c.raw.is_empty() && !rows.contains(c.row) { rows.push(c.row) }
+        if c.raw.is_empty() { continue }
+        let existing: Vec<Cell> = by_row.get(c.row) ?? []
+        if existing.is_empty() { rows.push(c.row) }
+        let grown: Vec<Cell> = []
+        for e in existing { grown.push(e.clone()) }
+        grown.push(c.clone())
+        by_row.insert(c.row, grown)
+    }
+    for i in 0..sheet.outline.len() {
+        let orow = sheet.outline[i].row
+        if !rows.contains(orow) { rows.push(orow) }
     }
     rows.sort()
     let out = std.bytes.Bytes.new()
     out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
-    out.push_str("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"/>")
-    out.push_str("<cols><col min=\"1\" max=\"26\" width=\"18\" customWidth=\"1\"/></cols><sheetData>")
+    let max_level = xlsx_max_outline_level(sheet.clone())
+    let outline_attr = if max_level > 0u64 { " outlineLevelRow=\"${max_level}\"" } else { "" }
+    out.push_str("<sheetViews><sheetView workbookViewId=\"0\"/></sheetViews><sheetFormatPr defaultRowHeight=\"15\"${outline_attr}/>")
+    if sheet.col_widths.is_empty() {
+        out.push_str("<cols><col min=\"1\" max=\"26\" width=\"18\" customWidth=\"1\"/></cols>")
+    } else {
+        out.push_str("<cols>")
+        for cw in sheet.col_widths {
+            out.push_str("<col min=\"${cw.col + 1}\" max=\"${cw.col + 1}\" width=\"${format_decimal(cw.width, 4, false)}\" customWidth=\"1\"/>")
+        }
+        out.push_str("</cols>")
+    }
+    out.push_str("<sheetData>")
     for r in rows {
         let rn = r + 1
-        out.push_str("<row r=\"${rn}\">")
+        out.push_str("<row r=\"${rn}\"${xlsx_row_outline_attrs(sheet.outline.view_of(), r)}>")
+        let row_cells: Vec<Cell> = by_row.get(r) ?? []
         let cols: Vec<u64> = []
-        for c in sheet.cells {
-            if c.row == r && !c.raw.is_empty() && !cols.contains(c.col) { cols.push(c.col) }
+        for c in row_cells {
+            if !cols.contains(c.col) { cols.push(c.col) }
         }
         cols.sort()
         for col in cols {
-            let cell = get_cell(sheet, r, col)
+            let cell = Cell { row: r, col }
+            for c in row_cells {
+                if c.col == col { cell = c.clone() }
+            }
             let xref = cell_ref(r, col)
             let sidx = xlsx_style_index(mut styles, cell)
             if cell.raw.starts_with("=") {
@@ -126,7 +158,33 @@ fn worksheet_xml(book: CalcBook, sheet_ix: u64, mut styles: XlsxStyles, mut sst:
         }
         out.push_str("</row>")
     }
-    out.push_str("</sheetData><pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
+    out.push_str("</sheetData>")
+    if !sheet.merges.is_empty() {
+        out.push_str("<mergeCells count=\"${sheet.merges.len()}\">")
+        for m in sheet.merges { out.push_str("<mergeCell ref=\"${xml_escape(m)}\"/>") }
+        out.push_str("</mergeCells>")
+    }
+    if !sheet.rules.is_empty() && !rows.is_empty() {
+        let first_row = rows[0] + 1
+        let last_row = rows[rows.len() - 1] + 1
+        for ri in 0..sheet.rules.len() {
+            let rule = sheet.rules[ri]
+            if find_str_pos(styles.dxfs, rule.color) is .Some(dxf_id) {
+                let op_name = match rule.op {
+                    "lt" => "lessThan"
+                    "eq" => "equal"
+                    _ => "greaterThan"
+                }
+                let letter = col_letters(rule.col)
+                let vtxt = format_decimal(rule.value, 8, true)
+                out.push_str("<conditionalFormatting sqref=\"${letter}${first_row}:${letter}${last_row}\"><cfRule type=\"cellIs\" dxfId=\"${dxf_id}\" priority=\"${ri + 1}\" operator=\"${op_name}\"><formula>${vtxt}</formula></cfRule></conditionalFormatting>")
+            }
+        }
+    }
+    if !sheet.validations.is_empty() { out.push_str(xlsx_validations_xml(sheet.clone())) }
+    let has_charts = sheet_ix < book.sheets.len() && book.sheets[sheet_ix].charts.len() > 0
+    if has_charts { out.push_str("<drawing r:id=\"rId1\"/>") }
+    out.push_str("<pageMargins left=\"0.7\" right=\"0.7\" top=\"0.75\" bottom=\"0.75\" header=\"0.3\" footer=\"0.3\"/></worksheet>")
     out.to_str() ?? ""
 }
 
@@ -140,11 +198,100 @@ fn shared_strings_xml(sst: Vec<str>) -> str {
     out.to_str() ?? ""
 }
 
+fn xlsx_chart_xml(book: CalcBook, si: u64, ch: Chart) -> str {
+    let pts = chart_points(book, si, ch)
+    let sheet_name = if si < book.sheets.len() { book.sheets[si].name.clone() } else { "Sheet1" }
+    let head = ""
+    let tail = ""
+    let seen_colon = false
+    for i in 0..ch.range.len() {
+        if ch.range.byte(i) == ':' { seen_colon = true }
+        else if !seen_colon { head.push(ch.range[i..i + 1]) }
+        else { tail.push(ch.range[i..i + 1]) }
+    }
+    let r1 = 0u64
+    let c1 = 0u64
+    let r2 = 0u64
+    let c2 = 0u64
+    if parse_cell_ref(head.trim()) is .Some((pr, pc)) { r1 = pr; c1 = pc }
+    if tail.trim().is_empty() {
+        r2 = r1
+        c2 = c1
+    } else if parse_cell_ref(tail.trim()) is .Some((pr, pc)) { r2 = pr; c2 = pc }
+    let r_min = if r1 < r2 { r1 } else { r2 }
+    let r_max = if r1 > r2 { r1 } else { r2 }
+    let c_min = if c1 < c2 { c1 } else { c2 }
+    let c_max = if c1 > c2 { c1 } else { c2 }
+    let two_cols = c_max > c_min
+    let vcol = if two_cols { c_max } else { c_min }
+    let cat_range = "${sheet_name}!${col_letters(c_min)}${r_min + 1}:${col_letters(c_min)}${r_max + 1}"
+    let val_range = "${sheet_name}!${col_letters(vcol)}${r_min + 1}:${col_letters(vcol)}${r_max + 1}"
+    let n = pts.len()
+    let ser = std.bytes.Bytes.new()
+    ser.push_str("<c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:tx><c:v>${xml_escape(ch.title)}</c:v></c:tx>")
+    ser.push_str("<c:cat><c:strRef><c:f>${cat_range}</c:f><c:strCache><c:ptCount val=\"${n}\"/>")
+    for i in 0..n {
+        ser.push_str("<c:pt idx=\"${i}\"><c:v>${xml_escape(pts[i].0)}</c:v></c:pt>")
+    }
+    ser.push_str("</c:strCache></c:strRef></c:cat>")
+    ser.push_str("<c:val><c:numRef><c:f>${val_range}</c:f><c:numCache><c:formatCode>General</c:formatCode><c:ptCount val=\"${n}\"/>")
+    for i in 0..n {
+        ser.push_str("<c:pt idx=\"${i}\"><c:v>${format_decimal(pts[i].1, 8, true)}</c:v></c:pt>")
+    }
+    ser.push_str("</c:numCache></c:numRef></c:val></c:ser>")
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:chart>")
+    if ch.title != "" {
+        out.push_str("<c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r><a:t>${xml_escape(ch.title)}</a:t></a:r></a:p></c:rich></c:tx><c:overlay val=\"0\"/></c:title>")
+    }
+    out.push_str("<c:plotArea><c:layout/>")
+    let kind = ch.kind.clone()
+    if kind == "pie" {
+        out.push_str("<c:pieChart><c:varyColors val=\"1\"/>")
+        out.push_str(ser.to_str() ?? "")
+        out.push_str("</c:pieChart>")
+    } else if kind == "line" {
+        out.push_str("<c:lineChart><c:grouping val=\"standard\"/><c:varyColors val=\"0\"/>")
+        out.push_str(ser.to_str() ?? "")
+        out.push_str("<c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:lineChart>")
+    } else {
+        out.push_str("<c:barChart><c:barDir val=\"col\"/><c:grouping val=\"clustered\"/><c:varyColors val=\"0\"/>")
+        out.push_str(ser.to_str() ?? "")
+        out.push_str("<c:axId val=\"111111111\"/><c:axId val=\"222222222\"/></c:barChart>")
+    }
+    if kind != "pie" {
+        out.push_str("<c:catAx><c:axId val=\"111111111\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"b\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"222222222\"/><c:crosses val=\"autoZero\"/></c:catAx>")
+        out.push_str("<c:valAx><c:axId val=\"222222222\"/><c:scaling><c:orientation val=\"minMax\"/></c:scaling><c:delete val=\"0\"/><c:axPos val=\"l\"/><c:tickLblPos val=\"nextTo\"/><c:crossAx val=\"111111111\"/><c:crosses val=\"autoZero\"/></c:valAx>")
+    }
+    out.push_str("</c:plotArea><c:dispBlanksAs val=\"gap\"/></c:chart></c:chartSpace>")
+    out.to_str() ?? ""
+}
+
+fn xlsx_drawing_xml(rids: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">")
+    for i in 0..rids.len() {
+        let fc = 4 + i * 8
+        let tc = fc + 7
+        out.push_str("<xdr:twoCellAnchor><xdr:from><xdr:col>${fc}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>1</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${tc}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>16</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr><xdr:cNvPr id=\"${i + 2}\" name=\"Chart ${i + 1}\"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/chart\"><c:chart r:id=\"${rids[i]}\"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>")
+    }
+    out.push_str("</xdr:wsDr>")
+    out.to_str() ?? ""
+}
+
 pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
     let styles = XlsxStyles {
         fonts: [xlsx_font_xml(false, "")]
         fills: []
         xfs: ["<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>"]
+    }
+    for si in 0..book.sheets.len() {
+        for ri in 0..book.sheets[si].rules.len() {
+            let color = book.sheets[si].rules[ri].color.clone()
+            if !color.is_empty() && find_str_pos(styles.dxfs, color) is .None {
+                styles.dxfs.push(color)
+            }
+        }
     }
     let sst: Vec<str> = []
     let sheet_parts: Vec<str> = []
@@ -170,7 +317,31 @@ pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
     wb_rels.push_str("<Relationship Id=\"rId${sst_rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>")
     wb_xml.push_str("</sheets></workbook>")
 
-    let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${ct_overrides}</Types>"
+    let chart_parts: Vec<ZipEntryText> = []
+    let ct_charts = ""
+    let chart_counter = 0u64
+    for si in 0..n {
+        let chs = book.sheets[si].charts
+        if chs.len() == 0 { continue }
+        let rids: Vec<str> = []
+        let draw_rels = std.bytes.Bytes.new()
+        draw_rels.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">")
+        for ci in 0..chs.len() {
+            chart_counter += 1
+            let rid = "rId${ci + 1}"
+            rids.push(rid.clone())
+            chart_parts.push(ZipEntryText { path: "xl/charts/chart${chart_counter}.xml", text: xlsx_chart_xml(book, si, chs[ci].clone()) })
+            draw_rels.push_str("<Relationship Id=\"${rid}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart\" Target=\"../charts/chart${chart_counter}.xml\"/>")
+            ct_charts.push("<Override PartName=\"/xl/charts/chart${chart_counter}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>")
+        }
+        draw_rels.push_str("</Relationships>")
+        chart_parts.push(ZipEntryText { path: "xl/drawings/drawing${si + 1}.xml", text: xlsx_drawing_xml(rids) })
+        chart_parts.push(ZipEntryText { path: "xl/drawings/_rels/drawing${si + 1}.xml.rels", text: draw_rels.to_str() ?? "" })
+        chart_parts.push(ZipEntryText { path: "xl/worksheets/_rels/sheet${si + 1}.xml.rels", text: "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing\" Target=\"../drawings/drawing${si + 1}.xml\"/></Relationships>" })
+        ct_charts.push("<Override PartName=\"/xl/drawings/drawing${si + 1}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>")
+    }
+
+    let content_types = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/styles.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml\"/><Override PartName=\"/xl/sharedStrings.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml\"/><Override PartName=\"/docProps/core.xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/><Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>${ct_overrides}${ct_charts}</Types>"
 
     let parts: Vec<ZipEntryText> = [
         ZipEntryText { path: "[Content_Types].xml", text: content_types },
@@ -185,6 +356,7 @@ pub fn export_xlsx(book: CalcBook) -> Vec<u8> fails { OError } {
     for i in 0..n {
         parts.push(ZipEntryText { path: "xl/worksheets/sheet${i + 1}.xml", text: sheet_parts[i].clone() })
     }
+    for cp in chart_parts { parts.push(cp.clone()) }
     zip_write_text_entries(parts)?
 }
 
@@ -497,6 +669,461 @@ fn parse_worksheet_cells(xml_bytes: Vec<u8>, sst: Vec<str>, xfs: Vec<XfInfo>, fo
     cells
 }
 
+priv fn sqref_first_cell(sqref: str) -> str {
+    let head = ""
+    let done = false
+    for i in 0..sqref.len() {
+        let b = sqref.byte(i)
+        if b == ':' { done = true }
+        if !done { head.push(sqref[i..i + 1]) }
+    }
+    head
+}
+
+fn parse_dxf_colors(xml_text: str) -> Vec<str> fails { xml.Error} {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    let in_dxfs = false
+    let in_dxf = false
+    let cur = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "dxfs") { in_dxfs = true }
+                else if token.kind is .EndTag && token.named(buf, "dxfs") { in_dxfs = false }
+                else if in_dxfs && token.kind is .StartTag && token.named(buf, "dxf") {
+                    in_dxf = true
+                    cur = ""
+                } else if in_dxfs && token.kind is .EndTag && token.named(buf, "dxf") {
+                    in_dxf = false
+                    out.push(cur.clone())
+                } else if in_dxf && cur.is_empty() && (token.kind is .StartTag || token.kind is .EmptyTag) {
+                    let rgb = xml_attr(buf, token, "rgb")
+                    if rgb.len() > 6 {
+                        cur = rgb[rgb.len() - 6..rgb.len()].clone()
+                    } else if !rgb.is_empty() {
+                        cur = rgb.clone()
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_worksheet_rules(xml_bytes: Vec<u8>, dxf_colors: Vec<str>) -> Vec<CondRule> fails { xml.Error} {
+    let rules: Vec<CondRule> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    let sqref = ""
+    let in_cf = false
+    let in_rule = false
+    let in_formula = false
+    let op_raw = ""
+    let dxf_id: u64 = 0
+    let f_buf = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "conditionalFormatting") {
+                    in_cf = true
+                    sqref = xml_attr(buf, token, "sqref")
+                } else if en && token.named(buf, "conditionalFormatting") {
+                    in_cf = false
+                } else if in_cf && st && token.named(buf, "cfRule") {
+                    in_rule = true
+                    op_raw = xml_attr(buf, token, "operator")
+                    dxf_id = std.num.parse_u64(xml_attr(buf, token, "dxfId")) ?? 0
+                    f_buf = ""
+                } else if in_rule && st && token.named(buf, "formula") {
+                    in_formula = true
+                } else if en && token.named(buf, "formula") {
+                    in_formula = false
+                } else if in_formula && token.kind is .Text {
+                    f_buf.push(xml_text_content(buf, token))
+                } else if en && token.named(buf, "cfRule") {
+                    if in_rule {
+                        let op = match op_raw {
+                            "lessThan" => "lt"
+                            "equal" => "eq"
+                            "greaterThan" => "gt"
+                            _ => ""
+                        }
+                        let color = if dxf_id < dxf_colors.len() { dxf_colors[dxf_id].clone() } else { "" }
+                        if !op.is_empty() && !color.is_empty() {
+                            if parse_cell_ref(sqref_first_cell(sqref)) is .Some((_, cc)) {
+                                rules.push(CondRule { col: cc, op: op.clone(), value: parse_rule_value(f_buf.trim()), color })
+                            }
+                        }
+                    }
+                    in_rule = false
+                    in_formula = false
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    rules
+}
+
+
+priv fn xlsx_max_outline_level(sheet: Sheet) -> u64 {
+    let top = 0u64
+    for i in 0..sheet.outline.len() {
+        if sheet.outline[i].level > top { top = sheet.outline[i].level }
+    }
+    top
+}
+
+priv fn xlsx_row_outline_attrs(outline: [RowOutline], row: u64) -> str {
+    for i in 0..outline.len() {
+        if outline[i].row == row {
+            let ol = outline[i].clone()
+            let hidden = if ol.hidden { " hidden=\"1\"" } else { "" }
+            return " outlineLevel=\"${ol.level}\"${hidden}"
+        }
+    }
+    ""
+}
+
+priv fn xlsx_dv_operator(op: str) -> str {
+    match op {
+        "notBetween" => "notBetween"
+        "gt" => "greaterThan"
+        "lt" => "lessThan"
+        "ge" => "greaterThanOrEqual"
+        "le" => "lessThanOrEqual"
+        "eq" => "equal"
+        "ne" => "notEqual"
+        _ => "between"
+    }
+}
+
+fn xlsx_validations_xml(sheet: Sheet) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("<dataValidations count=\"${sheet.validations.len()}\">")
+    for i in 0..sheet.validations.len() {
+        let dv = sheet.validations[i].clone()
+        let op_attr = if dv.op == "between" || dv.op == "notBetween" { " operator=\"${xlsx_dv_operator(dv.op.clone())}\"" } else { "" }
+        out.push_str("<dataValidation type=\"${dv.kind}\"${op_attr} allowBlank=\"1\" showInputMessage=\"1\" showErrorMessage=\"1\" sqref=\"${xml_escape(dv.range)}\">")
+        if dv.kind == "list" {
+            out.push_str("<formula1>\"${xml_escape(dv.list)}\"</formula1>")
+        } else {
+            out.push_str("<formula1>${xml_escape(dv.v1)}</formula1>")
+            if dv.op == "between" || dv.op == "notBetween" {
+                out.push_str("<formula2>${xml_escape(dv.v2)}</formula2>")
+            }
+        }
+        out.push_str("</dataValidation>")
+    }
+    out.push_str("</dataValidations>")
+    out.to_str() ?? ""
+}
+
+fn parse_worksheet_validations(xml_bytes: Vec<u8>) -> Vec<DataValidation> fails { xml.Error } {
+    let out: Vec<DataValidation> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    let in_dv = false
+    let in_f1 = false
+    let in_f2 = false
+    let f1 = ""
+    let f2 = ""
+    let kind = ""
+    let op_raw = ""
+    let sqref = ""
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "dataValidation") {
+                    in_dv = true
+                    kind = xml_attr(buf, token, "type")
+                    op_raw = xml_attr(buf, token, "operator")
+                    sqref = xml_attr(buf, token, "sqref")
+                    f1 = ""
+                    f2 = ""
+                } else if in_dv && st && token.named(buf, "formula1") {
+                    in_f1 = true
+                } else if in_dv && en && token.named(buf, "formula1") {
+                    in_f1 = false
+                } else if in_dv && st && token.named(buf, "formula2") {
+                    in_f2 = true
+                } else if in_dv && en && token.named(buf, "formula2") {
+                    in_f2 = false
+                } else if (in_f1 || in_f2) && token.kind is .Text {
+                    let txt = xml_text_content(buf, token)
+                    if in_f1 { f1 = "${f1}${txt}" } else { f2 = "${f2}${txt}" }
+                } else if en && token.named(buf, "dataValidation") {
+                    if in_dv {
+                        let op = match op_raw {
+                            "greaterThan" => "gt"
+                            "lessThan" => "lt"
+                            "greaterThanOrEqual" => "ge"
+                            "lessThanOrEqual" => "le"
+                            "equal" => "eq"
+                            "notEqual" => "ne"
+                            "notBetween" => "notBetween"
+                            _ => "between"
+                        }
+                        let list = if kind == "list" { unquote_formula(f1.clone()) } else { "" }
+                        out.push(DataValidation {
+                            range: sqref.clone(),
+                            kind: if kind.is_empty() { "list" } else { kind.clone() },
+                            op: op.clone(),
+                            v1: if kind == "list" { "" } else { f1.clone() },
+                            v2: if kind == "list" { "" } else { f2.clone() },
+                            list: list,
+                        })
+                    }
+                    in_dv = false
+                    in_f1 = false
+                    in_f2 = false
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+priv fn unquote_formula(raw: str) -> str {
+    let t = raw.trim()
+    if t.len() >= 2u64 {
+        let a = t[0..1]
+        let b = t[t.len() - 1u64..t.len()]
+        if a == "\"" && b == "\"" { return t[1..t.len() - 1u64].clone() }
+    }
+    t.clone()
+}
+
+/// Chart references (r:id) in a drawing part, in document order.
+fn parse_drawing_chart_ids(xml_text: str) -> Vec<str> fails { xml.Error } {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(xml_text))
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let emp = token.kind is .EmptyTag
+                if (st || emp) && token.named(buf, "chart") {
+                    for nm in ["r:id", "id"] {
+                        if token.attr_qualified(buf, nm) is .Some(a) {
+                            let v = a.value(buf)
+                            if !v.is_empty() { out.push(v.clone()) }
+                            break
+                        }
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn xlsx_chart_kind(xml_text: str) -> str {
+    if xml_text.contains("barChart") {
+        if xml_text.contains("barDir val=\"col\"") { return "column" }
+        return "bar"
+    }
+    if xml_text.contains("lineChart") { return "line" }
+    if xml_text.contains("pieChart") { return "pie" }
+    if xml_text.contains("areaChart") { return "area" }
+    if xml_text.contains("scatterChart") { return "scatter" }
+    "bar"
+}
+
+fn xlsx_chart_body_text(xml_text: str) -> str {
+    let tag = "<a:t>"
+    let open = find_str_sub(xml_text, 0u64, tag)
+    if open is .None { return "" }
+    let start = open ?? 0u64
+    let from = start + tag.len()
+    let close = find_str_sub(xml_text, from, "</a:t>")
+    if close is .None { return "" }
+    let end = close ?? from
+    xlsx_text_decode(xml_text[from..end].clone())
+}
+
+fn xlsx_text_decode(s: str) -> str {
+    s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+}
+
+fn find_str_sub(hay: str, from: u64, needle: str) -> Option<u64> {
+    if needle.is_empty() || from >= hay.len() { return .None }
+    let s = hay[from..hay.len()].clone()
+    let pos = s.find(needle) ?? 0u64
+    return .Some(from + pos)
+    .None
+}
+
+fn parse_chart_range(xml_text: str) -> str {
+    let first = chart_formula_at(xml_text, 0u64)
+    let val_at = 0u64
+    if find_str_sub(xml_text, 0u64, "<c:val>") is .Some(p0) { val_at = p0 }
+    let second = chart_formula_at(xml_text, val_at)
+    if first.is_empty() { return second }
+    if second.is_empty() { return first }
+    let first_parts: Vec<str> = []
+    for s in first.split(":") { first_parts.push(s.trim().clone()) }
+    let a0 = if first_parts.len() > 0u64 { first_parts[0].clone() } else { first.clone() }
+    let parts: Vec<str> = []
+    for s in second.split(":") { parts.push(s.trim().clone()) }
+    let b0 = if parts.len() > 1u64 { parts[1].clone() } else { second.clone() }
+    "${a0.trim()}:${b0}"
+}
+
+fn chart_formula_at(xml_text: str, from: u64) -> str {
+    let at = find_str_sub(xml_text, from, "<c:f>")
+    if at is .None { return "" }
+    let start = (at ?? 0u64) + 5u64
+    let rel = find_str_sub(xml_text, start, "</c:f>")
+    if rel is .None { return "" }
+    let raw = xlsx_text_decode(xml_text[start..(rel ?? start)].clone())
+    let cut: u64 = 0u64
+    for i in 0..raw.len() {
+        if raw.byte(i) == 33u8 { cut = i + 1u64 }
+    }
+    raw[cut..raw.len()].clone().replace("$", "")
+}
+
+/// Charts of a worksheet: sheet rels -> drawing -> chart relationships -> chart parts.
+fn parse_worksheet_charts(arch: zip.Archive, sheet_num: u64) -> Vec<Chart> fails { xml.Error } {
+    let out: Vec<Chart> = []
+    let sheet_rels = zip_read_text(arch, "xl/worksheets/_rels/sheet${sheet_num}.xml.rels")
+    if sheet_rels.is_empty() { return out }
+    let drawing = ""
+    for r in parse_relationships(sheet_rels)? {
+        if r.target.contains("drawings/") { drawing = normalize_xl_target(r.target.replace("../", "")) }
+    }
+    if drawing.is_empty() { return out }
+    let drawing_xml = zip_read_text(arch, drawing)
+    if drawing_xml.is_empty() { return out }
+    let cut: u64 = 0u64
+    for i in 0..drawing.len() {
+        if drawing.byte(i) == 47u8 { cut = i + 1u64 }
+    }
+    let drawing_name = drawing[cut..drawing.len()].clone()
+    let drawing_rels = zip_read_text(arch, "xl/drawings/_rels/${drawing_name}.rels")
+    if drawing_rels.is_empty() { return out }
+    let rels = parse_relationships(drawing_rels)?
+    let ids = parse_drawing_chart_ids(drawing_xml)?
+    for id in ids {
+        let target = ""
+        for r in rels {
+            if r.id == id { target = r.target.clone() }
+        }
+        if target.is_empty() { continue }
+        let cpath = "xl/${target.replace("../", "")}"
+        let chart_xml = zip_read_text(arch, cpath)
+        if chart_xml.is_empty() { continue }
+        out.push(Chart {
+            kind: xlsx_chart_kind(chart_xml.clone())
+            title: xlsx_chart_body_text(chart_xml.clone())
+            range: parse_chart_range(chart_xml.clone())
+        })
+    }
+    out
+}
+
+fn parse_worksheet_col_widths(xml_bytes: Vec<u8>) -> Vec<ColWidth> fails { xml.Error } {
+    let out: Vec<ColWidth> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "col") {
+                    let mn = std.num.parse_u64(xml_attr(buf, token, "min")) ?? 0
+                    let mx = std.num.parse_u64(xml_attr(buf, token, "max")) ?? mn
+                    let w = std.num.parse_f64(xml_attr(buf, token, "width")) ?? 0.0
+                    if mn >= 1u64 && w > 0.0 {
+                        let last = if mx > mn + 64u64 { mn + 64u64 } else { mx }
+                        for c in mn..=last { out.push(ColWidth { col: c - 1u64, width: w }) }
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_worksheet_merges(xml_bytes: Vec<u8>) -> Vec<str> fails { xml.Error } {
+    let out: Vec<str> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if (token.kind is .StartTag || token.kind is .EmptyTag) && token.named(buf, "mergeCell") {
+                    let r = xml_attr(buf, token, "ref")
+                    if !r.is_empty() { out.push(r.clone()) }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
+fn parse_worksheet_outline(xml_bytes: Vec<u8>) -> Vec<RowOutline> fails { xml.Error } {
+    let out: Vec<RowOutline> = []
+    let s = xml.Scanner.new()
+    s.push(xml_bytes)
+    s.finish()
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                if token.kind is .StartTag && token.named(buf, "row") {
+                    let lvl = std.num.parse_u64(xml_attr(buf, token, "outlineLevel")) ?? 0
+                    if lvl > 0u64 {
+                        let rn = std.num.parse_u64(xml_attr(buf, token, "r")) ?? 0
+                        let hidden = xml_attr(buf, token, "hidden") == "1"
+                        out.push(RowOutline { row: if rn > 0u64 { rn - 1u64 } else { 0u64 }, level: lvl, hidden: hidden })
+                    }
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    out
+}
+
 pub fn import_xlsx(raw: [u8]) -> CalcBook fails { OError } {
     import_xlsx_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid XLSX package XML" } }
 }
@@ -522,6 +1149,7 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
     let custom_fmts = if styles_xml.is_empty() { Map.new<u64, str>() } else { parse_custom_numfmts(styles_xml)? }
     let xfs = if styles_xml.is_empty() { [] } else { parse_cell_xfs(styles_xml)? }
     let font_bolds = if styles_xml.is_empty() { [] } else { parse_font_bold_flags(styles_xml)? }
+    let dxf_colors = if styles_xml.is_empty() { [] } else { parse_dxf_colors(styles_xml)? }
     let sheets: Vec<Sheet> = []
     for ref_item in refs {
         let (sheet_name, rid) = ref_item
@@ -533,7 +1161,13 @@ priv fn import_xlsx_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
         let path = normalize_xl_target(target)
         if zip_read_bytes(arch, path) is .Some(data) {
             let cells = parse_worksheet_cells(data, sst, xfs, font_bolds, custom_fmts)?
-            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells })
+            let rules = parse_worksheet_rules(data, dxf_colors)?
+            let validations = parse_worksheet_validations(data)?
+            let outline = parse_worksheet_outline(data)?
+            let merges = parse_worksheet_merges(data)?
+            let col_widths = parse_worksheet_col_widths(data)?
+            let charts = parse_worksheet_charts(arch, sheets.len() + 1u64)?
+            sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet" } else { sheet_name.clone() }, cells, rules, charts, validations, outline, merges, col_widths })
         }
     }
     if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }

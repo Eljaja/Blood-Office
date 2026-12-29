@@ -39,12 +39,13 @@ jobs:
           cp dist/bin/blood-office.exe "$pkg/"
           cp README.md LICENSE CHANGELOG.md "$pkg/"
           cp examples/sample.docx examples/sample.xlsx examples/sample.pptx examples/sample.pdf examples/sample.csv examples/sample.md "$pkg/examples/"
+          cp dist/bin/blood-office.exe "dist/blood-office-${GITHUB_REF_NAME}.exe"
           (
             cd dist
             zip -r -X blood-office-windows-x86_64.zip blood-office-windows-x86_64 >/dev/null
-            sha256sum blood-office-windows-x86_64.zip > SHA256SUMS.txt
+            sha256sum blood-office-windows-x86_64.zip "blood-office-${GITHUB_REF_NAME}.exe" > SHA256SUMS.txt
           )
-          ls -lh dist/blood-office-windows-x86_64.zip dist/SHA256SUMS.txt
+          ls -lh dist/blood-office-windows-x86_64.zip "dist/blood-office-${GITHUB_REF_NAME}.exe" dist/SHA256SUMS.txt
           cat dist/SHA256SUMS.txt
 
       - name: Compose release notes
@@ -64,32 +65,33 @@ jobs:
           except subprocess.CalledProcessError:
               body = f"Blood Office {tag}"
 
-          footer = """
+          footer = f"""
 
           ### Download
 
           | Asset | Description |
           |---|---|
           | `blood-office-windows-x86_64.zip` | Portable Windows 10/11 x64 build: `blood-office.exe`, README, LICENSE, CHANGELOG, and sample files |
-          | `SHA256SUMS.txt` | SHA-256 checksum of the Windows archive |
+          | `blood-office-{tag}.exe` | Standalone Windows x64 executable (same binary, no unzip needed) |
+          | `SHA256SUMS.txt` | SHA-256 checksums of the Windows archive and standalone executable |
 
           Verify the download with `certutil -hashfile blood-office-windows-x86_64.zip SHA256` on Windows, or `sha256sum -c SHA256SUMS.txt` on Linux and macOS.
 
-          **Requirements:** Windows 10/11 x86-64 with Direct3D 12 (hardware GPU or the built-in WARP software adapter). Blood is pre-alpha and pinned to `0.0.22`.
+          **Requirements:** Windows 10/11 x86-64 with Direct3D 12 (hardware GPU or the built-in WARP software adapter). Blood is pre-alpha and pinned to `0.0.26`.
           """
           print(body + footer)
           PY
 
-      - name: Create GitHub release
+      - name: Create or update GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          gh release create "$tag" \
-            dist/blood-office-windows-x86_64.zip \
-            dist/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Blood Office ${tag}" \
-            --notes-file dist/RELEASE_NOTES.md \
-            --verify-tag
+          assets=(dist/blood-office-windows-x86_64.zip "dist/blood-office-${tag}.exe" dist/SHA256SUMS.txt)
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --title "Blood Office ${tag}" --notes-file dist/RELEASE_NOTES.md
+          else
+            gh release create "$tag" "${assets[@]}" --repo "$GITHUB_REPOSITORY" --title "Blood Office ${tag}" --notes-file dist/RELEASE_NOTES.md --verify-tag
+          fi

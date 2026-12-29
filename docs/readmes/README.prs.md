@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![لایسنس: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![سایت پروژه](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Release](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![لایسنس: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![سایت پروژه](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **بسته‌ی نرم‌افزار اداری اصیل برای دسکتاپ — Writer، Calc و Slides — نوشته‌شده به زبان برنامه‌نویسی [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,12 +20,12 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [**دری**](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="ما را در X دنبال کنید"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="ما را در X دنبال کنید"></a>
 </p>
 
 Blood Office سه استودیوی کامل اسناد را در یک پنجره‌ی با شتاب‌دهی GPU اجرا می‌کند، روی بسته‌های خودِ زبان Blood یعنی `ui` / `ui.app` / `ui.desktop` (Win32 + Direct3D 12 + DirectWrite در ویندوز). مدل‌های سند، انجن فورمولای جدول‌های محاسباتی، انکودرهای OpenXML، پشتیبانی CSV/Markdown و تولیدکننده‌ی PDF 1.4 همگی فایل‌های منبع خالص Blood هستند — بدون Electron، بدون انجن براوزر و بدون محیط اجرای C#‎ یا Python در برنامه.
 
-> **وضعیت زبان:** زبان Blood هنوز در مرحله‌ی pre-alpha است. Blood Office کمپایلر و بسته‌ها را روی نسخه‌ی **`0.0.22`** در `package.blood` و `package.lock` ثابت نگه می‌دارد.
+> **وضعیت زبان:** زبان Blood هنوز در مرحله‌ی pre-alpha است. Blood Office کمپایلر و بسته‌ها را روی نسخه‌ی **`0.0.26`** در `package.blood` و `package.lock` ثابت نگه می‌دارد.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office سه استودیوی کامل اسناد را در یک پنجره
 - [مستندات](#مستندات)
 - [ساحه و محدودیت‌ها](#ساحه-و-محدودیتها)
 - [مشارکت](#مشارکت)
+- [Star History](#star-history)
 - [لایسنس و قدردانی‌ها](#لایسنس-و-قدردانیها)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## ساخت از کود منبع
 
-مدیر بسته‌ی Blood بسته‌های `ui`، `ui.app`، `ui.desktop`، `zip` و `xml` را از `anomalyco/blood` در تگ `v0.0.22` (`source: .Blood`، قفل‌شده در `package.lock`) می‌گیرد. `pdf` وابستگی مخصوص آزمایش است که برای تطبیق متقاطع PDFهای صادرشده به کار می‌رود.
+مدیر بسته‌ی Blood بسته‌های `ui`، `ui.app`، `ui.desktop`، `zip` و `xml` را از `anomalyco/blood` در تگ `v0.0.26` (`source: .Blood`، قفل‌شده در `package.lock`) می‌گیرد. `pdf` وابستگی مخصوص آزمایش است که برای تطبیق متقاطع PDFهای صادرشده به کار می‌رود.
 
 ### Windows — Visual Studio C++ Build Tools (روش معیاری)
 
@@ -281,10 +282,20 @@ Blood Office یک برنامه‌ی اصلی و قابل‌اعتنا است، �
 
 ثبت ایسوها و درخواست‌های ادغام خوش‌آمد است. با [CONTRIBUTING.md](../../CONTRIBUTING.md) آغاز کنید، برای گزارش باگ‌ها و درخواست ویژگی‌ها از فورم‌های ایسو استفاده کنید و پیش از باز کردن درخواست ادغام، دروازه‌های کیفیت ذکرشده در آن را اجرا کنید. مسائل امنیتی باید طبق [SECURITY.md](../../SECURITY.md) پیگیری شوند.
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## لایسنس و قدردانی‌ها
 
 [لایسنس MIT](../../LICENSE).
 
-برای اکوسیستم زبان [Blood](https://github.com/anomalyco/blood) ساخته شده است (Blood تحت لایسنس MIT است، `anomalyco/blood`، کمپایلر و بسته‌ها `v0.0.22`). از بسته‌های رسمی رن‌تایم Blood یعنی `ui`، `ui.app`، `ui.desktop`، `zip` و `xml`، و از بسته‌ی `pdf` برای تصدیق آزمایش‌ها استفاده می‌کند.
+برای اکوسیستم زبان [Blood](https://github.com/anomalyco/blood) ساخته شده است (Blood تحت لایسنس MIT است، `anomalyco/blood`، کمپایلر و بسته‌ها `v0.0.26`). از بسته‌های رسمی رن‌تایم Blood یعنی `ui`، `ui.app`، `ui.desktop`، `zip` و `xml`، و از بسته‌ی `pdf` برای تصدیق آزمایش‌ها استفاده می‌کند.

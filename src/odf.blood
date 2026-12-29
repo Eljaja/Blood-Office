@@ -1,0 +1,274 @@
+namespace office
+
+// Read-only OpenDocument import: .odt -> WriterDoc, .ods -> CalcBook, .odp -> Deck.
+// Only content.xml is parsed; styles, settings, and embedded objects are ignored.
+
+priv fn odf_content_xml(raw: [u8], what: str) -> str fails { OError } {
+    let arch = zip.Archive.from_bytes_with(raw, zip.Options.default()) catch { _ =>
+        fail OError.Invalid { message: "Not a valid ZIP/ODF archive" }
+    }
+    let .Some(data) = zip_read_bytes(arch, "content.xml") else {
+        fail OError.Invalid { message: "${what} is missing content.xml" }
+    }
+    std.text.from_utf8_lossy(data.view_of())
+}
+
+fn import_odt(raw: [u8]) -> WriterDoc fails { OError } {
+    import_odt_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid ODT package XML" } }
+}
+
+priv fn import_odt_inner(raw: [u8]) -> WriterDoc fails { OError, xml.Error } {
+    let txt = odf_content_xml(raw, "ODT")?
+    let doc = WriterDoc { title: "Imported Document" }
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(txt))
+    s.finish()
+    let in_h = false
+    let h_style = "Heading 1"
+    let in_p = false
+    let cur = ""
+    let in_cell = false
+    let cell_text = ""
+    let in_list = false
+    let rows: Vec<Vec<WCell>> = []
+    let cur_row: Vec<WCell> = []
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "h") {
+                    in_h = true
+                    cur = ""
+                    let lvl_raw = if token.attr_qualified(buf, "text:outline-level") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "outline-level") }
+                    let lvl = std.num.parse_u64(lvl_raw) ?? 1
+                    h_style = if lvl < 1 { "Heading 1" } else if lvl > 4 { "Heading 4" } else { "Heading ${lvl}" }
+                } else if en && token.named(buf, "h") {
+                    if in_h && !cur.trim().is_empty() {
+                        doc.paragraphs.push(WPara { text: cur.trim(), style: h_style.clone() })
+                    }
+                    in_h = false
+                    cur = ""
+                } else if st && token.named(buf, "p") {
+                    in_p = true
+                    cur = ""
+                } else if en && token.named(buf, "p") {
+                    let cleaned = cur.trim()
+                    if in_cell {
+                        cell_text = if cell_text.is_empty() { cleaned.clone() } else { "${cell_text} ${cleaned}" }
+                    } else if !cleaned.is_empty() {
+                        let kind = if in_list { "bullet" } else { "none" }
+                        doc.paragraphs.push(WPara { text: cleaned.clone(), style: "Normal", list_kind: kind })
+                    }
+                    in_p = false
+                    cur = ""
+                } else if st && token.named(buf, "list") {
+                    in_list = true
+                } else if en && token.named(buf, "list") {
+                    in_list = false
+                } else if st && token.named(buf, "table") {
+                    rows = []
+                    cur_row = []
+                } else if en && token.named(buf, "table") {
+                    if !rows.is_empty() {
+                        doc.paragraphs.push(table_para(table_from_grid(rows, true)))
+                    }
+                    rows = []
+                    cur_row = []
+                } else if st && token.named(buf, "table-row") {
+                    cur_row = []
+                } else if en && token.named(buf, "table-row") {
+                    if !cur_row.is_empty() { rows.push(cur_row.clone()) }
+                    cur_row = []
+                } else if st && token.named(buf, "table-cell") {
+                    in_cell = true
+                    cell_text = ""
+                } else if en && token.named(buf, "table-cell") {
+                    cur_row.push(WCell { text: cell_text.trim() })
+                    in_cell = false
+                    cell_text = ""
+                } else if (in_h || in_p || in_cell) && token.kind is .Text {
+                    cur.push(xml_text_content(buf, token))
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    doc
+}
+
+fn import_ods(raw: [u8]) -> CalcBook fails { OError } {
+    import_ods_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid ODS package XML" } }
+}
+
+priv struct OdsCellOut {
+    raw: str = ""
+    fmt: str = "general"
+}
+
+priv fn ods_cell_value(vtype: str, val: str, body: str) -> OdsCellOut {
+    let cleaned = body.trim()
+    if vtype == "percentage" {
+        let n = if val.is_empty() { cleaned } else { val }
+        return OdsCellOut { raw: n, fmt: "percent" }
+    }
+    if vtype == "currency" {
+        let n = if val.is_empty() { cleaned } else { val }
+        return OdsCellOut { raw: n, fmt: "currency" }
+    }
+    if vtype == "float" || (vtype.is_empty() && !val.is_empty() && is_numeric_str(val)) {
+        let n = if val.is_empty() { cleaned } else { val }
+        return OdsCellOut { raw: n, fmt: "general" }
+    }
+    OdsCellOut { raw: cleaned, fmt: "general" }
+}
+
+priv fn import_ods_inner(raw: [u8]) -> CalcBook fails { OError, xml.Error } {
+    let txt = odf_content_xml(raw, "ODS")?
+    let sheets: Vec<Sheet> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(txt))
+    s.finish()
+    let in_sheet = false
+    let sheet_name = ""
+    let cells: Vec<Cell> = []
+    let row_ix: u64 = 0
+    let col_ix: u64 = 0
+    let in_cell = false
+    let cell_body = ""
+    let cell_attrs: OdsCellOut = OdsCellOut {}
+    let repeat: u64 = 1
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let emp = token.kind is .EmptyTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "table") {
+                    in_sheet = true
+                    sheet_name = if token.attr_qualified(buf, "table:name") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "name") }
+                    cells = []
+                    row_ix = 0
+                    col_ix = 0
+                } else if en && token.named(buf, "table") {
+                    if in_sheet {
+                        let out_cells = cells.clone()
+                        sheets.push(Sheet { name: if sheet_name.is_empty() { "Sheet${sheets.len() + 1}" } else { sheet_name.clone() }, cells: out_cells })
+                        in_sheet = false
+                    }
+                } else if in_sheet && st && token.named(buf, "table-row") {
+                    col_ix = 0
+                } else if in_sheet && en && token.named(buf, "table-row") {
+                    row_ix += 1
+                } else if in_sheet && (st || emp) && token.named(buf, "table-cell") {
+                    if st {
+                        in_cell = true
+                        cell_body = ""
+                        let vt0 = if token.attr_qualified(buf, "office:value-type") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "value-type") }
+                        let vv0 = if token.attr_qualified(buf, "office:value") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "value") }
+                        cell_attrs = ods_cell_value(vt0, vv0, "")
+                    }
+                    let rep_raw = if token.attr_qualified(buf, "table:number-columns-repeated") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "number-columns-repeated") }
+                    repeat = std.num.parse_u64(rep_raw) ?? 1
+                    if repeat > 256u64 { repeat = 1 }
+                    if emp {
+                        let vt0 = if token.attr_qualified(buf, "office:value-type") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "value-type") }
+                        let vv0 = if token.attr_qualified(buf, "office:value") is .Some(a) { a.value(buf) } else { xml_attr(buf, token, "value") }
+                        cell_attrs = ods_cell_value(vt0, vv0, "")
+                        if !cell_attrs.raw.is_empty() {
+                            let n = if repeat < 1 { 1 } else { repeat }
+                            for k in 0..n {
+                                cells.push(Cell { row: row_ix, col: col_ix + k, raw: cell_attrs.raw.clone(), fmt: cell_attrs.fmt.clone() })
+                            }
+                        }
+                        col_ix += repeat
+                    }
+                } else if in_sheet && en && token.named(buf, "table-cell") {
+                    if in_cell {
+                        let body = cell_body.trim()
+                        if cell_attrs.raw.is_empty() && !body.is_empty() {
+                            cell_attrs = OdsCellOut { raw: body, fmt: "general" }
+                        }
+                        if !cell_attrs.raw.is_empty() {
+                            let n = if repeat < 1 { 1 } else { repeat }
+                            for k in 0..n {
+                                cells.push(Cell { row: row_ix, col: col_ix + k, raw: cell_attrs.raw.clone(), fmt: cell_attrs.fmt.clone() })
+                            }
+                        }
+                        col_ix += repeat
+                        in_cell = false
+                        cell_body = ""
+                        repeat = 1
+                    }
+                } else if in_sheet && in_cell && st && token.named(buf, "p") {
+                    // paragraph start inside a cell: text accumulates below
+                } else if in_cell && token.kind is .Text {
+                    cell_body.push(xml_text_content(buf, token))
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    if sheets.is_empty() { sheets.push(Sheet { name: "Sheet1" }) }
+    CalcBook { title: "Imported Spreadsheet", sheets, active: 0 }
+}
+
+fn import_odp(raw: [u8]) -> Deck fails { OError } {
+    import_odp_inner(raw) catch { _ => fail OError.Invalid { message: "Invalid ODP package XML" } }
+}
+
+priv fn import_odp_inner(raw: [u8]) -> Deck fails { OError, xml.Error } {
+    let txt = odf_content_xml(raw, "ODP")?
+    let slides: Vec<Slide> = []
+    let s = xml.Scanner.new()
+    s.push(std.bytes.of_str(txt))
+    s.finish()
+    let in_page = false
+    let in_p = false
+    let cur = ""
+    let p_count: u64 = 0
+    loop {
+        let step = s.next()?
+        match step {
+            .Token { token } => {
+                let buf = s.buffer()
+                let st = token.kind is .StartTag
+                let en = token.kind is .EndTag
+                if st && token.named(buf, "page") {
+                    in_page = true
+                    p_count = 0
+                } else if en && token.named(buf, "page") {
+                    in_page = false
+                } else if in_page && st && token.named(buf, "p") {
+                    in_p = true
+                    cur = ""
+                } else if in_page && en && token.named(buf, "p") {
+                    let cleaned = cur.trim()
+                    if !cleaned.is_empty() {
+                        if p_count == 0 {
+                            slides.push(Slide { title: cleaned.clone() })
+                        } else {
+                            let last = slides.len() - 1
+                            slides[last].body = if slides[last].body.is_empty() { cleaned.clone() } else { "${slides[last].body}\n${cleaned}" }
+                        }
+                        p_count += 1
+                    }
+                    in_p = false
+                    cur = ""
+                } else if in_page && in_p && token.kind is .Text {
+                    cur.push(xml_text_content(buf, token))
+                }
+            }
+            .NeedMore => break
+            .Eof => break
+        }
+    }
+    if slides.is_empty() { slides.push(slide_blank("Imported Presentation", "title")) }
+    Deck { title: "Imported Presentation", author: "Blood Office", slides }
+}

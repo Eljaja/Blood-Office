@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![リリース](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![ダウンロード数](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![ライセンス: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![プロジェクトサイト](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![リリース](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![ダウンロード数](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![ライセンス: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![プロジェクトサイト](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **[Blood](https://github.com/anomalyco/blood) プログラミング言語で書かれたネイティブデスクトップオフィススイート —— Writer、Calc、Slides。**
 
@@ -20,12 +20,12 @@
 [**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [**日本語**](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Xでフォローする"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Xでフォローする"></a>
 </p>
 
 Blood Office は、Blood 独自の `ui` / `ui.app` / `ui.desktop` パッケージの上で、3 つのフルドキュメントスタジオを GPU アクセラレーション対応の 1 つのウィンドウで実行します（Windows では Win32 + Direct3D 12 + DirectWrite）。ドキュメントモデル、表計算の数式エンジン、OpenXML コーデック、CSV/Markdown サポート、PDF 1.4 書き出し機能はすべて純粋な Blood ソースファイルです。Electron もブラウザエンジンも使わず、アプリ内に C# や Python のランタイムもありません。
 
-> **言語ステータス:** Blood はプレアルファ段階です。Blood Office は `package.blood` と `package.lock` で、コンパイラとパッケージを **`0.0.22`** に固定しています。
+> **言語ステータス:** Blood はプレアルファ段階です。Blood Office は `package.blood` と `package.lock` で、コンパイラとパッケージを **`0.0.26`** に固定しています。
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office は、Blood 独自の `ui` / `ui.app` / `ui.desktop` パッケー�
 - [ドキュメント](#ドキュメント)
 - [範囲と制限事項](#範囲と制限事項)
 - [コントリビューション](#コントリビューション)
+- [Star History](#star-history)
 - [ライセンスとクレジット](#ライセンスとクレジット)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## ソースからのビルド
 
-Blood のパッケージマネージャーは、`anomalyco/blood` のタグ `v0.0.22` から `ui`、`ui.app`、`ui.desktop`、`zip`、`xml` を取得します（`source: .Blood`、`package.lock` にロック）。`pdf` は、書き出した PDF を相互検証するためのテスト専用の依存パッケージです。
+Blood のパッケージマネージャーは、`anomalyco/blood` のタグ `v0.0.26` から `ui`、`ui.app`、`ui.desktop`、`zip`、`xml` を取得します（`source: .Blood`、`package.lock` にロック）。`pdf` は、書き出した PDF を相互検証するためのテスト専用の依存パッケージです。
 
 ### Windows — Visual Studio C++ Build Tools（標準フロー）
 
@@ -281,10 +282,20 @@ Blood Office は本格的なネイティブアプリケーションであり、�
 
 Issue やプルリクエストを歓迎します。まず [CONTRIBUTING.md](../../CONTRIBUTING.md) に目を通し、バグ報告や機能リクエストには issue フォームを使用し、プルリクエストを作成する前にそこに記載された品質ゲートを実行してください。セキュリティ上の問題は [SECURITY.md](../../SECURITY.md) に従ってください。
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## ライセンスとクレジット
 
 [MIT ライセンス](../../LICENSE)。
 
-[Blood](https://github.com/anomalyco/blood) 言語エコシステム向けに構築されています（Blood は MIT ライセンス、`anomalyco/blood`、コンパイラとパッケージは `v0.0.22`）。Blood の公式 `ui`、`ui.app`、`ui.desktop`、`zip`、`xml` ランタイムパッケージと、テスト検証のための `pdf` パッケージを使用しています。
+[Blood](https://github.com/anomalyco/blood) 言語エコシステム向けに構築されています（Blood は MIT ライセンス、`anomalyco/blood`、コンパイラとパッケージは `v0.0.26`）。Blood の公式 `ui`、`ui.app`、`ui.desktop`、`zip`、`xml` ランタイムパッケージと、テスト検証のための `pdf` パッケージを使用しています。

@@ -1,0 +1,400 @@
+namespace office
+
+// Atomic JSON-ops engine shared by the headless CLI and the MCP server.
+// Ops arrive as a JSON array; every op is bounds-checked before the batch
+// is applied, and callers write results back to disk only after success.
+
+pub fn load_writer_any(ext: str, raw: Vec<u8>, stem: str) -> WriterDoc fails { OError } {
+    if ext == "docx" {
+        return import_docx(raw)?
+    }
+    if ext == "odt" {
+        return import_odt(raw)?
+    }
+    let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in document" } }
+    if ext == "bdoc" {
+        return writer_from_json(t)?
+    }
+    if ext == "html" || ext == "htm" {
+        return writer_from_html(t, stem)
+    }
+    writer_from_markdown(t, stem)
+}
+
+pub fn load_calc_any(ext: str, raw: Vec<u8>, stem: str) -> CalcBook fails { OError } {
+    if ext == "xlsx" {
+        return import_xlsx(raw)?
+    }
+    let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in spreadsheet" } }
+    if ext == "bsheet" {
+        return calc_from_json(t)?
+    }
+    let delim: u8 = if ext == "tsv" { '\t' } else { ',' }
+    import_csv_book(t, stem, delim)
+}
+
+pub fn load_deck_any(ext: str, raw: Vec<u8>) -> Deck fails { OError } {
+    if ext == "pptx" {
+        return import_pptx(raw)?
+    }
+    let t = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in deck" } }
+    deck_from_json(t)?
+}
+
+pub fn parse_doc_range(raw: str) -> (u64, u64) {
+    let cut: u64 = 0
+    let found = false
+    for i in 0..raw.len() {
+        if raw.byte(i) == '-' { cut = i; found = true }
+    }
+    if !found { return (0u64, 0u64) }
+    let a = std.num.parse_u64(raw[0..cut].trim()) ?? 0
+    let b = std.num.parse_u64(raw[cut + 1..raw.len()].trim()) ?? 0
+    (a, b)
+}
+
+fn esc(s: str) -> str {
+    json_escape(s)
+}
+
+pub fn doc_read_json(doc: WriterDoc, start: u64, end: u64) -> str {
+    let mut_tables: u64 = 0
+    for p in doc.paragraphs {
+        if para_is_table(p) { mut_tables += 1 }
+    }
+    let items = std.bytes.Bytes.new()
+    let shown: u64 = 0
+    for i in 0..doc.paragraphs.len() {
+        let in_range = i >= start && (end == 0 || i <= end)
+        if in_range {
+            let p = doc.paragraphs[i]
+            if shown > 0 { items.push_str(",") }
+            if para_is_table(p) {
+                let cells_json = std.bytes.Bytes.new()
+                for ci in 0..p.table.cells.len() {
+                    if ci > 0 { cells_json.push_str(",") }
+                    cells_json.push_str("\"${esc(p.table.cells[ci].text)}\"")
+                }
+                items.push_str("{\"i\":${i},\"kind\":\"table\",\"rows\":${p.table.rows},\"cols\":${p.table.cols},\"cells\":[${cells_json.to_str() ?? ""}]}")
+            } else {
+                items.push_str("{\"i\":${i},\"style\":\"${esc(p.style)}\",\"text\":\"${esc(p.text)}\"}")
+            }
+            shown += 1
+        }
+    }
+    "{\"type\":\"writer\",\"title\":\"${esc(doc.title)}\",\"author\":\"${esc(doc.author)}\",\"paragraphs\":${doc.paragraphs.len()},\"tables\":${mut_tables},\"words\":${word_count(doc)},\"items\":[${items.to_str() ?? ""}]}"
+}
+
+pub fn sheet_read_json(book: CalcBook) -> str {
+    let items = std.bytes.Bytes.new()
+    for i in 0..book.sheets.len() {
+        let sh = book.sheets[i]
+        if i > 0 { items.push_str(",") }
+        let cs = std.bytes.Bytes.new()
+        let shown: u64 = 0
+        for c in sh.cells {
+            if shown >= 400 { break }
+            if !c.raw.is_empty() {
+                if shown > 0 { cs.push_str(",") }
+                cs.push_str("{\"ref\":\"${cell_ref(c.row, c.col)}\",\"raw\":\"${esc(c.raw)}\",\"fmt\":\"${esc(c.fmt)}\"}")
+                shown += 1
+            }
+        }
+        items.push_str("{\"name\":\"${esc(sh.name)}\",\"rules\":${sh.rules.len()},\"cells\":[${cs.to_str() ?? ""}]}")
+    }
+    "{\"type\":\"spreadsheet\",\"title\":\"${esc(book.title)}\",\"sheets\":[${items.to_str() ?? ""}]}"
+}
+
+pub fn deck_read_json(deck: Deck) -> str {
+    let items = std.bytes.Bytes.new()
+    for i in 0..deck.slides.len() {
+        if i > 0 { items.push_str(",") }
+        let sl = deck.slides[i]
+        items.push_str("{\"i\":${i},\"title\":\"${esc(sl.title)}\",\"layout\":\"${esc(sl.layout)}\",\"notes\":\"${esc(sl.notes)}\"}")
+    }
+    "{\"type\":\"slides\",\"title\":\"${esc(deck.title)}\",\"slides\":[${items.to_str() ?? ""}]}"
+}
+
+
+
+priv fn jn_str(n: std.json.DocNode, key: str, move fb: str) -> str {
+    if n.get(key) is .Some(v) {
+        if v.as_str() is .Some(s) { return s }
+    }
+    fb
+}
+
+priv fn jn_u64(n: std.json.DocNode, key: str, fb: u64) -> u64 {
+    if n.get(key) is .Some(v) {
+        if v.as_u64() is .Some(x) { return x }
+    }
+    fb
+}
+
+priv fn jn_f64(n: std.json.DocNode, key: str, fb: f64) -> f64 {
+    if n.get(key) is .Some(v) {
+        if v.as_f64() is .Some(x) { return x }
+    }
+    fb
+}
+
+pub fn apply_doc_ops(mut doc: WriterDoc, ops_text: str) -> u64 fails { OError } {
+    let parsed = std.json.Doc.parse(ops_text) catch { _ => fail OError.Invalid { message: "bad ops JSON" } }
+    let root = parsed.root()
+    let applied: u64 = 0
+    let count = root.len()
+    for i in 0..count {
+        if root.at(i) is .Some(op) {
+            let kind = jn_str(op, "op", "")
+            if kind == "set_title" {
+                doc.title = jn_str(op, "title", "")
+                applied += 1
+            } else if kind == "set_author" {
+                doc.author = jn_str(op, "author", "")
+                applied += 1
+            } else if kind == "replace_paragraph" {
+                let ix = jn_u64(op, "index", 0)
+                if ix >= doc.paragraphs.len() { fail OError.Invalid { message: "replace_paragraph: index ${ix} out of range" } }
+                if para_is_table(doc.paragraphs[ix]) { fail OError.Invalid { message: "replace_paragraph: index ${ix} is a table" } }
+                doc.paragraphs[ix].text = jn_str(op, "text", "")
+                applied += 1
+            } else if kind == "set_style" {
+                let ix = jn_u64(op, "index", 0)
+                if ix >= doc.paragraphs.len() { fail OError.Invalid { message: "set_style: index ${ix} out of range" } }
+                doc.paragraphs[ix].style = jn_str(op, "style", "Normal")
+                applied += 1
+            } else if kind == "insert_paragraph" {
+                let ix = jn_u64(op, "index", doc.paragraphs.len())
+                if ix > doc.paragraphs.len() { fail OError.Invalid { message: "insert_paragraph: index ${ix} out of range" } }
+                let text = jn_str(op, "text", "")
+                let style = jn_str(op, "style", "Normal")
+                let mut_paras: Vec<WPara> = []
+                for k in 0..doc.paragraphs.len() {
+                    if k == ix { mut_paras.push(WPara { text: text.clone(), style: style.clone() }) }
+                    mut_paras.push(doc.paragraphs[k].clone())
+                }
+                if ix == doc.paragraphs.len() { mut_paras.push(WPara { text: text, style: style }) }
+                doc.paragraphs = mut_paras
+                applied += 1
+            } else if kind == "delete_paragraph" {
+                let ix = jn_u64(op, "index", 0)
+                if ix >= doc.paragraphs.len() { fail OError.Invalid { message: "delete_paragraph: index ${ix} out of range" } }
+                if para_is_table(doc.paragraphs[ix]) { fail OError.Invalid { message: "delete_paragraph: index ${ix} is a table" } }
+                let mut_paras: Vec<WPara> = []
+                for k in 0..doc.paragraphs.len() {
+                    if k != ix { mut_paras.push(doc.paragraphs[k].clone()) }
+                }
+                doc.paragraphs = mut_paras
+                applied += 1
+            } else if kind == "replace_text" {
+                let find = jn_str(op, "find", "")
+                let replace = jn_str(op, "replace", "")
+                if find.is_empty() { fail OError.Invalid { message: "replace_text: find is empty" } }
+                for k in 0..doc.paragraphs.len() {
+                    if para_is_table(doc.paragraphs[k]) {
+                        let tbl = doc.paragraphs[k].table
+                        let upd: Vec<WCell> = []
+                        let any = false
+                        for ci in 0..tbl.cells.len() {
+                            let c = tbl.cells[ci]
+                            if c.text.contains(find) {
+                                upd.push(WCell { text: replace_all(c.text, find, replace), bold: c.bold, align: c.align.clone() })
+                                any = true
+                            } else {
+                                upd.push(c.clone())
+                            }
+                        }
+                        if any {
+                            doc.paragraphs[k].table.cells = upd
+                            applied += 1
+                        }
+                    } else if doc.paragraphs[k].text.contains(find) {
+                        doc.paragraphs[k].text = replace_all(doc.paragraphs[k].text, find, replace)
+                        applied += 1
+                    }
+                }
+            } else if kind == "set_table_cell" {
+                let ti = jn_u64(op, "table", 0)
+                let row = jn_u64(op, "row", 0)
+                let col = jn_u64(op, "col", 0)
+                let text = jn_str(op, "text", "")
+                let mut_seen: u64 = 0
+                let mut_hit = false
+                for k in 0..doc.paragraphs.len() {
+                    if para_is_table(doc.paragraphs[k]) {
+                        if mut_seen == ti {
+                            if row >= doc.paragraphs[k].table.rows { fail OError.Invalid { message: "set_table_cell: row ${row} out of range" } }
+                            if col >= doc.paragraphs[k].table.cols { fail OError.Invalid { message: "set_table_cell: col ${col} out of range" } }
+                            let ix = row * doc.paragraphs[k].table.cols + col
+                            doc.paragraphs[k].table.cells[ix].text = text.clone()
+                            mut_hit = true
+                        }
+                        mut_seen += 1
+                    }
+                }
+                if !mut_hit { fail OError.Invalid { message: "set_table_cell: table ${ti} out of range" } }
+                applied += 1
+            } else {
+                fail OError.Invalid { message: "unknown doc op '${kind}'" }
+            }
+        }
+    }
+    applied
+}
+
+pub fn apply_sheet_ops(mut book: CalcBook, ops_text: str) -> u64 fails { OError } {
+    let parsed = std.json.Doc.parse(ops_text) catch { _ => fail OError.Invalid { message: "bad ops JSON" } }
+    let root = parsed.root()
+    let applied: u64 = 0
+    let count = root.len()
+    for i in 0..count {
+        if root.at(i) is .Some(op) {
+            let kind = jn_str(op, "op", "")
+            let si = jn_u64(op, "sheet", 0)
+            if si >= book.sheets.len() { fail OError.Invalid { message: "sheet index ${si} out of range" } }
+            if kind == "set_cell" {
+                let ref_s = jn_str(op, "ref", "")
+                if parse_cell_ref(ref_s) is .None { fail OError.Invalid { message: "set_cell: bad ref '${ref_s}'" } }
+                let r = 0u64
+                let c = 0u64
+                if parse_cell_ref(ref_s) is .Some((pr, pc)) { r = pr; c = pc }
+                let value = jn_str(op, "value", "")
+                let fmt = jn_str(op, "fmt", "")
+                let updated = set_cell(book.sheets[si], r, c, value)
+                if !fmt.is_empty() {
+                    book.sheets[si] = sheet_set_fmt(updated, r, c, fmt)
+                } else {
+                    book.sheets[si] = updated
+                }
+                applied += 1
+            } else if kind == "set_rule" {
+                let col = jn_u64(op, "col", 0)
+                let cmp_s = jn_str(op, "cmp", "gt")
+                if cmp_s != "gt" && cmp_s != "lt" && cmp_s != "eq" { fail OError.Invalid { message: "set_rule: cmp must be gt, lt, or eq" } }
+                let value = jn_f64(op, "value", 0.0)
+                let color = jn_str(op, "color", "D62839")
+                book.sheets[si].rules.push(CondRule { col, op: cmp_s, value, color })
+                applied += 1
+            } else if kind == "clear_rules" {
+                book.sheets[si].rules = []
+                applied += 1
+            } else if kind == "add_chart" {
+                let kind_c = jn_str(op, "kind", "bar")
+                if kind_c != "bar" && kind_c != "line" && kind_c != "pie" { fail OError.Invalid { message: "add_chart: kind must be bar, line, or pie" } }
+                let range = jn_str(op, "range", "A1:B4")
+                if parse_cell_ref(range.split(":")[0].trim()) is .None { fail OError.Invalid { message: "add_chart: bad range '${range}'" } }
+                book.sheets[si].charts.push(Chart { kind: kind_c, title: jn_str(op, "title", ""), range })
+                applied += 1
+            } else if kind == "remove_chart" {
+                let ix = jn_u64(op, "index", 0)
+                if ix >= book.sheets[si].charts.len() { fail OError.Invalid { message: "remove_chart: index ${ix} out of range" } }
+                let mut_charts: Vec<Chart> = []
+                for k in 0..book.sheets[si].charts.len() {
+                    if k != ix { mut_charts.push(book.sheets[si].charts[k].clone()) }
+                }
+                book.sheets[si].charts = mut_charts
+                applied += 1
+            } else if kind == "rename_sheet" {
+                let name = jn_str(op, "name", "")
+                if name.is_empty() { fail OError.Invalid { message: "rename_sheet: name is empty" } }
+                book.sheets[si].name = name
+                applied += 1
+            } else {
+                fail OError.Invalid { message: "unknown sheet op '${kind}'" }
+            }
+        }
+    }
+    applied
+}
+
+pub fn apply_deck_ops(mut deck: Deck, ops_text: str) -> u64 fails { OError } {
+    let parsed = std.json.Doc.parse(ops_text) catch { _ => fail OError.Invalid { message: "bad ops JSON" } }
+    let root = parsed.root()
+    let applied: u64 = 0
+    let count = root.len()
+    for i in 0..count {
+        if root.at(i) is .Some(op) {
+            let kind = jn_str(op, "op", "")
+            let si = jn_u64(op, "slide", 0)
+            if si >= deck.slides.len() { fail OError.Invalid { message: "slide index ${si} out of range" } }
+            if kind == "set_title" {
+                deck.slides[si].title = jn_str(op, "title", "")
+                applied += 1
+            } else if kind == "set_body" {
+                deck.slides[si].body = jn_str(op, "body", "")
+                applied += 1
+            } else if kind == "set_subtitle" {
+                deck.slides[si].subtitle = jn_str(op, "subtitle", "")
+                applied += 1
+            } else if kind == "set_notes" {
+                deck.slides[si].notes = jn_str(op, "notes", "")
+                applied += 1
+            } else {
+                fail OError.Invalid { message: "unknown slide op '${kind}'" }
+            }
+        }
+    }
+    applied
+}
+
+priv fn sheet_set_fmt(sheet: Sheet, row: u64, col: u64, fmt: str) -> Sheet {
+    let out = sheet.cells.clone()
+    for i in 0..out.len() {
+        if out[i].row == row && out[i].col == col { out[i].fmt = fmt.clone() }
+    }
+    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+            validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+            merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
+}
+
+pub fn save_writer_any(ext: str, path: str, doc: WriterDoc) -> bool needs { std.sys.Fs } fails { OError, std.sys.IoError } {
+    if ext == "docx" {
+        std.sys.Fs.write(path, export_docx(doc)?)?
+        return true
+    }
+    if ext == "bdoc" {
+        std.sys.write_text(path, writer_to_json(doc))?
+        return true
+    }
+    if ext == "md" || ext == "markdown" {
+        std.sys.write_text(path, writer_to_markdown(doc))?
+        return true
+    }
+    if ext == "txt" {
+        std.sys.write_text(path, writer_plain_text(doc))?
+        return true
+    }
+    fail OError.Invalid { message: "in-place apply does not support .${ext}" }
+}
+
+pub fn save_calc_any(ext: str, path: str, book: CalcBook) -> bool needs { std.sys.Fs } fails { OError, std.sys.IoError } {
+    if ext == "xlsx" {
+        std.sys.Fs.write(path, export_xlsx(book)?)?
+        return true
+    }
+    if ext == "bsheet" {
+        std.sys.write_text(path, calc_to_json(book))?
+        return true
+    }
+    if ext == "tsv" {
+        std.sys.write_text(path, export_sheet_csv(book, book.active, '\t'))?
+        return true
+    }
+    if ext == "csv" {
+        std.sys.write_text(path, export_sheet_csv(book, book.active, ','))?
+        return true
+    }
+    fail OError.Invalid { message: "in-place apply does not support .${ext}" }
+}
+
+pub fn save_deck_any(ext: str, path: str, deck: Deck) -> bool needs { std.sys.Fs } fails { OError, std.sys.IoError } {
+    if ext == "pptx" {
+        std.sys.Fs.write(path, export_pptx(deck)?)?
+        return true
+    }
+    if ext == "bslides" {
+        std.sys.write_text(path, deck_to_json(deck))?
+        return true
+    }
+    fail OError.Invalid { message: "in-place apply does not support .${ext}" }
+}

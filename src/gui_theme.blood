@@ -2,26 +2,26 @@ namespace office
 
 pub fn ucol(rgb: u32) -> ui.Color { ui.Color.from_rgb(rgb, 1.0) }
 
-pub fn theme_bg(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
-pub fn theme_panel(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
-pub fn theme_ribbon(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
-pub fn theme_card(dark: bool) -> u32 { if dark { 0x0D0D0Du32 } else { 0xFFFFFFu32 } }
-pub fn theme_hover(dark: bool) -> u32 { if dark { 0x1A1A1Au32 } else { 0xFFFFFFu32 } }
-pub fn theme_border(dark: bool) -> u32 { if dark { 0x222222u32 } else { 0xCBD5E1u32 } }
+pub fn theme_bg(dark: bool) -> u32 { if dark { 0x1A1A1Au32 } else { 0xFFFFFFu32 } }
+pub fn theme_panel(dark: bool) -> u32 { if dark { 0x222222u32 } else { 0xFFFFFFu32 } }
+pub fn theme_ribbon(dark: bool) -> u32 { if dark { 0x262626u32 } else { 0xFFFFFFu32 } }
+pub fn theme_card(dark: bool) -> u32 { if dark { 0x2A2A2Au32 } else { 0xFFFFFFu32 } }
+pub fn theme_hover(dark: bool) -> u32 { if dark { 0x2F2F2Fu32 } else { 0xFFFFFFu32 } }
+pub fn theme_border(dark: bool) -> u32 { if dark { 0x333333u32 } else { 0xCBD5E1u32 } }
 pub fn theme_text(dark: bool) -> u32 { if dark { 0xF3F4F8u32 } else { 0x0F172Au32 } }
 pub fn theme_muted(dark: bool) -> u32 { if dark { 0x9CA3AFu32 } else { 0x475569u32 } }
-pub fn theme_accent() -> u32 { 0xD62839u32 }
+pub fn theme_accent() -> u32 { 0x2F80EDu32 }
 
-pub fn theme_chrome(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
-pub fn theme_desk(dark: bool) -> u32 { if dark { 0x000000u32 } else { 0xFFFFFFu32 } }
-pub fn theme_input(dark: bool) -> u32 { if dark { 0x0D0D0Du32 } else { 0xFFFFFFu32 } }
+pub fn theme_chrome(dark: bool) -> u32 { if dark { 0x1E1E1Eu32 } else { 0xFFFFFFu32 } }
+pub fn theme_desk(dark: bool) -> u32 { if dark { 0x141414u32 } else { 0xFFFFFFu32 } }
+pub fn theme_input(dark: bool) -> u32 { if dark { 0x1F1F1Fu32 } else { 0xFFFFFFu32 } }
 pub fn theme_present() -> u32 { 0x0B0B12u32 }
-pub fn app_version() -> str { "0.4.0" }
+pub fn app_version() -> str { "0.13.0" }
 
 pub fn st_tool(dark: bool, active: bool) -> ui.Style {
     ui.Style {
         bg: .Some(ucol(if active { theme_accent() } else { theme_ribbon(dark) }))
-        hover_bg: .Some(ucol(if active { 0xE83849u32 } else { theme_hover(dark) }))
+        hover_bg: .Some(ucol(if active { 0x2563EBu32 } else { theme_hover(dark) }))
         color: .Some(ucol(if active { 0xFFFFFFu32 } else { theme_text(dark) }))
         pad: ui.Insets.xy(12.0, 6.0)
         radius: 8.0
@@ -127,3 +127,4 @@ pub fn ui_text_align(a: str) -> ui.TextAlign {
         _ => ui.TextAlign.Left
     }
 }
+pub fn zoom_scale(z: u64) -> f32 { z.to_f32() / 100.0 }

@@ -21,10 +21,48 @@ pub struct CondRule {
 }
 
 @derive(std.Json, Eq)
+pub struct Chart {
+    pub kind: str = "bar"
+    pub title: str = ""
+    pub range: str = "A1:B4"
+}
+
+/// A data-validation rule bound to an A1 range such as `A2:A20`.
+@derive(std.Json, Eq)
+pub struct DataValidation {
+    pub range: str = ""
+    pub kind: str = "list"
+    pub op: str = "between"
+    pub v1: str = ""
+    pub v2: str = ""
+    pub list: str = ""
+}
+
+/// Row outline state used by row group / ungroup.
+@derive(std.Json, Eq)
+pub struct RowOutline {
+    pub row: u64 = 0
+    pub level: u64 = 1
+    pub hidden: bool = false
+}
+
+/// A custom column width carried through import/export.
+@derive(std.Json, Eq)
+pub struct ColWidth {
+    pub col: u64 = 0
+    pub width: f64 = 8.43
+}
+
+@derive(std.Json, Eq)
 pub struct Sheet {
     pub name: str = "Sheet1"
     pub cells: Vec<Cell> = []
     pub rules: Vec<CondRule> = []
+    pub charts: Vec<Chart> = []
+    pub validations: Vec<DataValidation> = []
+    pub outline: Vec<RowOutline> = []
+    pub merges: Vec<str> = []
+    pub col_widths: Vec<ColWidth> = []
 }
 
 /// Parses a rule threshold; 9.0e300 marks "not a number" (rules never use it).
@@ -42,6 +80,57 @@ pub fn rule_matches(rule: CondRule, raw: str) -> bool {
     v > rule.value
 }
 
+/// Numeric (label, value) points for a chart's A1:D5 range. A two-column
+/// range uses the first column as labels and the second as values; a
+/// single-column range labels points by cell reference.
+pub fn chart_points(book: CalcBook, sheet_ix: u64, ch: Chart) -> Vec<(str, f64)> {
+    let out: Vec<(str, f64)> = []
+    let head = ""
+    let tail = ""
+    let seen_colon = false
+    for i in 0..ch.range.len() {
+        if ch.range.byte(i) == ':' {
+            seen_colon = true
+        } else if !seen_colon {
+            head.push(ch.range[i..i + 1])
+        } else {
+            tail.push(ch.range[i..i + 1])
+        }
+    }
+    let r1 = 0u64
+    let c1 = 0u64
+    let r2 = 0u64
+    let c2 = 0u64
+    if parse_cell_ref(head.trim()) is .Some((pr, pc)) { r1 = pr; c1 = pc }
+    if tail.trim().is_empty() {
+        r2 = r1
+        c2 = c1
+    } else if parse_cell_ref(tail.trim()) is .Some((pr, pc)) {
+        r2 = pr
+        c2 = pc
+    }
+    let r_min = if r1 < r2 { r1 } else { r2 }
+    let r_max = if r1 > r2 { r1 } else { r2 }
+    let c_min = if c1 < c2 { c1 } else { c2 }
+    let c_max = if c1 > c2 { c1 } else { c2 }
+    let two_cols = c_max > c_min
+    for r in r_min..=r_max {
+        if out.len() >= 16 { break }
+        let vcol = if two_cols { c_max } else { c_min }
+        let v = eval_cell(book, sheet_ix, r, vcol)
+        if v.kind == 0 {
+            let label = if two_cols {
+                let txt = cell_display(book, sheet_ix, r, c_min)
+                if txt.is_empty() { cell_ref(r, c_min) } else { txt }
+            } else {
+                cell_ref(r, c_min)
+            }
+            out.push((label, v.n))
+        }
+    }
+    out
+}
+
 /// The highlight color for a cell from the first matching column rule, or "".
 pub fn rule_color_for(sheet: Sheet, col: u64, raw: str) -> str {
     for rule in sheet.rules {
@@ -55,6 +144,24 @@ pub struct CalcBook {
     pub title: str = "Untitled Spreadsheet"
     pub sheets: Vec<Sheet> = [Sheet {}]
     pub active: u64 = 0
+}
+
+pub fn sheet_numeric_stats(book: CalcBook, sheet_ix: u64) -> (f64, f64, u64) {
+    if sheet_ix >= book.sheets.len() { return (0.0, 0.0, 0) }
+    let sheet = book.sheets[sheet_ix]
+    let sum = 0.0
+    let count = 0u64
+    for cell in sheet.cells {
+        let disp = cell_display(book, sheet_ix, cell.row, cell.col)
+        let cleaned = disp.trim().replace(",", "").replace("$", "")
+        if is_numeric_str(cleaned) {
+            let listed = std.num.parse_f64(cleaned) catch { std.Malformed { .. } => 0.0 }
+            sum += listed
+            count += 1
+        }
+    }
+    let avg = if count > 0 { sum / count.to_f64() } else { 0.0 }
+    (sum, avg, count)
 }
 
 pub fn col_letters(col: u64) -> str {
@@ -125,7 +232,9 @@ pub fn set_cell(sheet: Sheet, row: u64, col: u64, raw: str) -> Sheet {
     } else if !raw.is_empty() {
         out.push(Cell { row, col, raw: raw.clone() })
     }
-    Sheet { name: sheet.name.clone(), cells: out }
+    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+            validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+            merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
 }
 
 priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold_val: bool, fmt_set: str, align_set: str, bg_set: str, fg_set: str) -> Sheet {
@@ -142,7 +251,9 @@ priv fn update_cell_props(sheet: Sheet, row: u64, col: u64, bold_set: bool, bold
             if !fg_set.is_empty() { out[i].fg = fg_set.clone() }
         }
     }
-    Sheet { name: sheet.name.clone(), cells: out }
+    Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+            validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+            merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: out }
 }
 
 pub fn calc_blank(title: str) -> CalcBook {
@@ -283,7 +394,9 @@ pub fn calc_sort_range(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64, col: u64
         }
     }
     let sheets = book.sheets.clone()
-    sheets[sheet_ix] = Sheet { name: sheet.name.clone(), cells: kept }
+    sheets[sheet_ix] = Sheet { name: sheet.name.clone(), rules: sheet.rules.clone(), charts: sheet.charts.clone(),
+                                validations: sheet.validations.clone(), outline: sheet.outline.clone(),
+                                merges: sheet.merges.clone(), col_widths: sheet.col_widths.clone(), cells: kept }
     CalcBook { title: book.title.clone(), sheets, active: book.active }
 }
 
@@ -293,4 +406,124 @@ pub fn is_numeric_str(s: str) -> bool {
         .Ok(_) => true
         .Err(_) => false
     }
+}
+
+/// Highest row / column index that has a cell in this sheet.
+pub fn sheet_extent(sheet: Sheet) -> (u64, u64) {
+    let maxr = 0u64
+    let maxc = 0u64
+    for cell in sheet.cells {
+        if cell.row > maxr { maxr = cell.row }
+        if cell.col > maxc { maxc = cell.col }
+    }
+    (maxr, maxc)
+}
+
+pub fn sheet_row_key(sheet: Sheet, row: u64, maxc: u64) -> str {
+    let buf = std.bytes.Bytes.new()
+    for c in 0..maxc + 1 {
+        buf.push_str(get_cell(sheet, row, c).raw)
+        buf.push_byte(0x1Fu8)
+    }
+    buf.to_str() ?? ""
+}
+
+/// Clears every duplicate row in the range, keeping the first occurrence.
+pub fn calc_remove_duplicates(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64) -> CalcBook {
+    if sheet_ix >= book.sheets.len() { return book.clone() }
+    let sheet = book.sheets[sheet_ix]
+    let (_, maxc) = sheet_extent(sheet)
+    let seen: Vec<str> = []
+    let drop_rows: Vec<u64> = []
+    for r in r0..r1 + 1 {
+        let key = sheet_row_key(sheet, r, maxc)
+        let trimmed = key.trim()
+        if trimmed.is_empty() { continue }
+        let mut_dup = false
+        for s in seen { if s == key { mut_dup = true } }
+        if mut_dup { drop_rows.push(r) } else { seen.push(key) }
+    }
+    let out = sheet.clone()
+    for r in drop_rows {
+        for c in 0..maxc + 1 { out = set_cell(out, r, c, "") }
+    }
+    let sheets = book.sheets.clone()
+    sheets[sheet_ix] = out.clone()
+    CalcBook { title: book.title.clone(), sheets, active: book.active }
+}
+
+/// Splits one column into several using a delimiter, in place.
+pub fn calc_text_to_columns(book: CalcBook, sheet_ix: u64, col: u64, delim: str, r0: u64, r1: u64) -> CalcBook {
+    if sheet_ix >= book.sheets.len() { return book.clone() }
+    let sheet = book.sheets[sheet_ix]
+    let out = sheet.clone()
+    for r in r0..r1 + 1 {
+        let raw = get_cell(sheet, r, col).raw.clone()
+        if raw.is_empty() { continue }
+        let parts = raw.split(delim)
+        for j in 0..parts.len() {
+            out = set_cell(out, r, col + j, parts[j].trim().clone())
+        }
+    }
+    let sheets = book.sheets.clone()
+    sheets[sheet_ix] = out.clone()
+    CalcBook { title: book.title.clone(), sheets, active: book.active }
+}
+
+pub struct PivotSpec {
+    pub key_col: u64 = 0
+    pub value_col: u64 = 1
+    pub agg: str = "sum"
+    pub row0: u64 = 1
+    pub row1: u64 = 20
+}
+
+/// Groups rows by `key_col` and aggregates `value_col` into a new summary sheet.
+pub fn pivot_summary(book: CalcBook, sheet_ix: u64, spec: PivotSpec) -> Sheet {
+    let keys: Vec<str> = []
+    let sums: Vec<f64> = []
+    let counts: Vec<u64> = []
+    if sheet_ix < book.sheets.len() {
+        let sheet = book.sheets[sheet_ix]
+        for r in spec.row0..spec.row1 + 1 {
+            let key = get_cell(sheet, r, spec.key_col).raw.clone()
+            if key.trim().is_empty() { continue }
+            let val_raw = get_cell(sheet, r, spec.value_col).raw.clone()
+            let val_clean = val_raw.trim().replace(",", "").replace("$", "")
+            let val = std.num.parse_f64(val_clean) catch { std.Malformed { .. } => 0.0 }
+            let found = false
+            for i in 0..keys.len() {
+                if keys[i] == key {
+                    sums[i] = sums[i] + val
+                    counts[i] = counts[i] + 1
+                    found = true
+                }
+            }
+            if !found {
+                keys.push(key)
+                sums.push(val)
+                counts.push(1)
+            }
+        }
+    }
+    let label = if spec.agg == "count" { "Count" } else if spec.agg == "avg" { "Average" } else { "Sum" }
+    let summary = Sheet { name: "Pivot" }
+    let cur = set_cell(summary, 0, 0, "Key")
+    let cur = set_cell(cur, 0, 1, label)
+    let cur = set_cell(cur, 0, 2, "Rows")
+    let out = cur
+    for i in 0..keys.len() {
+        let v = if spec.agg == "count" { counts[i].to_f64() } else if spec.agg == "avg" { if counts[i] > 0 { sums[i] / counts[i].to_f64() } else { 0.0 } } else { sums[i] }
+        out = set_cell(out, i + 1, 0, keys[i].clone())
+        out = set_cell(out, i + 1, 1, format_decimal(v, 2, true))
+        out = set_cell(out, i + 1, 2, "${counts[i]}")
+    }
+    out
+}
+
+pub fn calc_add_pivot_sheet(book: CalcBook, sheet_ix: u64, spec: PivotSpec) -> CalcBook {
+    let summary = pivot_summary(book, sheet_ix, spec)
+    let sheets = book.sheets.clone()
+    sheets.push(summary)
+    CalcBook { title: book.title.clone(), sheets, active: sheets.len() - 1 }
 }

@@ -1,0 +1,376 @@
+namespace office
+
+priv fn raw_at(cells: [Cell], row: u64, col: u64) -> str {
+    for i in 0..cells.len() {
+        if cells[i].row == row && cells[i].col == col { return cells[i].raw.clone() }
+    }
+    ""
+}
+
+/// Result of parsing an A1 range: inclusive bounds, single cells give `r0 == r1`.
+pub struct CellRange {
+    pub r0: u64 = 0
+    pub c0: u64 = 0
+    pub r1: u64 = 0
+    pub c1: u64 = 0
+}
+
+pub fn parse_range(raw: str) -> Option<CellRange> {
+    let text = raw.trim()
+    if text.is_empty() { return .None }
+    let parts = text.split(":")
+    if parts.len() > 2u64 { return .None }
+    if parse_cell_ref(parts[0].trim()) is .Some((ar, ac)) {
+        if parts.len() == 1u64 { return .Some(CellRange { r0: ar, c0: ac, r1: ar, c1: ac }) }
+        if parse_cell_ref(parts[1].trim()) is .Some((br, bc)) {
+            let r0 = if ar < br { ar } else { br }
+            let r1 = if ar < br { br } else { ar }
+            let c0 = if ac < bc { ac } else { bc }
+            let c1 = if ac < bc { bc } else { ac }
+            return .Some(CellRange { r0: r0, c0: c0, r1: r1, c1: c1 })
+        }
+    }
+    .None
+}
+
+pub fn range_contains(rng: CellRange, row: u64, col: u64) -> bool {
+    row >= rng.r0 && row <= rng.r1 && col >= rng.c0 && col <= rng.c1
+}
+
+/// True when `raw` satisfies a data-validation rule.
+pub fn dv_allows(dv: DataValidation, raw: str) -> bool {
+    let text = raw.trim()
+    if text.is_empty() { return true }
+    let kind = dv.kind.clone()
+    if kind == "list" {
+        let opts = dv.list.split(",")
+        for o in opts {
+            if o.trim() == text { return true }
+        }
+        return false
+    }
+    let n = if kind == "textLength" {
+        text.len().to_f64()
+    } else {
+        parse_rule_value(text.replace("$", "").replace(",", ""))
+    }
+    if n == 9.0e300 { return false }
+    if kind == "whole" && n >= 0.0 && n != n.to_u64().to_f64() { return false }
+    let lo = parse_rule_value(dv.v1.trim())
+    let hi = parse_rule_value(dv.v2.trim())
+    match dv.op {
+        "between" => n >= lo && n <= hi
+        "notBetween" => n < lo || n > hi
+        "gt" => n > lo
+        "lt" => n < lo
+        "ge" => n >= lo
+        "le" => n <= lo
+        "eq" => n == lo
+        "ne" => n != lo
+        _ => true
+    }
+}
+
+/// First validation message for the raw input of `(row, col)`, or `.None` when all rules pass.
+pub fn sheet_validation_error(sheet: Sheet, row: u64, col: u64, raw: str) -> Option<str> {
+    for i in 0..sheet.validations.len() {
+        let dv = sheet.validations[i].clone()
+        if parse_range(dv.range.clone()) is .Some(rng) {
+            if range_contains(rng, row, col) && !dv_allows(dv.clone(), raw) {
+                return .Some(validation_message(dv))
+            }
+        }
+    }
+    .None
+}
+
+pub fn validation_message(dv: DataValidation) -> str {
+    if dv.kind == "list" { return "Value must be one of: ${dv.list}" }
+    if dv.kind == "whole" { return "Value must be a whole number (${dv.op} ${dv.v1})." }
+    if dv.kind == "textLength" { return "Text length must be ${dv.op} ${dv.v1}." }
+    "Value must be a number (${dv.op} ${dv.v1})."
+}
+
+/// Adds or replaces the validation bound to `dv.range` on a sheet.
+pub fn calc_set_validation(book: CalcBook, sheet_ix: u64, dv: DataValidation) -> CalcBook {
+    let out = book.clone()
+    if sheet_ix >= out.sheets.len() { return out }
+    let kept: Vec<DataValidation> = []
+    for i in 0..out.sheets[sheet_ix].validations.len() {
+        let cur = out.sheets[sheet_ix].validations[i].clone()
+        if cur.range != dv.range { kept.push(cur) }
+    }
+    kept.push(dv.clone())
+    out.sheets[sheet_ix].validations = kept
+    out
+}
+
+pub fn calc_clear_validations(book: CalcBook, sheet_ix: u64) -> CalcBook {
+    let out = book.clone()
+    if sheet_ix >= out.sheets.len() { return out }
+    out.sheets[sheet_ix].validations = []
+    out
+}
+
+/// Groups (or ungroups when `level == 0`) rows `r0..=r1` and optionally collapses them.
+pub fn calc_row_outline(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64, level: u64, hidden: bool) -> CalcBook {
+    let out = book.clone()
+    if sheet_ix >= out.sheets.len() || r1 < r0 { return out }
+    let kept: Vec<RowOutline> = []
+    for i in 0..out.sheets[sheet_ix].outline.len() {
+        let cur = out.sheets[sheet_ix].outline[i].clone()
+        if cur.row < r0 || cur.row > r1 { kept.push(cur) }
+    }
+    if level > 0u64 {
+        for r in r0..(r1 + 1u64) {
+            kept.push(RowOutline { row: r, level: level, hidden: hidden })
+        }
+    }
+    out.sheets[sheet_ix].outline = kept
+    out
+}
+
+pub fn sheet_row_outline(outline: [RowOutline], row: u64) -> Option<RowOutline> {
+    for i in 0..outline.len() {
+        if outline[i].row == row { return .Some(outline[i].clone()) }
+    }
+    .None
+}
+
+/// Inserts a bold label + SUM row after each change of `group_col`, shifting later rows
+/// down. Rows must already be sorted by the grouping column, as Excel's Subtotal expects.
+pub fn calc_insert_subtotals(book: CalcBook, sheet_ix: u64, group_col: u64, value_col: u64, label: str) -> CalcBook {
+    let out = book.clone()
+    if sheet_ix >= out.sheets.len() { return out }
+    let sheet = out.sheets[sheet_ix].clone()
+    let (max_r, _max_c) = sheet_extent(sheet.clone())
+    if max_r < 2u64 { return out }
+    let last_data = max_r
+    let new_pos: Vec<u64> = []
+    let extra = 0u64
+    for r in 0..(max_r + 1u64) {
+        new_pos.push(r + extra)
+        if r >= 1u64 && group_ends_at(sheet, r, last_data, group_col) { extra = extra + 1u64 }
+    }
+    let cells: Vec<Cell> = []
+    for r in 0..(max_r + 1u64) {
+        let at = new_pos[r]
+        for c in sheet.cells {
+            if c.row == r && !c.raw.is_empty() {
+                cells.push(Cell { row: at, col: c.col, raw: c.raw.clone(), fmt: c.fmt.clone(), bold: c.bold, align: c.align.clone(), bg: c.bg.clone(), fg: c.fg.clone() })
+            }
+        }
+        if r >= 1u64 && group_ends_at(sheet, r, last_data, group_col) {
+            let key = raw_at(sheet.cells.view_of(), r, group_col)
+            let first = r
+            while first > 1u64 && raw_at(sheet.cells.view_of(), first - 1u64, group_col) == key { first = first - 1u64 }
+            let top = new_pos[first] + 1u64
+            let bottom = at + 1u64
+            let fml = "=SUM(${col_letters(value_col)}${top}:${col_letters(value_col)}${bottom})"
+            let caption = if label.is_empty() { "${key} Total" } else { "${label} ${key}" }
+            cells.push(Cell { row: at + 1u64, col: group_col, raw: caption, bold: true })
+            cells.push(Cell { row: at + 1u64, col: value_col, raw: fml, bold: true })
+        }
+    }
+    out.sheets[sheet_ix].cells = cells
+    out
+}
+
+priv fn group_ends_at(sheet: Sheet, row: u64, last_data: u64, group_col: u64) -> bool {
+    if row > last_data { return false }
+    if row == last_data { return true }
+    let cells = sheet.cells.view_of()
+    raw_at(cells, row + 1u64, group_col) != raw_at(cells, row, group_col)
+}
+
+/// One source range for Consolidate: a sheet index and an A1 range.
+pub struct ConsolidateSource {
+    pub sheet_ix: u64 = 0
+    pub range: str = ""
+}
+
+/// Consolidate: sums `value_col` per `label_col` across the source ranges and writes the
+/// labels and totals into the destination sheet, replacing its current cells.
+pub fn calc_consolidate(book: CalcBook, dest_ix: u64, sources: Vec<ConsolidateSource>, label_col: u64, value_col: u64) -> CalcBook {
+    let out = book.clone()
+    if dest_ix >= out.sheets.len() { return out }
+    let keys: Vec<str> = []
+    let sums: Vec<f64> = []
+    for si in 0..sources.len() {
+        let src = sources[si].clone()
+        if src.sheet_ix >= out.sheets.len() { continue }
+        let rng = parse_range(src.range.clone()) ?? CellRange {}
+        for r in rng.r0..(rng.r1 + 1u64) {
+            let label = raw_at(out.sheets[src.sheet_ix].cells.view_of(), r, label_col).trim()
+            if label.is_empty() { continue }
+            let v = eval_cell(out, src.sheet_ix, r, value_col)
+            if v.kind != 0u64 { continue }
+            let at = find_label(keys, label)
+            if at is .Some(ix) { sums[ix] = sums[ix] + v.n }
+            else { keys.push(label.clone()); sums.push(v.n) }
+        }
+    }
+    let cells: Vec<Cell> = []
+    for i in 0..keys.len() {
+        cells.push(Cell { row: i, col: 0u64, raw: keys[i].clone(), bold: true })
+        cells.push(Cell { row: i, col: 1u64, raw: format_decimal(sums[i], 8, true) })
+    }
+    out.sheets[dest_ix].cells = cells
+    out
+}
+
+fn find_label(keys: Vec<str>, label: str) -> Option<u64> {
+    for i in 0..keys.len() {
+        if keys[i] == label { return .Some(i) }
+    }
+    .None
+}
+
+/// Flash Fill: picks the first candidate transform that reproduces every sample pair, then
+/// applies it to `input`. Candidates: first word, last word, upper, lower, initials,
+/// digits only, text before (`@`, `.`, `,`, `-`), text after the same delimiters.
+pub fn flash_fill_value(input: str, samples: Vec<(str, str)>) -> Option<str> {
+    if samples.len() == 0u64 { return .None }
+    let names: [str; 12] = ["first_word", "last_word", "upper", "lower", "initials", "digits", "before_at", "after_at", "before_dot", "after_dot", "before_dash", "after_dash"]
+    for ni in 0..names.len() {
+        let mode = names[ni].clone()
+        let ok = false
+        let total = samples.len()
+        for si in 0..total {
+            let src_txt = samples[si].0
+            let want_txt = samples[si].1
+            if flash_fill_apply(mode, src_txt) != want_txt { break }
+            if si + 1u64 == total { ok = true }
+        }
+        if ok { return .Some(flash_fill_apply(mode, input)) }
+    }
+    .None
+}
+
+pub fn flash_fill_apply(mode: str, input: str) -> str {
+    let text = input.trim()
+    if mode == "upper" { return std.text.upper(text) }
+    if mode == "lower" { return std.text.lower(text) }
+    if mode == "first_word" { return word_at(text.clone(), 0u64, false) }
+    if mode == "last_word" { return word_at(text.clone(), 0u64, true) }
+    if mode == "initials" {
+        let words = text.split(" ")
+        let out = ""
+        for w in words {
+            if !w.trim().is_empty() { out = "${out}${w.trim()[0..1]}" }
+        }
+        return out
+    }
+    if mode == "digits" {
+        let out = ""
+        for i in 0..text.len() {
+            let ch = text[i..i + 1]
+            let b = ch.byte(0)
+            if b >= 48u8 && b <= 57u8 { out = "${out}${ch}" }
+        }
+        return out
+    }
+    if mode == "before_at" { return before_char(text.clone(), "@") }
+    if mode == "after_at" { return after_char(text.clone(), "@") }
+    if mode == "before_dot" { return before_char(text.clone(), ".") }
+    if mode == "after_dot" { return after_char(text.clone(), ".") }
+    if mode == "before_dash" { return before_char(text.clone(), "-") }
+    if mode == "after_dash" { return after_char(text.clone(), "-") }
+    text.clone()
+}
+
+fn word_at(text: str, _unused: u64, last: bool) -> str {
+    let words = text.split(" ")
+    let clean: Vec<str> = []
+    for w in words {
+        if !w.trim().is_empty() { clean.push(w.trim().clone()) }
+    }
+    if clean.len() == 0u64 { return "" }
+    if last { return clean[clean.len() - 1u64].clone() }
+    clean[0].clone()
+}
+
+fn before_char(text: str, ch: str) -> str {
+    for i in 0..text.len() {
+        if text[i..i + 1] == ch { return text[0..i].clone() }
+    }
+    text.clone()
+}
+
+fn after_char(text: str, ch: str) -> str {
+    for i in 0..text.len() {
+        if text[i..i + 1] == ch { return text[i + 1u64..text.len()].clone() }
+    }
+    text.clone()
+}
+
+/// Flash Fill a column: takes the first `sample_rows` filled cells of `src_col`/`dst_col`
+/// as training pairs and fills the remaining rows of `dst_col` down to `r1`.
+pub fn calc_flash_fill(book: CalcBook, sheet_ix: u64, src_col: u64, dst_col: u64, r0: u64, r1: u64, sample_rows: u64) -> CalcBook {
+    let out = book.clone()
+    if sheet_ix >= out.sheets.len() || sample_rows == 0u64 { return out }
+    let samples: Vec<(str, str)> = []
+    for r in r0..(r0 + sample_rows) {
+        let a = raw_at(out.sheets[sheet_ix].cells.view_of(), r, src_col)
+        let b = raw_at(out.sheets[sheet_ix].cells.view_of(), r, dst_col)
+        if !a.trim().is_empty() && !b.trim().is_empty() { samples.push((a, b)) }
+    }
+    if samples.len() == 0u64 { return out }
+    for r in (r0 + sample_rows)..(r1 + 1u64) {
+        let a = raw_at(out.sheets[sheet_ix].cells.view_of(), r, src_col)
+        if a.trim().is_empty() { continue }
+        if flash_fill_value(a, samples.clone()) is .Some(v) {
+            let updated = set_cell(out.sheets[sheet_ix].clone(), r, dst_col, v)
+            out.sheets[sheet_ix] = updated
+        }
+    }
+    out
+}
+
+/// One-variable What-If: evaluates `result` for each candidate value written into `input`.
+pub fn calc_what_if(book: CalcBook, sheet_ix: u64, input_row: u64, input_col: u64, values: Vec<f64>, result_row: u64, result_col: u64) -> Vec<f64> {
+    let out: Vec<f64> = []
+    for i in 0..values.len() {
+        let trial = calc_set_cell(book, sheet_ix, input_row, input_col, format_decimal(values[i], 8, true))
+        let v = eval_cell(trial, sheet_ix, result_row, result_col)
+        out.push(if v.kind == 0u64 { v.n } else { 0.0 })
+    }
+    out
+}
+
+/// Goal Seek: finds the input value that drives a result cell to `target` with a secant
+/// search. Returns `.None` when the cell does not respond to the input.
+pub fn calc_goal_seek(book: CalcBook, sheet_ix: u64, input_row: u64, input_col: u64, result_row: u64, result_col: u64, target: f64) -> Option<f64> {
+    let x0 = parse_rule_value(get_cell(book.sheets[sheet_ix], input_row, input_col).raw.trim())
+    let start = if x0 == 9.0e300 { 0.0 } else { x0 }
+    let x1 = start + 1.0
+    let y0 = goal_seek_eval(book, sheet_ix, input_row, input_col, result_row, result_col, start) - target
+    let y1 = goal_seek_eval(book, sheet_ix, input_row, input_col, result_row, result_col, x1) - target
+    if y0 == 0.0 { return .Some(start) }
+    if y1 == 0.0 { return .Some(x1) }
+    if y1 == y0 { return .None }
+    let a = start
+    let b = x1
+    let fa = y0
+    let fb = y1
+    let it = 0u64
+    while it < 40u64 {
+        let slope = (fb - fa) / (b - a)
+        if slope == 0.0 { return .None }
+        let next = b - fb / slope
+        let fnext = goal_seek_eval(book, sheet_ix, input_row, input_col, result_row, result_col, next) - target
+        if fnext > -0.000001 && fnext < 0.000001 { return .Some(next) }
+        a = b
+        b = next
+        fa = fb
+        fb = fnext
+        it = it + 1u64
+    }
+    .None
+}
+
+priv fn goal_seek_eval(book: CalcBook, sheet_ix: u64, input_row: u64, input_col: u64, result_row: u64, result_col: u64, x: f64) -> f64 {
+    let trial = calc_set_cell(book, sheet_ix, input_row, input_col, format_decimal(x, 8, true))
+    let v = eval_cell(trial, sheet_ix, result_row, result_col)
+    if v.kind == 0u64 { v.n } else { 0.0 }
+}

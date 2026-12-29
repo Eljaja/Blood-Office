@@ -16,6 +16,24 @@ fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
         lbl(mut v, s.status, theme_muted(s.dark_mode), 11.0)
         vsep(mut v, s.dark_mode, "sb-sep0")
         lbl(mut v, active_file_label(s), theme_muted(s.dark_mode), 11.0)
+        if s.active == TAB_WRITER {
+            vsep(mut v, s.dark_mode, "sb-sep-w")
+            let total_pages = if s.writer.paragraphs.len() == 0 { 1 } else { (s.writer.paragraphs.len() + 27) / 28 }
+            let cur_page = s.w_sel / 28 + 1
+            let tc_lbl = if s.track_changes { "On" } else { "Off" }
+            lbl(mut v, "Page ${cur_page} of ${total_pages}  •  ${word_count(s.writer)} words  •  ${char_count(s.writer)} chars  •  Track changes: ${tc_lbl}", theme_muted(s.dark_mode), 11.0)
+        }
+        if s.active == TAB_CALC {
+            vsep(mut v, s.dark_mode, "sb-sep-c")
+            let (c_sum, c_avg, c_cnt) = sheet_numeric_stats(s.calc, s.calc.active)
+            lbl(mut v, "Ready  •  Sum ${format_decimal(c_sum, 2, true)}  •  Avg ${format_decimal(c_avg, 2, true)}  •  Count ${c_cnt}  •  ${s.calc.sheets[s.calc.active].name}", theme_muted(s.dark_mode), 11.0)
+        }
+        vsep(mut v, s.dark_mode, "sb-sep-z")
+        sec_btn(mut v, s.dark_mode, "sb-zout", "−", .ZoomOut)
+        lbl(mut v, "${s.zoom}%", theme_muted(s.dark_mode), 11.0)
+        sec_btn(mut v, s.dark_mode, "sb-zin", "+", .ZoomIn)
+        sec_btn(mut v, s.dark_mode, "sb-zfitw", "Fit W", .ZoomFitWidth(v.vp().w.to_u64()))
+        sec_btn(mut v, s.dark_mode, "sb-zfitp", "Fit P", .ZoomFitPage(v.vp().w.to_u64(), v.vp().h.to_u64()))
         vsep(mut v, s.dark_mode, "sb-sep")
         lbl(mut v, "v${app_version()}", theme_muted(s.dark_mode), 11.0)
     }
@@ -26,23 +44,28 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
         bg: .Some(ucol(theme_chrome(s.dark_mode)))
         border_w: 1.0
         border: .Some(ucol(theme_border(s.dark_mode)))
-        pad: ui.Insets.xy(12.0, 6.0)
+        pad: ui.Insets.xy(10.0, 5.0)
     })
-    v.row("top-chrome", ui.Box { w: .Fill, h: .Fixed(44.0), gap: 8.0, align: .Center, style: bar }) { mut v =>
+    v.row("top-chrome", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 6.0, align: .Center, style: bar }) { mut v =>
+        let mark = v.style(ui.Style { bg: .Some(ucol(theme_accent())), radius: 6.0 })
+        v.rect("app-mark", ui.Box { w: .Fixed(18.0), h: .Fixed(18.0), style: mark })
         tool_btn(mut v, s.dark_mode, "tab-writer", "Writer", s.active == TAB_WRITER, .SwitchApp(TAB_WRITER))
         tool_btn(mut v, s.dark_mode, "tab-calc", "Calc", s.active == TAB_CALC, .SwitchApp(TAB_CALC))
         tool_btn(mut v, s.dark_mode, "tab-slides", "Slides", s.active == TAB_SLIDES, .SwitchApp(TAB_SLIDES))
-        vsep(mut v, s.dark_mode, "top-sep2")
-        sec_btn(mut v, s.dark_mode, "tb-new", "+ New", .OpenModal("new"))
-        sec_btn(mut v, s.dark_mode, "tb-open", "Open", .OpenDialog)
-        sec_btn(mut v, s.dark_mode, "tb-save", "Save", .Save)
-        let exp_label = if s.active == TAB_WRITER { "Export PDF" } else if s.active == TAB_CALC { "Export CSV" } else { "Export PPTX" }
-        prim_btn(mut v, "tb-export", exp_label, .ExportPrimary)
-        sec_btn(mut v, s.dark_mode, "tb-theme", if s.dark_mode { "Light" } else { "Dark" }, .ToggleDarkMode)
-        vsep(mut v, s.dark_mode, "top-sep3")
+        vsep(mut v, s.dark_mode, "top-sep1")
+        if s.active == TAB_WRITER {
+            draw_doc_tabs_inline(mut v, s)
+        } else {
+            lbl(mut v, active_file_label(s), theme_muted(s.dark_mode), 11.0)
+        }
+        v.rect("top-spacer", ui.Box { w: .Fill, h: .Fixed(1.0) })
         sec_btn(mut v, s.dark_mode, "tb-undo", "↶", .Undo)
         sec_btn(mut v, s.dark_mode, "tb-redo", "↷", .Redo)
+        sec_btn(mut v, s.dark_mode, "tb-theme", if s.dark_mode { "Light" } else { "Dark" }, .ToggleDarkMode)
         tool_btn(mut v, s.dark_mode, "tb-help", "ⓘ", s.help_open, .ToggleHelpMenu)
+        vsep(mut v, s.dark_mode, "top-sep3")
+        sec_btn(mut v, s.dark_mode, "win-max", "⛶", .WinMaximize)
+        sec_btn(mut v, s.dark_mode, "win-close", "✕", .WinClose)
     }
 }
 
@@ -74,6 +97,7 @@ fn draw_help_dropdown(mut v: ui.View<Msg>, s: State) {
             v.button_styled("hm-docs", "📖  Product docs", item_st, .OpenUrl("https://saboorsarem.github.io/Blood-Office/"))
             v.button_styled("hm-issue", "💬  Report an issue", item_st, .OpenUrl("https://github.com"))
             v.button_styled("hm-feat", "💡  Request a feature", item_st, .OpenUrl("https://github.com"))
+            v.button_styled("hm-skill", "🤖  Install Agent Skill", item_st, .OpenModal("skill"))
             v.rect("hm-sep", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border(s.dark_mode))) }) })
             v.button_styled("hm-upd", "↻  Check for updates", item_st, .CheckUpdates)
             v.button_styled("hm-about", "ⓘ  About Blood Office", item_st, .OpenModal("about"))
@@ -128,6 +152,50 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                     prim_btn(mut v, "ab-close", "Close", .CloseModal)
                     sec_btn(mut v, s.dark_mode, "ab-samples", "Load Sample Doc", .NewSample)
                 }
+            } else if s.modal == "skill" {
+                lbl_b(mut v, "Install Agent Skill", theme_text(s.dark_mode), 20.0)
+                lbl(mut v, "Give AI coding agents a skill that knows every Blood Office CLI command, MCP tool, and file format. Writes SKILL.md into your home folder as ~/.claude/skills/blood-office/ or ~/.cursor/skills/blood-office/.", theme_muted(s.dark_mode), 12.0)
+                v.row("sk-btns", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "sk-claude", "Install for Claude Code", .InstallAgentSkill("claude"))
+                    prim_btn(mut v, "sk-cursor", "Install for Cursor", .InstallAgentSkill("cursor"))
+                }
+                lbl(mut v, s.status, theme_muted(s.dark_mode), 11.5)
+                v.row("sk-close-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "sk-close", "Close", .CloseModal)
+                }
+            } else if s.modal == "mailings" {
+                lbl_b(mut v, "Mail Merge Preview", theme_text(s.dark_mode), 20.0)
+                lbl(mut v, "Point at a recipients CSV; the document's {Field} placeholders are filled per record.", theme_muted(s.dark_mode), 12.0)
+                let mm_fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+                let mm_fsid = v.style(mm_fst)
+                let mm_spec = ui.FieldSpec { style: mm_fsid, font: .Some(mm_fst.font) }
+                v.field("mm-path", "CSV path", s.mm_path, mm_spec, { move t => .MMPathInput(t) })
+                v.row("mm-actions", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "mm-load", "Load CSV", .MMLoad)
+                }
+                if s.mm_records.len() >= 2 {
+                    let rec_n = s.mm_records.len() - 1
+                    lbl(mut v, "Record ${s.mm_rec + 1} of ${rec_n}", theme_muted(s.dark_mode), 11.5)
+                    v.row("mm-nav", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                        sec_btn(mut v, s.dark_mode, "mm-prev", "← Previous", .MMPrev)
+                        sec_btn(mut v, s.dark_mode, "mm-next", "Next →", .MMNext)
+                    }
+                    let mm_fields = s.mm_records[0].clone()
+                    let mm_values = s.mm_records[s.mm_rec + 1].clone()
+                    let mm_merged = writer_merge_template(s.writer, mm_fields, mm_values)
+                    let mm_shown: u64 = 0
+                    for pi in 0..mm_merged.paragraphs.len() {
+                        if mm_shown >= 6 { break }
+                        let pv = mm_merged.paragraphs[pi]
+                        if para_is_table(pv) { continue }
+                        if pv.text.trim().is_empty() { continue }
+                        lbl(mut v, pv.text, theme_text(s.dark_mode), 11.5)
+                        mm_shown += 1
+                    }
+                }
+                v.row("mm-close-row", ui.Box { w: .Fill, gap: 8.0, align: .Center }) { mut v =>
+                    sec_btn(mut v, s.dark_mode, "mm-close", "Close", .CloseModal)
+                }
             } else if s.modal == "new" {
                 lbl_b(mut v, "Create New Document", theme_text(s.dark_mode), 20.0)
                 lbl(mut v, "Start fresh or load a rich starter template in the current studio.", theme_muted(s.dark_mode), 12.0)
@@ -168,6 +236,28 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                     sec_btn(mut v, s.dark_mode, "rule-clear", "Clear Column Rules", .RuleClear)
                     sec_btn(mut v, s.dark_mode, "rule-cancel", "Cancel", .CloseModal)
                 }
+            } else if s.modal == "whatif" {
+                lbl_b(mut v, "What-If Goal Seek", theme_text(s.dark_mode), 18.0)
+                lbl(mut v, "Adjust ${cell_ref(s.c_row, s.c_col)} until ${cell_ref(s.c_row, s.c_col + 1)} reaches the target.", theme_muted(s.dark_mode), 12.0)
+                let wf = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
+                let wsid = v.style(wf)
+                let wspec = ui.FieldSpec { style: wsid, font: .Some(wf.font) }
+                v.field("whatif-target", "Target value", s.whatif_buf, wspec, { move t3 => .WhatIfInput(t3) })
+                let base = parse_rule_value(get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw.trim())
+                if base != 9.0e300 {
+                    let vals: Vec<f64> = [base * 0.8, base, base * 1.2]
+                    let proj = calc_what_if(s.calc.clone(), s.calc.active, s.c_row, s.c_col, vals, s.c_row, s.c_col + 1u64)
+                    let strip = ""
+                    for pi in 0..proj.len() {
+                        let pct = if pi == 0u64 { "-20%" } else if pi == 1u64 { "now" } else { "+20%" }
+                        strip = "${strip}  ${pct} → ${format_decimal(proj[pi], 2, true)}"
+                    }
+                    lbl(mut v, "Preview:${strip}", theme_muted(s.dark_mode), 11.5)
+                }
+                v.row("whatif-btns", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "whatif-ok", "Solve", .WhatIfCommit)
+                    sec_btn(mut v, s.dark_mode, "whatif-cancel", "Cancel", .CloseModal)
+                }
             } else if s.modal == "rename_sheet" {
                 lbl_b(mut v, "Rename Sheet", theme_text(s.dark_mode), 18.0)
                 let rf = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
@@ -192,16 +282,20 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     v.stack("app-stack", ui.Box { w: .Fill, h: .Fill }) { mut v =>
         v.col("app-main", ui.Box { w: .Fill, h: .Fill, style: root_bg }) { mut v =>
             draw_top_chrome(mut v, s)
-            draw_status_bar(mut v, s)
             if s.active == TAB_WRITER { draw_writer(s, mut v) }
             else if s.active == TAB_CALC { draw_calc(s, mut v) }
             else { draw_slides(s, mut v) }
+            draw_status_bar(mut v, s)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true }, .Save)
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true, shift: true }, .SaveAs)
             v.key(ui.KeyIn.Char { ch: 'o' }, ui.Mods { cmd: true }, .OpenDialog)
             v.key(ui.KeyIn.Char { ch: 'n' }, ui.Mods { cmd: true }, .OpenModal("new"))
             v.key(ui.KeyIn.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
             v.key(ui.KeyIn.Char { ch: 'y' }, ui.Mods { cmd: true }, .Redo)
+            v.key(ui.KeyIn.Char { ch: '+' }, ui.Mods { cmd: true }, .ZoomIn)
+            v.key(ui.KeyIn.Char { ch: '=' }, ui.Mods { cmd: true }, .ZoomIn)
+            v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
+            v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods { cmd: true }, .ZoomReset)
             v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar)
             v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
             if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
@@ -215,9 +309,12 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.Fs, ui.desktop.Host, WindowIcon } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, WindowIcon } {
     set_window_dark_mode(s.dark_mode)
     match move msg {
+        .WinClose => { cmds.quit() }
+        .ShapeAddPicture => { add_picture_dialog(mut s) }
+        .WinMaximize => { cmds.fullscreen() }
         .OpenDialog => handle_file_action(mut s, FileAction.Open)
         .Save => {
             let p = active_path(s)
@@ -248,6 +345,51 @@ pub fn on(mut s: State, move msg: Msg, mut _cmds: ui.Cmds<Msg>) needs { std.sys.
                 ui.desktop.Error.Failed { .. } => { s.status = "Could not open a browser — the link is on the GitHub repo page." }
             }
         }
+        .InstallAgentSkill(target) => {
+            let home = std.sys.Env.var("USERPROFILE") ?? ""
+            if home.is_empty() {
+                s.status = "Could not find your home folder — set the USERPROFILE environment variable and try again."
+            } else {
+                let dir = "${home}/.${target}/skills/blood-office"
+                try {
+                    std.sys.Fs.make_dir_all(dir)?
+                    std.sys.write_text("${dir}/SKILL.md", agent_skill_md())?
+                    s.status = "Agent skill installed to ${dir}/SKILL.md"
+                } catch {
+                    std.sys.IoError { .. } => { s.status = "Could not write the skill file — check folder permissions and try again." }
+                }
+            }
+            s.help_open = false
+            s.modal = ""
+        }
+        .MMLoad => {
+            let mm_path = s.mm_path.trim()
+            if mm_path.is_empty() {
+                s.status = "Enter the path to a recipients CSV first."
+            } else {
+                try {
+                    let raw_csv = std.sys.Fs.read(mm_path)?
+                    let bad_utf8 = false
+                    let txt = std.text.from_utf8(raw_csv) catch { std.Malformed { .. } => { bad_utf8 = true; "" } }
+                    let rows = parse_csv_rows(txt, ',')
+                    if bad_utf8 {
+                        s.status = "The CSV is not valid UTF-8."
+                    } else if rows.len() < 2 {
+                        s.status = "CSV needs a header row and at least one record."
+                    } else {
+                        s.mm_records = rows
+                        s.mm_rec = 0
+                        s.status = "Loaded ${s.mm_records.len() - 1} mail-merge record(s)."
+                    }
+                } catch {
+                    std.sys.IoError { .. } => { s.status = "Could not read the CSV — check the path and try again." }
+                }
+            }
+        }
+        .WNewLine => {
+            apply_ui_msg(mut s, .WNewLine)
+            cmds.focus(writer_edit_id(s.w_sel))
+        }
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }
 }
@@ -257,6 +399,7 @@ fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.En
     st.presenting = present_mode
     let args = std.os.args()
     for a in args { if a == "--headless-render" { st.headless = true } }
+    for a in args { if a == "--demo-slides" { st.slides = deck_showcase() } }
     if std.sys.Env.var("BLOOD_OFFICE_ABOUT") is .Some(_) { st.modal = "about" }
     st
 }
@@ -265,8 +408,8 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
     install_window_icon()
     ui.app.run(
         "Blood Office",
-        1440.0,
-        900.0,
+        1240.0,
+        720.0,
         start_state(initial_tab, present_mode),
         draw,
         { (mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) -> () => on(mut s, move msg, mut cmds) }

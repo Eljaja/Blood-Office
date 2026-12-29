@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![릴리스](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![다운로드 수](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![라이선스: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![프로젝트 사이트](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![릴리스](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![다운로드 수](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![라이선스: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![프로젝트 사이트](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **[Blood](https://github.com/anomalyco/blood) 프로그래밍 언어로 작성된 네이티브 데스크톱 오피스 스위트 — Writer, Calc, Slides.**
 
@@ -20,12 +20,12 @@
 [**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [**한국어**](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="X에서 팔로우하기"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="X에서 팔로우하기"></a>
 </p>
 
 Blood Office는 Blood 고유의 `ui` / `ui.app` / `ui.desktop` 패키지 위에서 세 개의 완전한 문서 스튜디오를 GPU 가속 창 하나 안에서 실행합니다(Windows에서는 Win32 + Direct3D 12 + DirectWrite). 문서 모델, 스프레드시트 수식 엔진, OpenXML 코덱, CSV/Markdown 지원, PDF 1.4 작성기는 모두 순수한 Blood 소스 파일입니다. Electron도 브라우저 엔진도 없고, 앱 안에 C#이나 Python 런타임도 없습니다.
 
-> **언어 상태:** Blood는 프리알파 단계입니다. Blood Office는 `package.blood`와 `package.lock`에서 컴파일러와 패키지를 **`0.0.22`**로 고정합니다.
+> **언어 상태:** Blood는 프리알파 단계입니다. Blood Office는 `package.blood`와 `package.lock`에서 컴파일러와 패키지를 **`0.0.26`**로 고정합니다.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office는 Blood 고유의 `ui` / `ui.app` / `ui.desktop` 패키지 위에�
 - [문서](#문서)
 - [범위 및 제한 사항](#범위-및-제한-사항)
 - [기여하기](#기여하기)
+- [Star History](#star-history)
 - [라이선스 및 크레딧](#라이선스-및-크레딧)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## 소스에서 빌드하기
 
-Blood의 패키지 관리자는 `anomalyco/blood`의 `v0.0.22` 태그에서 `ui`, `ui.app`, `ui.desktop`, `zip`, `xml`을 가져옵니다(`source: .Blood`, `package.lock`에 고정). `pdf`는 내보낸 PDF를 교차 검증하는 테스트 전용 의존성입니다.
+Blood의 패키지 관리자는 `anomalyco/blood`의 `v0.0.26` 태그에서 `ui`, `ui.app`, `ui.desktop`, `zip`, `xml`을 가져옵니다(`source: .Blood`, `package.lock`에 고정). `pdf`는 내보낸 PDF를 교차 검증하는 테스트 전용 의존성입니다.
 
 ### Windows — Visual Studio C++ Build Tools(표준 방식)
 
@@ -281,10 +282,20 @@ Blood Office는 상당한 규모의 네이티브 애플리케이션이지 기능
 
 이슈와 풀 리퀘스트를 환영합니다. [CONTRIBUTING.md](../../CONTRIBUTING.md)부터 시작하고, 버그 보고와 기능 요청에는 이슈 폼을 사용하며, 풀 리퀘스트를 열기 전에 거기에 나열된 품질 게이트를 실행하세요. 보안 문제는 [SECURITY.md](../../SECURITY.md)를 따라야 합니다.
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## 라이선스 및 크레딧
 
 [MIT 라이선스](../../LICENSE).
 
-[Blood](https://github.com/anomalyco/blood) 언어 생태계를 위해 만들어졌습니다(Blood는 MIT 라이선스, `anomalyco/blood`, 컴파일러와 패키지 `v0.0.22`). Blood의 공식 `ui`, `ui.app`, `ui.desktop`, `zip`, `xml` 런타임 패키지와 테스트 검증용 `pdf` 패키지를 사용합니다.
+[Blood](https://github.com/anomalyco/blood) 언어 생태계를 위해 만들어졌습니다(Blood는 MIT 라이선스, `anomalyco/blood`, 컴파일러와 패키지 `v0.0.26`). Blood의 공식 `ui`, `ui.app`, `ui.desktop`, `zip`, `xml` 런타임 패키지와 테스트 검증용 `pdf` 패키지를 사용합니다.

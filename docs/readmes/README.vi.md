@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Phát hành](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Lượt tải xuống](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Giấy phép: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Trang dự án](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Phát hành](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Lượt tải xuống](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Giấy phép: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Trang dự án](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Một bộ ứng dụng văn phòng desktop native — Writer, Calc, và Slides — được viết bằng ngôn ngữ lập trình [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,12 +20,12 @@
 [**English**](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [**Tiếng Việt**](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Theo dõi chúng tôi trên X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Theo dõi chúng tôi trên X"></a>
 </p>
 
 Blood Office chạy ba studio tài liệu đầy đủ trong cùng một cửa sổ được gia tốc bằng GPU, trên các gói `ui` / `ui.app` / `ui.desktop` riêng của Blood (Win32 + Direct3D 12 + DirectWrite trên Windows). Mô hình tài liệu, engine công thức bảng tính, các bộ codec OpenXML, hỗ trợ CSV/Markdown và trình ghi PDF 1.4 đều là những tệp nguồn Blood thuần túy — không có Electron, không có engine trình duyệt, không có runtime C# hay Python trong ứng dụng.
 
-> **Trạng thái ngôn ngữ:** Blood vẫn ở giai đoạn pre-alpha. Blood Office ghim trình biên dịch và các gói ở **`0.0.22`** trong `package.blood` và `package.lock`.
+> **Trạng thái ngôn ngữ:** Blood vẫn ở giai đoạn pre-alpha. Blood Office ghim trình biên dịch và các gói ở **`0.0.26`** trong `package.blood` và `package.lock`.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office chạy ba studio tài liệu đầy đủ trong cùng một cửa s
 - [Tài liệu](#tài-liệu)
 - [Phạm vi và giới hạn](#phạm-vi-và-giới-hạn)
 - [Đóng góp](#đóng-góp)
+- [Star History](#star-history)
 - [Giấy phép và ghi nhận](#giấy-phép-và-ghi-nhận)
 
 ---
@@ -134,7 +135,7 @@ Mã thoát: `0` thành công, `1` lỗi chuyển đổi hay I/O, `2` cách dùng
 
 ## Xây dựng từ mã nguồn
 
-Trình quản lý gói của Blood tải `ui`, `ui.app`, `ui.desktop`, `zip` và `xml` từ `anomalyco/blood` tại tag `v0.0.22` (`source: .Blood`, được khoá trong `package.lock`). `pdf` là phần phụ thuộc chỉ dùng cho kiểm thử, được dùng để đối chiếu chéo các PDF đã xuất.
+Trình quản lý gói của Blood tải `ui`, `ui.app`, `ui.desktop`, `zip` và `xml` từ `anomalyco/blood` tại tag `v0.0.26` (`source: .Blood`, được khoá trong `package.lock`). `pdf` là phần phụ thuộc chỉ dùng cho kiểm thử, được dùng để đối chiếu chéo các PDF đã xuất.
 
 ### Windows — Visual Studio C++ Build Tools (quy trình chuẩn)
 
@@ -281,10 +282,20 @@ Blood Office là một ứng dụng native đồ sộ, không phải bản sao M
 
 Issue và pull request đều được hoan nghênh. Hãy bắt đầu với [CONTRIBUTING.md](../../CONTRIBUTING.md), dùng các biểu mẫu issue cho báo cáo lỗi và yêu cầu tính năng, và chạy các cổng chất lượng được liệt kê ở đó trước khi mở pull request. Vấn đề bảo mật cần tuân theo [SECURITY.md](../../SECURITY.md).
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## Giấy phép và ghi nhận
 
 [Giấy phép MIT](../../LICENSE).
 
-Được xây dựng cho hệ sinh thái ngôn ngữ [Blood](https://github.com/anomalyco/blood) (Blood theo giấy phép MIT, `anomalyco/blood`, trình biên dịch và các gói `v0.0.22`). Sử dụng các gói runtime chính thức của Blood gồm `ui`, `ui.app`, `ui.desktop`, `zip` và `xml`, cùng gói `pdf` để xác minh kiểm thử.
+Được xây dựng cho hệ sinh thái ngôn ngữ [Blood](https://github.com/anomalyco/blood) (Blood theo giấy phép MIT, `anomalyco/blood`, trình biên dịch và các gói `v0.0.26`). Sử dụng các gói runtime chính thức của Blood gồm `ui`, `ui.app`, `ui.desktop`, `zip` và `xml`, cùng gói `pdf` để xác minh kiểm thử.

@@ -26,6 +26,8 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 
 "Model-level roundtrip" means every property the Blood Office document model stores survives export followed by import. Properties the model does not represent (see the per-studio tables) are not preserved.
 
+**Byte-preserving DOCX re-save (v0.5.0+):** when a `.docx` is opened, `WriterDoc` retains the source package (`src_zip`, `src_prefix`, `src_suffix`) and each paragraph retains its source XML block (`orig_xml`) plus a fingerprint of the modelled fields (`orig_key`). Re-saving copies every untouched package part with its original compressed bytes and reuses the original `word/document.xml` block for paragraphs whose fingerprint still matches; only edited or inserted paragraphs are regenerated. Unmodelled body-level elements outside the block spans (for example bookmarks between paragraphs) are preserved only while the surrounding block is unchanged.
+
 ---
 
 ## 2. Writer
@@ -37,18 +39,23 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 | Paragraph text, line breaks | Yes | Yes | Yes | `<w:br/>` and multiline text are preserved |
 | Paragraph styles | Partial | Yes | Yes | Normal, Title, Subtitle, Heading 1–3, Quote, Code; unknown style names map to Normal |
 | Bold / italic / underline | Partial | Yes | Yes | Paragraph-level; mixed inline runs in external files are flattened on import |
+| Strikethrough, subscript/superscript, highlight | Yes | Yes | No | `w:strike`, `w:vertAlign`, `w:shd` fill; PDF renderer approximates sub/sup by a smaller size |
+| Font family | Yes | Yes | No | `w:rFonts` ascii/hAnsi; PDF uses the built-in Helvetica/Courier faces |
+| Indents and line spacing | Yes | Yes | No | `w:ind` left/right/firstLine in twips and `w:spacing` line (240 = single) in twips |
 | Font size | Yes | Yes | Yes | Stored in points |
 | Text color | Yes | Yes | Yes | Hex RGB; PDF writes exact RGB values via the `rg` operator |
 | Alignment | Yes | Yes | Yes | Left, center, right, justify |
 | Bullet and numbered lists | Yes | Yes | Partial | PDF renders list markers as text; OOXML uses `numbering.xml` (`numId` 1 = bullet, 2 = decimal) |
 | Document title / author | Yes | Yes | No | Written to `docProps/core.xml`; PDF output carries no document-info dictionary |
-| Tables | Partial | No | No | Cell paragraphs are imported as separate paragraphs; table structure is not reconstructed |
+| Tables | Partial | Yes | Yes | Rows, columns, header and cell bold/alignment export as real `<w:tbl>`; imported tables keep cell text and bold/alignment (inline formatting inside cells is flattened) |
 | Images, shapes, charts | No | No | No | — |
-| Headers, footers, footnotes, fields | No | No | No | — |
-| Comments, tracked changes | No | No | No | — |
+| Headers and footers | Yes | Yes | No | `header1.xml` / `footer1.xml` parts with `w:headerReference` / `w:footerReference` |
+| Footnotes, fields | No | No | No | — |
+| Tracked changes | Yes | Yes | No | `w:ins` / `w:del` revisions map to `WPara.rev`; accept/reject consolidates them |
+| Comments | No | No | No | — |
 | Hyperlinks | Partial | No | No | Link text is preserved; the link target is dropped |
 | Embedded fonts | No | No | No | PDF uses the standard Type1 fonts Helvetica, Helvetica-Bold, Helvetica-Oblique, and Courier |
-| Page size and margins | n/a | A4 | A4 | Export uses A4 with built-in margins |
+| Page size and margins | Yes | Yes | A4 | `orientation` (portrait/landscape) and `margin_*` in twips round-trip via `w:pgSz` / `w:pgMar`; PDF stays A4 |
 
 ### 2.2 Markdown mapping
 
@@ -88,7 +95,8 @@ Legend: **Yes** = fully supported · **Partial** = supported with documented lim
 | Merged cells | No | No | — |
 | Column widths / row heights | No | No | Fixed on screen; default on export |
 | Cell borders | No | No | — |
-| Charts, images, pivot tables | No | No | — |
+| Charts | No | Yes | Native charts export as `xl/charts/chartN.xml` + drawing parts (bar, line, pie over a cell range); charts are not read back from `.xlsx` |
+| Images, pivot tables | No | No | — |
 | Defined names, macros, data validation | No | No | Macros are never executed |
 | Cross-sheet references (`Sheet2!A1`) | No | No | Evaluates as `#REF!`/`#NAME?`; see limitations |
 | Freeze panes, filters | No | No | — |
@@ -195,8 +203,8 @@ Compatibility claims in this document are checked in two ways:
 
 ## 7. Known limitations summary
 
-- **Writer:** paragraph-level formatting only; no tables, images, headers/footers, footnotes, comments, or tracked changes.
-- **Calc:** no cross-sheet formulas, merged cells, charts, pivot tables, defined names, or macros; fixed column widths.
+- **Writer:** paragraph-level formatting (no inline runs); tables, headers/footers, comments, and tracked changes round-trip; images, footnotes, equations, and content controls are not supported.
+- **Calc:** cross-sheet formulas, conditional formatting, and chart export exist; merged cells, pivot tables, defined names, and macros are not supported; fixed column widths.
 - **Slides:** text-centric slides with one exported master/layout; no free-form shapes, images, media, animations, or speaker notes in `.pptx`.
 - **Legacy and encrypted files:** binary `.doc`, `.xls`, `.ppt` and password-protected archives are refused cleanly.
 - **Platform:** native file dialogs are implemented on Windows and macOS; on Linux upstream `ui.desktop` returns `Unsupported`, so use the CLI.

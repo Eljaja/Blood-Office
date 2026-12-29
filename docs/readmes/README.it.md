@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Rilascio](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Download](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![Licenza: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Sito del progetto](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Rilascio](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Download](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![Licenza: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Sito del progetto](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **Una suite per ufficio nativa per desktop — Writer, Calc e Slides — scritta nel linguaggio di programmazione [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,12 +20,12 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [**Italiano**](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Seguici su X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="Seguici su X"></a>
 </p>
 
 Blood Office esegue tre studi completi per la creazione di documenti all'interno di un'unica finestra con accelerazione GPU, sui pacchetti `ui` / `ui.app` / `ui.desktop` dello stesso Blood (Win32 + Direct3D 12 + DirectWrite su Windows). I modelli dei documenti, il motore di formule del foglio di calcolo, i codec OpenXML, il supporto di CSV/Markdown e il generatore di PDF 1.4 sono file sorgente Blood puri — niente Electron, nessun motore di browser, nessun runtime C# o Python nell'app.
 
-> **Stato del linguaggio:** Blood è in pre-alpha. Blood Office blocca il compilatore e i pacchetti alla **`0.0.22`** in `package.blood` e `package.lock`.
+> **Stato del linguaggio:** Blood è in pre-alpha. Blood Office blocca il compilatore e i pacchetti alla **`0.0.26`** in `package.blood` e `package.lock`.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office esegue tre studi completi per la creazione di documenti all'interno
 - [Documentazione](#documentazione)
 - [Ambito e limitazioni](#ambito-e-limitazioni)
 - [Contribuire](#contribuire)
+- [Star History](#star-history)
 - [Licenza e crediti](#licenza-e-crediti)
 
 ---
@@ -134,7 +135,7 @@ Codici di uscita: `0` successo, `1` errore di conversione o di I/O, `2` utilizzo
 
 ## Compilazione dai sorgenti
 
-Il gestore di pacchetti di Blood scarica `ui`, `ui.app`, `ui.desktop`, `zip` e `xml` da `anomalyco/blood` al tag `v0.0.22` (`source: .Blood`, bloccato in `package.lock`). `pdf` è una dipendenza solo per i test, usata per verificare in modo incrociato i PDF esportati.
+Il gestore di pacchetti di Blood scarica `ui`, `ui.app`, `ui.desktop`, `zip` e `xml` da `anomalyco/blood` al tag `v0.0.26` (`source: .Blood`, bloccato in `package.lock`). `pdf` è una dipendenza solo per i test, usata per verificare in modo incrociato i PDF esportati.
 
 ### Windows — Visual Studio C++ Build Tools (flusso standard)
 
@@ -281,10 +282,20 @@ Blood Office è un'applicazione nativa consistente, non un clone di Microsoft Of
 
 Issue e pull request sono benvenute. Inizia da [CONTRIBUTING.md](../../CONTRIBUTING.md), usa i moduli delle issue per le segnalazioni di bug e le richieste di funzionalità ed esegui i gate di qualità elencati prima di aprire una pull request. I problemi di sicurezza devono seguire [SECURITY.md](../../SECURITY.md).
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## Licenza e crediti
 
 [Licenza MIT](../../LICENSE).
 
-Realizzato per l'ecosistema del linguaggio [Blood](https://github.com/anomalyco/blood) (Blood è distribuito con licenza MIT, `anomalyco/blood`, compilatore e pacchetti `v0.0.22`). Usa i pacchetti runtime ufficiali di Blood `ui`, `ui.app`, `ui.desktop`, `zip` e `xml`, oltre al pacchetto `pdf` per la verifica nei test.
+Realizzato per l'ecosistema del linguaggio [Blood](https://github.com/anomalyco/blood) (Blood è distribuito con licenza MIT, `anomalyco/blood`, compilatore e pacchetti `v0.0.26`). Usa i pacchetti runtime ufficiali di Blood `ui`, `ui.app`, `ui.desktop`, `zip` e `xml`, oltre al pacchetto `pdf` per la verifica nei test.

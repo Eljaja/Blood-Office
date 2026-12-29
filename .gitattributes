@@ -5,6 +5,8 @@
 *.h text eol=lf
 *.py text eol=lf
 *.ps1 text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
 *.png binary
 *.ico binary
 *.res.lib binary

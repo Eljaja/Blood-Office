@@ -32,6 +32,27 @@ fn to_bool(v: FVal) -> bool {
     to_num(v) != 0.0
 }
 
+/// Resolves a sheet name (case-insensitive, trimmed) to its index.
+pub fn sheet_index_by_name(book: CalcBook, name: str) -> Option<u64> {
+    let want = upper_ascii(name.trim())
+    for i in 0..book.sheets.len() {
+        if upper_ascii(book.sheets[i].name.trim()) == want { return .Some(i) }
+    }
+    .None
+}
+
+priv struct FDims {
+    rows: u64 = 0
+    cols: u64 = 0
+}
+
+/// Parses a finite f64; 9.0e300 is the codebase's "not a number" marker.
+priv fn try_parse_num(s: str) -> Option<f64> {
+    let v = std.num.parse_f64(s) ?? 9.0e300
+    if v == 9.0e300 { return .None }
+    .Some(v)
+}
+
 priv fn compute_scale(decimals: u64) -> u64 {
     let scale: u64 = 1
     let cap = if decimals > 12 { 12u64 } else { decimals }
@@ -366,6 +387,28 @@ priv fn parse_primary(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64)
         let s = out.to_str() ?? ""
         return fv_str(s)
     }
+    if b == '\'' {
+        let close = loop (cur: u64 = p.pos + 1) {
+            if cur >= p.src.len() { break cur }
+            if p.src.byte(cur) == '\'' { break cur }
+            continue(cur + 1)
+        }
+        if close >= p.src.len() { return fv_err("#REF!") }
+        let sheet_name = p.src[p.pos + 1..close]
+        p.pos = close + 1
+        skip_ws(mut p)
+        if p.pos >= p.src.len() || p.src.byte(p.pos) != '!' { return fv_err("#REF!") }
+        p.pos += 1
+        skip_ws(mut p)
+        if sheet_index_by_name(book, sheet_name) is .Some(tix) {
+            if scan_ref_token(p.src, p.pos) is .Some((e_ref, rr, cc)) {
+                p.pos = e_ref
+                return eval_cell_depth(book, tix, rr, cc, depth + 1)
+            }
+        }
+        p.pos = p.src.len()
+        return fv_err("#REF!")
+    }
     if b >= '0' && b <= '9' || b == '.' {
         let end_pos = scan_number_end(p.src, p.pos)
         let num_str = p.src[p.pos..end_pos]
@@ -386,6 +429,18 @@ priv fn parse_primary(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64)
         skip_ws(mut p)
         if p.pos < p.src.len() && p.src.byte(p.pos) == '(' {
             return parse_function_call(mut p, ident, book, sheet_ix, depth)
+        }
+        if p.pos < p.src.len() && p.src.byte(p.pos) == '!' {
+            if sheet_index_by_name(book, ident) is .Some(tix) {
+                p.pos += 1
+                skip_ws(mut p)
+                if scan_ref_token(p.src, p.pos) is .Some((e_ref, rr, cc)) {
+                    p.pos = e_ref
+                    return eval_cell_depth(book, tix, rr, cc, depth + 1)
+                }
+            }
+            p.pos = p.src.len()
+            return fv_err("#REF!")
         }
         if ident == "TRUE" { return fv_bool(true) }
         if ident == "FALSE" { return fv_bool(false) }
@@ -426,11 +481,44 @@ priv fn scan_ident_end(src: str, start: u64) -> u64 {
 }
 
 /// Parse one function argument: cell range (A1:B5) -> vector of values, or scalar expression -> 1-element vector.
-priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> Vec<FVal> {
+/// Accepts an optional sheet prefix (Sheet2!A1:B5 or 'My Sheet'!A1:B5).
+priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u64) -> (Vec<FVal>, FDims) {
     skip_ws(mut p)
     let start_at = p.pos
-    let arg_start = if p.src.byte(start_at) == '$' { start_at } else { start_at }
-    if scan_ref_token(p.src, arg_start) is .Some((e1, r1, c1)) {
+    let mut_at = start_at
+    let mut_range_sheet = sheet_ix
+    if mut_at < p.src.len() && p.src.byte(mut_at) == '\'' {
+        let close = loop (cur: u64 = mut_at + 1) {
+            if cur >= p.src.len() { break cur }
+            if p.src.byte(cur) == '\'' { break cur }
+            continue(cur + 1)
+        }
+        if close < p.src.len() && close + 1 < p.src.len() && p.src.byte(close + 1) == '!' {
+            let nm = p.src[mut_at + 1..close]
+            if sheet_index_by_name(book, nm) is .Some(ix) {
+                mut_range_sheet = ix
+                mut_at = close + 2
+            } else {
+                p.pos = close + 2
+                let one: Vec<FVal> = [fv_err("#REF!")]
+                return (one, FDims { rows: 1, cols: 1 })
+            }
+        }
+    } else {
+        let ie = scan_ident_end(p.src, mut_at)
+        if ie > mut_at && ie < p.src.len() && p.src.byte(ie) == '!' {
+            let nm = upper_ascii(p.src[mut_at..ie])
+            if sheet_index_by_name(book, nm) is .Some(ix) {
+                mut_range_sheet = ix
+                mut_at = ie + 1
+            } else {
+                p.pos = ie + 1
+                let one: Vec<FVal> = [fv_err("#REF!")]
+                return (one, FDims { rows: 1, cols: 1 })
+            }
+        }
+    }
+    if scan_ref_token(p.src, mut_at) is .Some((e1, r1, c1)) {
         let after = skip_ws_pos(p.src, e1)
         if after < p.src.len() && p.src.byte(after) == ':' {
             if scan_ref_token(p.src, after + 1) is .Some((e2, r2, c2)) {
@@ -445,18 +533,19 @@ priv fn parse_arg_values(mut p: FParser, book: CalcBook, sheet_ix: u64, depth: u
                     for cc in c_min..=c_max {
                         count += 1
                         if count > 8192 { vals.push(fv_err("#NUM!")) }
-                        else { vals.push(eval_cell_depth(book, sheet_ix, rr, cc, depth + 1)) }
+                        else { vals.push(eval_cell_depth(book, mut_range_sheet, rr, cc, depth + 1)) }
                     }
                 }
-                return vals
+                let r_count = r_max - r_min + 1
+                let c_count = c_max - c_min + 1
+                return (vals, FDims { rows: r_count, cols: c_count })
             }
         }
     }
     p.pos = start_at
     let v = parse_compare(mut p, book, sheet_ix, depth)
-    let one: Vec<FVal> = []
-    one.push(v)
-    one
+    let one: Vec<FVal> = [v]
+    (one, FDims { rows: 1, cols: 1 })
 }
 
 priv fn parse_function_call(mut p: FParser, name: str, book: CalcBook, sheet_ix: u64, depth: u64) -> FVal {
@@ -464,17 +553,20 @@ priv fn parse_function_call(mut p: FParser, name: str, book: CalcBook, sheet_ix:
     p.pos += 1
     skip_ws(mut p)
     let args: Vec<Vec<FVal>> = []
-    if match_op(mut p, ")") { return call_named_function(name, args) }
+    let dims: Vec<FDims> = []
+    if match_op(mut p, ")") { return call_named_function(name, args, dims) }
     let done = loop (guard: u64 = 0u64) {
         if guard > 64 { break true }
-        args.push(parse_arg_values(mut p, book, sheet_ix, depth))
+        let (vals, dm) = parse_arg_values(mut p, book, sheet_ix, depth)
+        args.push(vals)
+        dims.push(dm)
         skip_ws(mut p)
         if match_op(mut p, ")") { break true }
         if !match_op(mut p, ",") { break true }
         continue(guard + 1)
     }
     if !done { return fv_err("#ERROR!") }
-    call_named_function(name, args)
+    call_named_function(name, args, dims)
 }
 
 priv fn flat_vals(args: Vec<Vec<FVal>>) -> Vec<FVal> {
@@ -505,9 +597,11 @@ priv fn first_error_or_none(vals: Vec<FVal>) -> FVal {
     fv_num(0.0)
 }
 
-priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
+priv fn call_named_function(name: str, args: Vec<Vec<FVal>>, dims: Vec<FDims>) -> FVal {
     match name {
         "SUM" | "AVERAGE" | "AVG" | "MIN" | "MAX" | "COUNT" | "COUNTA" => aggregate_fn(name, args)
+        "SUMIF" | "COUNTIF" | "AVERAGEIF" => conditional_aggregate_fn(name, args)
+        "VLOOKUP" => vlookup_fn(args, dims)
         "IF" => {
             if args.len() < 2 { return fv_err("#VALUE!") }
             let cond = nth_scalar(args, 0)
@@ -648,8 +742,461 @@ priv fn call_named_function(name: str, args: Vec<Vec<FVal>>) -> FVal {
         }
         "ISNUMBER" => fv_bool(nth_scalar(args, 0).kind == 0)
         "ISTEXT" => fv_bool(nth_scalar(args, 0).kind == 1)
+        "ISBLANK" => {
+            let v = nth_scalar(args, 0)
+            fv_bool(v.kind == 1 && v.s.trim().is_empty())
+        }
+        "ISERR" => fv_bool(nth_scalar(args, 0).kind == 3)
+        "ISNA" => {
+            let v = nth_scalar(args, 0)
+            fv_bool(v.kind == 3 && v.s == "#N/A")
+        }
+        "NA" => fv_err("#N/A")
+        "PRODUCT" => {
+            let vals = flat_vals(args)
+            if has_error(vals) { return first_error_or_none(vals) }
+            let prod = 1.0
+            let any = false
+            for v in vals {
+                if v.kind == 0 || v.kind == 2 || (v.kind == 1 && is_numeric_str(v.s.trim())) {
+                    prod *= to_num(v)
+                    any = true
+                }
+            }
+            if any { fv_num(prod) } else { fv_num(0.0) }
+        }
+        "MEDIAN" => {
+            let vals = flat_vals(args)
+            if has_error(vals) { return first_error_or_none(vals) }
+            let nums: Vec<f64> = []
+            for v in vals {
+                if v.kind == 0 || v.kind == 2 || (v.kind == 1 && is_numeric_str(v.s.trim())) { nums.push(to_num(v)) }
+            }
+            let cnt = nums.len()
+            if cnt == 0 { return fv_err("#NUM!") }
+            for i in 1..cnt {
+                let key = nums[i]
+                let j = i
+                while j > 0 && nums[j - 1] > key {
+                    nums[j] = nums[j - 1]
+                    j -= 1
+                }
+                nums[j] = key
+            }
+            if cnt % 2 == 1 { fv_num(nums[cnt / 2]) } else { fv_num((nums[cnt / 2 - 1] + nums[cnt / 2]) / 2.0) }
+        }
+        "SIGN" => num1(args, { x => if x > 0.0 { 1.0 } else if x < 0.0 { -1.0 } else { 0.0 } })
+        "EXP" => num1(args, { x => x.exp() })
+        "PI" => fv_num(3.141592653589793)
+        "LN" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x <= 0.0 { return fv_err("#NUM!") }
+            fv_num(x.ln())
+        }
+        "LOG10" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x <= 0.0 { return fv_err("#NUM!") }
+            fv_num(x.log10())
+        }
+        "LOG" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let x = to_num(v)
+            if x <= 0.0 { return fv_err("#NUM!") }
+            let base = if args.len() > 1 { to_num(nth_scalar(args, 1)) } else { 10.0 }
+            if base <= 0.0 || base == 1.0 { return fv_err("#NUM!") }
+            fv_num(x.ln() / base.ln())
+        }
+        "ROUNDUP" | "ROUNDDOWN" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let d = if args.len() > 1 { to_num(nth_scalar(args, 1)).to_i64() } else { 0 }
+            let dec = if d < 0 { 0u64 } else if d > 8 { 8u64 } else { d.to_u64() }
+            let scale = compute_scale(dec).to_f64()
+            let x = to_num(v) * scale
+            let r = if name == "ROUNDUP" {
+                if x >= 0.0 { x.ceil() } else { x.floor() }
+            } else {
+                if x >= 0.0 { x.floor() } else { x.ceil() }
+            }
+            fv_num(r / scale)
+        }
+        "TRUNC" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let d = if args.len() > 1 { to_num(nth_scalar(args, 1)).to_i64() } else { 0 }
+            let dec = if d < 0 { 0u64 } else if d > 8 { 8u64 } else { d.to_u64() }
+            let scale = compute_scale(dec).to_f64()
+            fv_num((to_num(v) * scale).trunc() / scale)
+        }
+        "CEILING" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let sig = if args.len() > 1 { to_num(nth_scalar(args, 1)) } else { 1.0 }
+            if sig == 0.0 { return fv_num(0.0) }
+            fv_num((to_num(v) / sig).ceil() * sig)
+        }
+        "FLOOR" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let sig = if args.len() > 1 { to_num(nth_scalar(args, 1)) } else { 1.0 }
+            if sig == 0.0 { return fv_num(0.0) }
+            fv_num((to_num(v) / sig).floor() * sig)
+        }
+        "SUMPRODUCT" => {
+            if args.len() == 0 { return fv_err("#VALUE!") }
+            let a = flat_vals([args[0].clone()])
+            let b = if args.len() > 1 { flat_vals([args[1].clone()]) } else { a.clone() }
+            let cnt = if a.len() < b.len() { a.len() } else { b.len() }
+            let total = 0.0
+            for i in 0..cnt { total += to_num(a[i].clone()) * to_num(b[i].clone()) }
+            fv_num(total)
+        }
+        "COUNTBLANK" => {
+            let vals = flat_vals(args)
+            let cnt = 0u64
+            for v in vals { if v.kind == 1 && v.s.trim().is_empty() { cnt += 1 } }
+            fv_num(cnt.to_f64())
+        }
+        "EXACT" => {
+            let a = to_text(nth_scalar(args, 0))
+            let b = to_text(nth_scalar(args, 1))
+            fv_bool(a == b)
+        }
+        "REPT" => {
+            let s = to_text(nth_scalar(args, 0))
+            let n = to_num(nth_scalar(args, 1)).to_i64()
+            let reps = if n < 0 { 0u64 } else if n > 256 { 256u64 } else { n.to_u64() }
+            let out = std.bytes.Bytes.new()
+            for _i in 0..reps { out.push_str(s) }
+            fv_str(out.to_str() ?? "")
+        }
+        "REPLACE" => {
+            let s = to_text(nth_scalar(args, 0))
+            let st = to_num(nth_scalar(args, 1)).to_i64()
+            let cnt = to_num(nth_scalar(args, 2)).to_i64()
+            let newt = to_text(nth_scalar(args, 3))
+            if st < 1 { return fv_err("#VALUE!") }
+            let start = utf8_prefix_len(s, (st - 1).to_u64())
+            let cut_n = if cnt < 0 { 0 } else { cnt }
+            let end = utf8_prefix_len(s, (st - 1 + cut_n).to_u64())
+            fv_str("${s[0..start]}${newt}${s[end..s.len()]}")
+        }
+        "PROPER" => {
+            let s = to_text(nth_scalar(args, 0))
+            let out = std.bytes.Bytes.new()
+            let at_word = true
+            for i in 0..s.len() {
+                let ch = s.byte(i)
+                let is_alpha = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+                if is_alpha {
+                    if at_word { out.push_byte(if ch >= 'a' && ch <= 'z' { ch - 32u8 } else { ch }) }
+                    else { out.push_byte(if ch >= 'A' && ch <= 'Z' { ch + 32u8 } else { ch }) }
+                    at_word = false
+                } else {
+                    out.push_byte(ch)
+                    at_word = true
+                }
+            }
+            fv_str(out.to_str() ?? "")
+        }
+        "INDEX" => {
+            if args.len() < 2 { return fv_err("#VALUE!") }
+            let tbl = args[0].clone()
+            let d = if dims.len() > 0 { dims[0] } else { FDims { rows: 0, cols: 0 } }
+            let r = to_num(nth_scalar(args, 1)).to_i64()
+            if r < 1 || tbl.is_empty() { return fv_err("#REF!") }
+            let cols = if d.cols > 0 { d.cols } else { 1u64 }
+            let c = if args.len() > 2 { to_num(nth_scalar(args, 2)).to_i64() } else { 1 }
+            if c < 1 { return fv_err("#REF!") }
+            let at = (r - 1).to_u64() * cols + (c - 1).to_u64()
+            if at >= tbl.len() { return fv_err("#REF!") }
+            tbl[at].clone()
+        }
+        "MATCH" => {
+            if args.len() < 2 { return fv_err("#VALUE!") }
+            let lookup = nth_scalar(args, 0)
+            let arr = flat_vals([args[1].clone()])
+            for i in 0..arr.len() {
+                let eq = compare_vals(arr[i].clone(), lookup, "=")
+                if eq.kind == 2 && eq.n == 1.0 { return fv_num(i.to_f64() + 1.0) }
+            }
+            fv_err("#N/A")
+        }
+        "DATE" => {
+            let y = to_num(nth_scalar(args, 0)).to_i64()
+            let mut_m = to_num(nth_scalar(args, 1)).to_i64()
+            let d = to_num(nth_scalar(args, 2)).to_i64()
+            let mut_y = y
+            while mut_m > 12 { mut_m -= 12; mut_y += 1 }
+            while mut_m < 1 { mut_m += 12; mut_y -= 1 }
+            fv_num((days_from_civil(mut_y, mut_m, d) + 25569).to_f64())
+        }
+        "YEAR" | "MONTH" | "DAY" => {
+            let v = nth_scalar(args, 0)
+            if v.kind == 3 { return v }
+            let serial = to_num(v).floor().to_i64()
+            let (yy, mm, dd) = civil_from_days(serial - 25569)
+            if name == "YEAR" { fv_num(yy.to_f64()) } else if name == "MONTH" { fv_num(mm.to_f64()) } else { fv_num(dd.to_f64()) }
+        }
+        "PMT" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let nper = to_num(nth_scalar(args, 1))
+            let pv = to_num(nth_scalar(args, 2))
+            let fv = if args.len() > 3 { to_num(nth_scalar(args, 3)) } else { 0.0 }
+            let typ = if args.len() > 4 { to_num(nth_scalar(args, 4)) } else { 0.0 }
+            if nper == 0.0 { return fv_err("#DIV/0!") }
+            if rate == 0.0 { return fv_num(-(pv + fv) / nper) }
+            let powr = (1.0 + rate).pow(nper)
+            fv_num(-(pv * powr + fv) * rate / ((1.0 + rate * typ) * (powr - 1.0)))
+        }
+        "FV" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let nper = to_num(nth_scalar(args, 1))
+            let pmt = to_num(nth_scalar(args, 2))
+            let pv = if args.len() > 3 { to_num(nth_scalar(args, 3)) } else { 0.0 }
+            let typ = if args.len() > 4 { to_num(nth_scalar(args, 4)) } else { 0.0 }
+            if rate == 0.0 { return fv_num(-(pv + pmt * nper)) }
+            let powr = (1.0 + rate).pow(nper)
+            fv_num(-(pv * powr + pmt * (1.0 + rate * typ) * (powr - 1.0) / rate))
+        }
+        "PV" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let nper = to_num(nth_scalar(args, 1))
+            let pmt = to_num(nth_scalar(args, 2))
+            let fv = if args.len() > 3 { to_num(nth_scalar(args, 3)) } else { 0.0 }
+            let typ = if args.len() > 4 { to_num(nth_scalar(args, 4)) } else { 0.0 }
+            if rate == 0.0 { return fv_num(-(fv + pmt * nper)) }
+            let powr = (1.0 + rate).pow(nper)
+            fv_num(-(fv + pmt * (1.0 + rate * typ) * (powr - 1.0) / rate) / powr)
+        }
+        "NPV" => {
+            let rate = to_num(nth_scalar(args, 0))
+            let rest: Vec<Vec<FVal>> = []
+            for ai in 1..args.len() { rest.push(args[ai].clone()) }
+            let vals = flat_vals(rest)
+            let total = 0.0
+            let i = 1u64
+            for v in vals {
+                total += to_num(v) / (1.0 + rate).pow(i.to_f64())
+                i += 1
+            }
+            fv_num(total)
+        }
+        "STDEV" | "STDEVP" | "VAR" | "VARP" => {
+            let vals = flat_vals(args)
+            if has_error(vals) { return first_error_or_none(vals) }
+            let nums: Vec<f64> = []
+            for v in vals {
+                if v.kind == 0 || v.kind == 2 || (v.kind == 1 && is_numeric_str(v.s.trim())) { nums.push(to_num(v)) }
+            }
+            let cnt = nums.len()
+            let sample = name == "STDEV" || name == "VAR"
+            if cnt == 0 || (sample && cnt < 2) { return fv_err("#DIV/0!") }
+            let sum = 0.0
+            for x in nums { sum += x }
+            let mean = sum / cnt.to_f64()
+            let acc = 0.0
+            for x in nums { acc += (x - mean) * (x - mean) }
+            let denom = if sample { cnt - 1 } else { cnt }
+            let variance = acc / denom.to_f64()
+            if name == "STDEV" || name == "STDEVP" { fv_num(variance.sqrt()) } else { fv_num(variance) }
+        }
+        "HLOOKUP" => {
+            if args.len() < 3 { return fv_err("#VALUE!") }
+            let lookup = nth_scalar(args, 0)
+            let tbl = args[1].clone()
+            let d = if dims.len() > 1 { dims[1] } else { FDims { rows: 0, cols: 0 } }
+            if d.cols == 0 || tbl.is_empty() { return fv_err("#REF!") }
+            let row_v = to_num(nth_scalar(args, 2))
+            if row_v < 1.0 || row_v > d.rows.to_f64() { return fv_err("#REF!") }
+            let row_ix = row_v.to_u64() - 1
+            for c in 0..d.cols {
+                let head = tbl[c].clone()
+                let eq = compare_vals(head, lookup, "=")
+                if eq.kind == 2 && eq.n == 1.0 {
+                    let at = row_ix * d.cols + c
+                    if at < tbl.len() { return tbl[at].clone() }
+                    return fv_err("#REF!")
+                }
+            }
+            fv_err("#N/A")
+        }
+        "XLOOKUP" => {
+            if args.len() < 3 { return fv_err("#VALUE!") }
+            let lookup = nth_scalar(args, 0)
+            let keys = flat_vals([args[1].clone()])
+            let vals = flat_vals([args[2].clone()])
+            for i in 0..keys.len() {
+                let eq = compare_vals(keys[i].clone(), lookup, "=")
+                if eq.kind == 2 && eq.n == 1.0 {
+                    if i < vals.len() { return vals[i].clone() }
+                    return fv_err("#REF!")
+                }
+            }
+            if args.len() > 3 { return nth_scalar(args, 3) }
+            fv_err("#N/A")
+        }
+        "CHOOSE" => {
+            let i = to_num(nth_scalar(args, 0)).to_i64()
+            if i < 1 { return fv_err("#VALUE!") }
+            let at = i.to_u64()
+            if at >= args.len() { return fv_err("#VALUE!") }
+            nth_scalar(args, at)
+        }
         _ => fv_err("#NAME?")
     }
+}
+
+priv fn num_cmp(a: f64, b: f64, op: str) -> bool {
+    if op == ">=" { return a >= b }
+    if op == "<=" { return a <= b }
+    if op == "<>" { return a != b }
+    if op == ">" { return a > b }
+    if op == "<" { return a < b }
+    a == b
+}
+
+priv fn crit_compare(v: FVal, op: str, rest: str) -> bool {
+    let num = try_parse_num(rest)
+    if num is .Some(n) {
+        if v.kind == 1 {
+            let vn = try_parse_num(v.s.trim())
+            if vn is .Some(x) { return num_cmp(x, n, op) }
+            return op == "<>"
+        }
+        return num_cmp(to_num(v), n, op)
+    }
+    let cmp = compare_vals(v, fv_str(rest), op)
+    if cmp.kind != 2 { return op == "<>" }
+    cmp.n == 1.0
+}
+
+priv fn crit_matches(v: FVal, crit: FVal) -> bool {
+    if crit.kind == 3 { return false }
+    if crit.kind == 1 {
+        let s = crit.s.trim()
+        if s.len() >= 2 {
+            let two = s[0..2]
+            if two == ">=" || two == "<=" || two == "<>" {
+                return crit_compare(v, two, s[2..s.len()].trim())
+            }
+        }
+        if s.len() >= 1 {
+            let one = s[0..1]
+            if one == ">" || one == "<" || one == "=" {
+                return crit_compare(v, one, s[1..s.len()].trim())
+            }
+        }
+        let num = try_parse_num(s)
+        if num is .Some(n) {
+            if v.kind == 1 {
+                let vn = try_parse_num(v.s.trim())
+                if vn is .Some(x) { return x == n }
+                return false
+            }
+            return to_num(v) == n
+        }
+        return upper_ascii(to_text(v)) == upper_ascii(s)
+    }
+    if crit.kind == 0 {
+        if v.kind == 1 {
+            let vn = try_parse_num(v.s.trim())
+            if vn is .Some(x) { return x == crit.n }
+            return false
+        }
+        return to_num(v) == crit.n
+    }
+    to_bool(v) == to_bool(crit)
+}
+
+priv fn conditional_aggregate_fn(name: str, args: Vec<Vec<FVal>>) -> FVal {
+    if args.len() < 2 { return fv_err("#VALUE!") }
+    let rng = flat_vals([args[0].clone()])
+    let crit = nth_scalar(args, 1)
+    if crit.kind == 3 { return crit.clone() }
+    let paired = if args.len() >= 3 { flat_vals([args[2].clone()]) } else { rng.clone() }
+    let n = if rng.len() < paired.len() { rng.len() } else { paired.len() }
+    let mut_sum = 0.0
+    let mut_count: u64 = 0
+    for i in 0..n {
+        let v = rng[i].clone()
+        if v.kind != 3 && crit_matches(v, crit) {
+            mut_count += 1
+            let w = paired[i].clone()
+            if w.kind != 3 { mut_sum += to_num(w) }
+        }
+    }
+    if name == "COUNTIF" { return fv_num(mut_count.to_f64()) }
+    if name == "AVERAGEIF" {
+        if mut_count == 0 { return fv_err("#DIV/0!") }
+        return fv_num(mut_sum / mut_count.to_f64())
+    }
+    fv_num(mut_sum)
+}
+
+priv fn vlookup_fn(args: Vec<Vec<FVal>>, dims: Vec<FDims>) -> FVal {
+    if args.len() < 3 { return fv_err("#VALUE!") }
+    let lookup = nth_scalar(args, 0)
+    if lookup.kind == 3 { return lookup }
+    let tbl = args[1].clone()
+    let d = if dims.len() > 1 { dims[1] } else { FDims { rows: 0, cols: 0 } }
+    if d.cols == 0 || tbl.is_empty() { return fv_err("#REF!") }
+    let col_v = to_num(nth_scalar(args, 2))
+    if col_v < 1.0 || col_v > d.cols.to_f64() { return fv_err("#REF!") }
+    let col_ix = col_v.to_u64() - 1
+    let exact_only = if args.len() >= 4 { !to_bool(nth_scalar(args, 3)) } else { false }
+    let mut_best: i64 = -1
+    for r in 0..d.rows {
+        let base = r * d.cols
+        if base >= tbl.len() { break }
+        let head = tbl[base].clone()
+        if head.kind != 3 {
+            let eq = compare_vals(head, lookup, "=")
+            if eq.kind == 2 && eq.n == 1.0 {
+                let at = base + col_ix
+                if at < tbl.len() { return tbl[at].clone() }
+                return fv_err("#REF!")
+            }
+            if !exact_only {
+                let le = compare_vals(head, lookup, "<=")
+                if le.kind == 2 && le.n == 1.0 { mut_best = r.to_i64() }
+            }
+        }
+    }
+    if mut_best >= 0 {
+        let base = mut_best.to_u64() * d.cols
+        let at = base + col_ix
+        if at < tbl.len() { return tbl[at].clone() }
+    }
+    fv_err("#N/A")
+}
+
+priv fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let yy = if m <= 2 { y - 1 } else { y }
+    let era = if yy >= 0 { yy } else { yy - 399 } / 400
+    let yoe = yy - era * 400
+    let mp = (m + 9) % 12
+    let doy = (153 * mp + 2) / 5 + d - 1
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    era * 146097 + doe - 719468
+}
+
+priv fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let zz = z + 719468
+    let era = if zz >= 0 { zz } else { zz - 146096 } / 146097
+    let doe = zz - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    (if m <= 2 { y + 1 } else { y }, m, d)
 }
 
 priv fn num1(args: Vec<Vec<FVal>>, f: f64 -> f64) -> FVal {
@@ -713,7 +1260,7 @@ priv fn find_bytes(hay: str, needle: str, from: u64) -> i64 {
     -1i64
 }
 
-priv fn replace_all(s: str, old: str, new: str) -> str {
+pub fn replace_all(s: str, old: str, new: str) -> str {
     if old.len == 0u64 { return s.clone() }
     let b = std.bytes.Bytes.new()
     let i = 0u64

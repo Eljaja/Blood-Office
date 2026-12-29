@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![Project site](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Release](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![License: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![Project site](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **एक नेटिव डेस्कटॉप ऑफ़िस सुइट — Writer, Calc और Slides — जो [Blood](https://github.com/anomalyco/blood) प्रोग्रामिंग भाषा में लिखा गया है।**
 
@@ -20,12 +20,12 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [**हिन्दी**](README.hi.md) · [עברית](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="X पर हमें फ़ॉलो करें"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="X पर हमें फ़ॉलो करें"></a>
 </p>
 
 Blood Office, Blood के अपने `ui` / `ui.app` / `ui.desktop` पैकेजों पर (Windows पर Win32 + Direct3D 12 + DirectWrite), एक GPU-त्वरित विंडो के भीतर तीन पूर्ण दस्तावेज़ स्टूडियो चलाता है। दस्तावेज़ मॉडल, स्प्रेडशीट फ़ॉर्मूला इंजन, OpenXML कोडेक, CSV/Markdown समर्थन और PDF 1.4 राइटर शुद्ध Blood स्रोत फ़ाइलें हैं — ऐप में न Electron है, न ब्राउज़र इंजन, और न ही C# या Python रनटाइम।
 
-> **भाषा की स्थिति:** Blood प्री-अल्फ़ा है। Blood Office, `package.blood` और `package.lock` में कंपाइलर और पैकेजों को **`0.0.22`** पर पिन करता है।
+> **भाषा की स्थिति:** Blood प्री-अल्फ़ा है। Blood Office, `package.blood` और `package.lock` में कंपाइलर और पैकेजों को **`0.0.26`** पर पिन करता है।
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office, Blood के अपने `ui` / `ui.app` / `ui.desktop` पैक
 - [दस्तावेज़ीकरण](#दस्तावेज़ीकरण)
 - [कार्यक्षेत्र और सीमाएँ](#कार्यक्षेत्र-और-सीमाएँ)
 - [योगदान](#योगदान)
+- [Star History](#star-history)
 - [लाइसेंस और श्रेय](#लाइसेंस-और-श्रेय)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## सोर्स से बिल्ड करना
 
-Blood का पैकेज मैनेजर `ui`, `ui.app`, `ui.desktop`, `zip` और `xml` को `anomalyco/blood` से टैग `v0.0.22` पर लाता है (`source: .Blood`, `package.lock` में लॉक)। `pdf` केवल-टेस्ट वाली निर्भरता है, जिसका उपयोग निर्यातित PDF की क्रॉस-जाँच के लिए होता है।
+Blood का पैकेज मैनेजर `ui`, `ui.app`, `ui.desktop`, `zip` और `xml` को `anomalyco/blood` से टैग `v0.0.26` पर लाता है (`source: .Blood`, `package.lock` में लॉक)। `pdf` केवल-टेस्ट वाली निर्भरता है, जिसका उपयोग निर्यातित PDF की क्रॉस-जाँच के लिए होता है।
 
 ### Windows — Visual Studio C++ Build Tools (मानक तरीका)
 
@@ -281,10 +282,20 @@ Blood Office एक ठोस नेटिव एप्लिकेशन है
 
 इश्यू और पुल रिक्वेस्ट का स्वागत है। [CONTRIBUTING.md](../../CONTRIBUTING.md) से शुरू करें, बग रिपोर्ट और फ़ीचर रिक्वेस्ट के लिए इश्यू फ़ॉर्म का उपयोग करें, और पुल रिक्वेस्ट खोलने से पहले वहाँ सूचीबद्ध क्वालिटी गेट चलाएँ। सुरक्षा संबंधी समस्याएँ [SECURITY.md](../../SECURITY.md) का पालन करें।
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## लाइसेंस और श्रेय
 
 [MIT लाइसेंस](../../LICENSE)।
 
-[Blood](https://github.com/anomalyco/blood) भाषा इकोसिस्टम के लिए बनाया गया (Blood MIT-लाइसेंस्ड है, `anomalyco/blood`, कंपाइलर और पैकेज `v0.0.22`)। Blood के आधिकारिक `ui`, `ui.app`, `ui.desktop`, `zip` और `xml` रनटाइम पैकेजों का और टेस्ट सत्यापन के लिए `pdf` पैकेज का उपयोग करता है।
+[Blood](https://github.com/anomalyco/blood) भाषा इकोसिस्टम के लिए बनाया गया (Blood MIT-लाइसेंस्ड है, `anomalyco/blood`, कंपाइलर और पैकेज `v0.0.26`)। Blood के आधिकारिक `ui`, `ui.app`, `ui.desktop`, `zip` और `xml` रनटाइम पैकेजों का और टेस्ट सत्यापन के लिए `pdf` पैकेज का उपयोग करता है।

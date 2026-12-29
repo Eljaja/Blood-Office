@@ -5,11 +5,11 @@
 # Blood Office
 
 [![CI](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml/badge.svg?branch=main)](https://github.com/saboorsarem/Blood-Office/actions/workflows/windows.yml)
-[![Release](https://img.shields.io/github/v/release/saboorsarem/Blood-Office?sort=semver&label=release)](https://github.com/saboorsarem/Blood-Office/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/saboorsarem/Blood-Office/total)](https://github.com/saboorsarem/Blood-Office/releases)
-[![רישיון: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](../../LICENSE)
-[![Blood 0.0.22](https://img.shields.io/badge/Blood-0.0.22-D62839.svg)](https://github.com/anomalyco/blood)
-[![אתר הפרויקט](https://img.shields.io/badge/site-GitHub%20Pages-2B6CB0.svg)](https://saboorsarem.github.io/Blood-Office/)
+[![Release](../assets/badges/release.svg)](https://github.com/saboorsarem/Blood-Office/releases/latest)
+[![Downloads](../assets/badges/downloads.svg)](https://github.com/saboorsarem/Blood-Office/releases)
+[![רישיון: MIT](../assets/badges/license.svg)](../../LICENSE)
+[![Blood 0.0.26](../assets/badges/blood.svg)](https://github.com/anomalyco/blood)
+[![אתר הפרויקט](../assets/badges/site.svg)](https://saboorsarem.github.io/Blood-Office/)
 
 **חבילת תוכנה משרדית נייטיבית לשולחן העבודה — Writer, Calc ו-Slides — הכתובה בשפת התכנות [Blood](https://github.com/anomalyco/blood).**
 
@@ -20,12 +20,12 @@
 [English](../../README.md) · [Español](README.es.md) · [Português](README.pt.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [한국어](README.ko.md) · [日本語](README.ja.md) · [العربية](README.ar.md) · [Русский](README.ru.md) · [Italiano](README.it.md) · [Nederlands](README.nl.md) · [Polski](README.pl.md) · [Čeština](README.cs.md) · [Bahasa Indonesia](README.id.md) · [Bahasa Melayu](README.ms.md) · [ไทย](README.th.md) · [हिन्दी](README.hi.md) · [**עברית**](README.he.md) · [Tiếng Việt](README.vi.md) · [Türkçe](README.tr.md) · [Magyar](README.hu.md) · [دری](README.prs.md)
 
 <p align="center">
-  <a href="https://x.com/saborsarem"><img src="https://img.shields.io/badge/FOLLOW%20US%20ON%20X-000000?style=for-the-badge&logo=x&logoColor=white" alt="עקבו אחרינו ברשת X"></a>
+  <a href="https://x.com/saborsarem"><img src="../assets/badges/x-follow-us.svg" alt="עקבו אחרינו ברשת X"></a>
 </p>
 
 Blood Office מריץ שלושה סטודיואים מלאים למסמכים בתוך חלון אחד עם האצת GPU, על גבי החבילות `ui` / `ui.app` / `ui.desktop` של Blood עצמה (Win32 + Direct3D 12 + DirectWrite ב-Windows). מודלי המסמכים, מנוע הנוסחאות של הגיליונות, מקודדי OpenXML, תמיכת CSV/Markdown וכותב ה-PDF 1.4 הם קובצי מקור Blood טהורים — בלי Electron, בלי מנוע דפדפן ובלי סביבת ריצה של C#‎ או Python ביישום.
 
-> **מצב השפה:** Blood עדיין בשלב pre-alpha. Blood Office מקבע את הקומפיילר והחבילות לגרסה **`0.0.22`** ב-`package.blood` וב-`package.lock`.
+> **מצב השפה:** Blood עדיין בשלב pre-alpha. Blood Office מקבע את הקומפיילר והחבילות לגרסה **`0.0.26`** ב-`package.blood` וב-`package.lock`.
 
 
 ---
@@ -43,6 +43,7 @@ Blood Office מריץ שלושה סטודיואים מלאים למסמכים ב
 - [תיעוד](#תיעוד)
 - [היקף ומגבלות](#היקף-ומגבלות)
 - [תרומה לקוד](#תרומה-לקוד)
+- [Star History](#star-history)
 - [רישיון ותודות](#רישיון-ותודות)
 
 ---
@@ -134,7 +135,7 @@ blood-office --help                    Show help
 
 ## בנייה מקוד המקור
 
-מנהל החבילות של Blood מוריד את `ui`, `ui.app`, `ui.desktop`, `zip` ו-`xml` מ-`anomalyco/blood` בתג `v0.0.22` (`source: .Blood`, נעול ב-`package.lock`). `pdf` היא תלות לבדיקות בלבד, המשמשת לבדיקה צולבת של PDF שיוצאו.
+מנהל החבילות של Blood מוריד את `ui`, `ui.app`, `ui.desktop`, `zip` ו-`xml` מ-`anomalyco/blood` בתג `v0.0.26` (`source: .Blood`, נעול ב-`package.lock`). `pdf` היא תלות לבדיקות בלבד, המשמשת לבדיקה צולבת של PDF שיוצאו.
 
 ### Windows — Visual Studio C++ Build Tools (התהליך הרגיל)
 
@@ -281,10 +282,20 @@ Blood Office הוא יישום נייטיבי משמעותי, לא שיבוט ש
 
 Issues ו-pull requests מתקבלים בברכה. התחילו מ-[CONTRIBUTING.md](../../CONTRIBUTING.md), השתמשו בטפסי ה-Issue לדיווחי באגים ולבקשות תכונות, והריצו את שערי האיכות המפורטים שם לפני פתיחת pull request. סוגיות אבטחה יטופלו לפי [SECURITY.md](../../SECURITY.md).
 
+## Star History
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/star-history-dark.png">
+    <source media="(prefers-color-scheme: light)" srcset="../assets/star-history-light.png">
+    <img src="../assets/star-history-dark.png" width="1200" alt="Blood Office GitHub star history">
+  </picture>
+</p>
+
 ---
 
 ## רישיון ותודות
 
 [רישיון MIT](../../LICENSE).
 
-נבנה עבור האקוסיסטם של שפת [Blood](https://github.com/anomalyco/blood) (Blood תחת רישיון MIT, `anomalyco/blood`, הקומפיילר והחבילות `v0.0.22`). משתמש בחבילות הריצה הרשמיות של Blood — `ui`, `ui.app`, `ui.desktop`, `zip` ו-`xml` — ובחבילת ה-`pdf` לאימות בבדיקות.
+נבנה עבור האקוסיסטם של שפת [Blood](https://github.com/anomalyco/blood) (Blood תחת רישיון MIT, `anomalyco/blood`, הקומפיילר והחבילות `v0.0.26`). משתמש בחבילות הריצה הרשמיות של Blood — `ui`, `ui.app`, `ui.desktop`, `zip` ו-`xml` — ובחבילת ה-`pdf` לאימות בבדיקות.

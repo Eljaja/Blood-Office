@@ -51,6 +51,66 @@ pub struct WPara {
     pub color: str = "1E1E28"
     pub list_kind: str = "none"
     pub table: WTable = WTable {}
+    pub font: str = ""
+    pub strike: bool = false
+    pub vert: str = ""
+    pub highlight: str = ""
+    pub indent_left: i64 = 0
+    pub indent_right: i64 = 0
+    pub indent_first: i64 = 0
+    pub line: u64 = 0
+    /// Tracked-changes state for this paragraph: "" (normal), "ins", "del".
+    pub rev: str = ""
+    pub orig_xml: str = ""
+    pub orig_key: str = ""
+}
+
+/// Canonical fingerprint of every modelled paragraph field. Stored at import
+/// time in `orig_key`; export reuses the original DOCX block only while the
+/// fingerprint still matches, so unchanged paragraphs stay byte-identical.
+pub fn para_fingerprint(p: WPara) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str(p.style)
+    out.push_str("\u{1}")
+    out.push_str(p.align)
+    out.push_str("\u{1}")
+    out.push_str(if p.bold { "1" } else { "0" })
+    out.push_str(if p.italic { "1" } else { "0" })
+    out.push_str(if p.underline { "1" } else { "0" })
+    out.push_str("\u{1}")
+    out.push_str("${p.size_pt}")
+    out.push_str("\u{1}")
+    out.push_str(p.color)
+    out.push_str("\u{1}")
+    out.push_str(p.list_kind)
+    out.push_str("\u{1}")
+    out.push_str(p.font)
+    out.push_str("\u{1}")
+    out.push_str(if p.strike { "1" } else { "0" })
+    out.push_str("\u{1}")
+    out.push_str(p.vert)
+    out.push_str("\u{1}")
+    out.push_str(p.highlight)
+    out.push_str("\u{1}")
+    out.push_str("${p.indent_left}/${p.indent_right}/${p.indent_first}/${p.line}")
+    out.push_str("\u{1}")
+    out.push_str(p.rev)
+    out.push_str("\u{1}")
+    out.push_str(p.text)
+    if para_is_table(p) {
+        out.push_str("\u{2}")
+        out.push_str("${p.table.rows}x${p.table.cols}")
+        out.push_str(if p.table.header { "1" } else { "0" })
+        for c in p.table.cells {
+            out.push_str("\u{1}")
+            out.push_str(c.text)
+            out.push_str("\u{1}")
+            out.push_str(if c.bold { "1" } else { "0" })
+            out.push_str("\u{1}")
+            out.push_str(c.align)
+        }
+    }
+    out.to_str() ?? ""
 }
 
 @derive(std.Json, Eq)
@@ -177,10 +237,41 @@ pub fn table_from_grid(move rows: Vec<Vec<WCell>>, header: bool) -> WTable {
 }
 
 @derive(std.Json, Eq)
+pub struct WComment {
+    /// Index of the paragraph the comment is attached to.
+    pub para: u64 = 0
+    pub author: str = "You"
+    pub text: str = ""
+    pub resolved: bool = false
+}
+
+@derive(std.Json, Eq)
 pub struct WriterDoc {
     pub title: str = "Untitled Document"
     pub author: str = "Blood Office"
     pub paragraphs: Vec<WPara> = []
+    /// Source package kept for byte-preserving re-save; empty for new docs.
+    pub src_zip: Vec<u8> = []
+    pub src_prefix: str = ""
+    pub src_suffix: str = ""
+    pub comments: Vec<WComment> = []
+    /// Page layout (Word twips; A4 portrait is the default).
+    pub orientation: str = "portrait"
+    pub margin_top: u64 = 1440
+    pub margin_right: u64 = 1440
+    pub margin_bottom: u64 = 1440
+    pub margin_left: u64 = 1440
+    pub header: str = ""
+    pub footer: str = ""
+    pub footnotes: Vec<str> = []
+    pub citations: Vec<str> = []
+    pub watermark: str = ""
+    pub page_color: str = ""
+    /// Layout controls that round-trip through `w:sectPr`.
+    pub columns: u64 = 1
+    pub page_border: str = ""
+    pub line_numbers: bool = false
+    pub hyphenation: bool = false
 }
 
 pub fn style_default_size(style: str) -> u64 {
@@ -693,4 +784,28 @@ pub fn writer_merge_template(doc: WriterDoc, fields: Vec<str>, values: Vec<str>)
         }
     }
     WriterDoc { title: fill_fields(doc.title.clone(), fields, values), author: doc.author.clone(), paragraphs: paras }
+}
+
+/// Accept all tracked changes: drop deleted paragraphs, keep inserted ones as normal.
+pub fn accept_revisions(doc: WriterDoc) -> WriterDoc {
+    let out: Vec<WPara> = []
+    for p in doc.paragraphs {
+        if p.rev == "del" { continue }
+        let q = p.clone()
+        q.rev = ""
+        out.push(q)
+    }
+    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone(), comments: doc.comments.clone() }
+}
+
+/// Reject all tracked changes: drop inserted paragraphs, keep deleted ones as normal.
+pub fn reject_revisions(doc: WriterDoc) -> WriterDoc {
+    let out: Vec<WPara> = []
+    for p in doc.paragraphs {
+        if p.rev == "ins" { continue }
+        let q = p.clone()
+        q.rev = ""
+        out.push(q)
+    }
+    WriterDoc { title: doc.title.clone(), author: doc.author.clone(), paragraphs: out, src_zip: doc.src_zip.clone(), src_prefix: doc.src_prefix.clone(), src_suffix: doc.src_suffix.clone(), comments: doc.comments.clone() }
 }

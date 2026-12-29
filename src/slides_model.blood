@@ -9,6 +9,56 @@ pub struct Slide {
     pub layout: str = "title_content"
     pub bg: str = "FFFFFF"
     pub accent: str = "B01E2E"
+    pub transition: str = ""
+    pub trans_dur: f64 = 0.75
+    pub trans_advance: str = "click"
+    pub trans_after: f64 = 0.0
+    pub anim: str = ""
+    pub anim_start: str = "on_click"
+    pub anim_dur: f64 = 0.5
+    pub anim_delay: f64 = 0.0
+    pub hidden: bool = false
+    pub shapes: Vec<Shape> = []
+    /// Group tree: each node links a group id to its parent group (0 = top level).
+    pub groups: Vec<GroupNode> = []
+}
+
+@derive(std.Json, Eq, Copy)
+pub struct GroupNode {
+    pub id: u64 = 0
+    pub parent: u64 = 0
+}
+
+@derive(std.Json, Eq)
+pub struct Shape {
+    pub id: u64 = 0
+    pub kind: str = "text"
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub w: f64 = 0.0
+    pub h: f64 = 0.0
+    pub rot: f64 = 0.0
+    pub text: str = ""
+    pub fill: str = ""
+    pub outline: str = ""
+    pub bold: bool = false
+    pub size: f64 = 18.0
+    pub anim: str = ""
+    pub anim_start: str = "on_click"
+    pub anim_dur: f64 = 0.5
+    pub anim_delay: f64 = 0.0
+    pub group: u64 = 0
+    pub src: str = ""
+    pub data: Vec<u8> = []
+    pub crop: str = "fit"
+    pub rows: u64 = 0
+    pub cols: u64 = 0
+    pub cells: Vec<str> = []
+    pub header: bool = true
+    /// Chart part XML for a `chart` shape, preserved verbatim through a roundtrip.
+    pub chart_xml: str = ""
+    pub chart_kind: str = "chart"
+    pub chart_title: str = ""
 }
 
 @derive(std.Json, Eq)
@@ -17,6 +67,24 @@ pub struct Deck {
     pub author: str = "Blood Office"
     pub slides: Vec<Slide> = []
     pub active: u64 = 0
+    pub theme: str = "office"
+    pub size: str = "16:9"
+}
+
+pub fn slide_transition_names() -> [str; 14] {
+    ["none", "morph", "fade", "push", "wipe", "split", "reveal", "cut", "randomBars", "shape", "uncover", "cover", "flash", "fallOver"]
+}
+
+pub fn slide_animation_names() -> [str; 9] {
+    ["none", "appear", "fade", "flyIn", "floatIn", "growShrink", "blinds", "checkerboard", "disappear"]
+}
+
+pub fn slide_transition_active(sl: Slide) -> str {
+    if sl.transition.is_empty() { "none" } else { sl.transition.clone() }
+}
+
+pub fn slide_anim_active(sl: Slide) -> str {
+    if sl.anim.is_empty() { "none" } else { sl.anim.clone() }
 }
 
 pub fn slide_blank(title: str, layout: str) -> Slide {
@@ -70,6 +138,57 @@ pub fn deck_sample() -> Deck {
     }
 }
 
+/// A small generated PNG (64x36 colour gradient) used by the showcase deck so the
+/// picture paint path has real pixels without shipping a binary asset.
+fn showcase_png() -> Vec<u8> {
+    let px: Vec<u8> = []
+    for y in 0..36u64 {
+        for x in 0..64u64 {
+            px.push((x * 4u64).to_u8())
+            px.push((y * 7u64).to_u8())
+            px.push(200u8)
+            px.push(255u8)
+        }
+    }
+    let img = image.Image { w: 64u32, h: 36u32, pixels: px }
+    try { image.png_encode(img)? } catch { image.Error.Unsupported => [] , image.Error.Malformed => [] , image.Error.PixelLimit { .. } => [] }
+}
+
+/// Showcase deck: the standard sample plus one slide that carries a picture, a
+/// table and a grouped pair, so the canvas paint path is visible on screen.
+pub fn deck_showcase() -> Deck {
+    let base = deck_sample()
+    let sl0 = shape_add_table(slide_blank("Canvas painting", "blank"), "16:9", 3u64, 2u64)
+    let tbl_shapes = slide_shapes(sl0.clone(), "16:9")
+    let table_id = tbl_shapes[tbl_shapes.len() - 1u64].id
+    let t1 = shape_set_cell(sl0, "16:9", table_id, 0u64, 0u64, "Region")
+    let t2 = shape_set_cell(t1, "16:9", table_id, 0u64, 1u64, "Sales")
+    let t3 = shape_set_cell(t2, "16:9", table_id, 1u64, 0u64, "East")
+    let t4 = shape_set_cell(t3, "16:9", table_id, 1u64, 1u64, "128")
+    let t5 = shape_set_cell(t4, "16:9", table_id, 2u64, 0u64, "West")
+    let t6 = shape_set_cell(t5, "16:9", table_id, 2u64, 1u64, "96")
+    let placed = shape_add_picture(t6, "16:9", "gradient.png", showcase_png())
+    for i in 0..placed.shapes.len() {
+        let k = placed.shapes[i].kind.clone()
+        if k == "picture" {
+            placed.shapes[i].x = 480.0
+            placed.shapes[i].y = 60.0
+            placed.shapes[i].w = 420.0
+            placed.shapes[i].h = 236.0
+            placed.shapes[i].crop = "fill"
+        }
+        if k == "table" {
+            placed.shapes[i].x = 60.0
+            placed.shapes[i].y = 320.0
+            placed.shapes[i].w = 420.0
+            placed.shapes[i].h = 120.0
+        }
+    }
+    let slides = base.slides.clone()
+    slides.push(placed)
+    Deck { title: base.title.clone(), author: base.author.clone(), slides: slides, active: slides.len() - 1u64, theme: base.theme.clone(), size: base.size.clone() }
+}
+
 pub fn deck_set_slide(deck: Deck, ix: u64, slide: Slide) -> Deck {
     let slides = deck.slides.clone()
     if ix < slides.len() { slides[ix] = slide.clone() }
@@ -120,6 +239,614 @@ pub fn body_bullets(body: str) -> Vec<str> {
     for line in body.lines() {
         let t = line.trim()
         if !t.is_empty() { out.push(t) }
+    }
+    out
+}
+
+/// Lightweight lint over a deck: empty slide titles, over-long bodies, missing notes.
+pub fn deck_audit_issues(deck: Deck) -> Vec<str> {
+    let out: Vec<str> = []
+    for i in 0..deck.slides.len() {
+        let sl = deck.slides[i]
+        if sl.title.trim().is_empty() { out.push("slide ${i + 1}: empty title") }
+        if sl.body.len() > 400 { out.push("slide ${i + 1}: body over 400 characters") }
+        if sl.notes.trim().is_empty() { out.push("slide ${i + 1}: missing speaker notes") }
+    }
+    out
+}
+
+pub fn slide_canvas_w(size: str) -> f64 {
+    if size == "4:3" { 720.0 } else { 960.0 }
+}
+
+pub fn slide_canvas_h() -> f64 { 540.0 }
+
+priv fn shape_mk(id: u64, kind: str, x: f64, y: f64, w: f64, h: f64, text: str) -> Shape {
+    Shape { id: id, kind: kind.clone(), x: x, y: y, w: w, h: h, text: text.clone() }
+}
+
+/// Builds the layout's shapes for a slide, in slide points (16:9 = 960x540).
+pub fn slide_layout_shapes(sl: Slide, size: str) -> Vec<Shape> {
+    let out: Vec<Shape> = []
+    let sx = if size == "4:3" { 0.75 } else { 1.0 }
+    if sl.layout == "title" {
+        out.push(shape_mk(2, "title", 72.0 * sx, 161.4, 816.0 * sx, 102.4, sl.title.clone()))
+        out.push(shape_mk(3, "subtitle", 72.0 * sx, 279.5, 816.0 * sx, 70.9, sl.subtitle.clone()))
+        if !sl.body.is_empty() { out.push(shape_mk(4, "body", 118.1 * sx, 366.1, 723.8 * sx, 94.5, sl.body.clone())) }
+    } else if sl.layout == "section" {
+        out.push(shape_mk(2, "title", 72.0 * sx, 189.0, 816.0 * sx, 102.4, sl.title.clone()))
+        if !sl.subtitle.is_empty() { out.push(shape_mk(3, "subtitle", 72.0 * sx, 299.2, 816.0 * sx, 55.1, sl.subtitle.clone())) }
+    } else if sl.layout == "two_col" {
+        out.push(shape_mk(2, "title", 50.4 * sx, 29.9, 858.3 * sx, 70.9, sl.title.clone()))
+        let bar = Shape { id: 3, kind: "rect", x: 50.4 * sx, y: 107.1, w: 141.7 * sx, h: 4.3, fill: sl.accent.clone() }
+        out.push(bar)
+        out.push(shape_mk(4, "body", 50.4 * sx, 126.0, 401.6 * sx, 362.2, sl.body.clone()))
+        out.push(shape_mk(5, "subtitle", 503.9 * sx, 126.0, 409.4 * sx, 362.2, sl.subtitle.clone()))
+    } else if sl.layout == "quote" {
+        out.push(shape_mk(2, "body", 94.5 * sx, 157.5, 771.7 * sx, 220.5, sl.body.clone()))
+        if !sl.subtitle.is_empty() { out.push(shape_mk(3, "subtitle", 94.5 * sx, 393.7, 771.7 * sx, 55.1, sl.subtitle.clone())) }
+    } else if sl.layout == "blank" {
+        // intentionally empty
+    } else {
+        out.push(shape_mk(2, "title", 50.4 * sx, 29.9, 858.3 * sx, 70.9, sl.title.clone()))
+        let bar = Shape { id: 3, kind: "rect", x: 50.4 * sx, y: 107.1, w: 141.7 * sx, h: 4.3, fill: sl.accent.clone() }
+        out.push(bar)
+        if !sl.subtitle.is_empty() && !sl.subtitle.starts_with("•") {
+            out.push(shape_mk(4, "subtitle", 50.4 * sx, 118.1, 858.3 * sx, 51.2, sl.subtitle.clone()))
+            out.push(shape_mk(5, "body", 50.4 * sx, 177.2, 858.3 * sx, 315.0, sl.body.clone()))
+        } else {
+            out.push(shape_mk(5, "body", 50.4 * sx, 129.9, 858.3 * sx, 362.2, sl.body.clone()))
+        }
+    }
+    out
+}
+
+pub fn slide_shapes(sl: Slide, size: str) -> Vec<Shape> {
+    if sl.shapes.len() > 0 { sl.shapes.clone() } else { slide_layout_shapes(sl, size) }
+}
+
+pub fn slide_ensure_shapes(sl: Slide, size: str) -> Slide {
+    let out = sl.clone()
+    if out.shapes.len() == 0 { out.shapes = slide_layout_shapes(sl, size) }
+    out
+}
+
+pub fn shape_index_of(sl: Slide, id: u64) -> Option<u64> {
+    for i in 0..sl.shapes.len() {
+        if sl.shapes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn shape_id_selected(ids: Vec<u64>, id: u64) -> bool {
+    for i in 0..ids.len() {
+        if ids[i] == id { return true }
+    }
+    false
+}
+
+pub fn shape_next_id(sl: Slide) -> u64 {
+    let top = 1u64
+    for i in 0..sl.shapes.len() {
+        if sl.shapes[i].id >= top { top = sl.shapes[i].id + 1 }
+    }
+    top
+}
+
+pub fn shape_set_anim(sl: Slide, size: str, id: u64, anim: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id {
+            out.shapes[i].anim = if anim == "none" { "" } else { anim.clone() }
+        }
+    }
+    out
+}
+
+pub fn shape_set_anim_start(sl: Slide, size: str, id: u64, mode: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id { out.shapes[i].anim_start = mode.clone() }
+    }
+    out
+}
+
+pub fn shape_anim_dur_step(sl: Slide, size: str, id: u64, delta: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id {
+            let nd = out.shapes[i].anim_dur + delta
+            out.shapes[i].anim_dur = if nd < 0.25 { 0.25 } else { if nd > 10.0 { 10.0 } else { nd } }
+        }
+    }
+    out
+}
+
+pub fn shape_anim_delay_step(sl: Slide, size: str, id: u64, delta: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id {
+            let nd = out.shapes[i].anim_delay + delta
+            out.shapes[i].anim_delay = if nd < 0.0 { 0.0 } else { if nd > 30.0 { 30.0 } else { nd } }
+        }
+    }
+    out
+}
+
+pub fn shape_move(sl: Slide, size: str, ids: Vec<u64>, dx: f64, dy: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(targets, out.shapes[i].id) {
+            out.shapes[i].x = out.shapes[i].x + dx
+            out.shapes[i].y = out.shapes[i].y + dy
+        }
+    }
+    out
+}
+
+pub fn shape_resize(sl: Slide, size: str, ids: Vec<u64>, dw: f64, dh: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(targets, out.shapes[i].id) {
+            let nw = out.shapes[i].w + dw
+            let nh = out.shapes[i].h + dh
+            out.shapes[i].w = if nw < 12.0 { 12.0 } else { nw }
+            out.shapes[i].h = if nh < 12.0 { 12.0 } else { nh }
+        }
+    }
+    out
+}
+
+pub fn shape_rotate(sl: Slide, size: str, ids: Vec<u64>, delta: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(targets, out.shapes[i].id) {
+            let nr = out.shapes[i].rot + delta
+            out.shapes[i].rot = if nr >= 360.0 { nr - 360.0 } else { if nr < 0.0 { nr + 360.0 } else { nr } }
+        }
+    }
+    out
+}
+
+pub fn shape_zorder(sl: Slide, size: str, ids: Vec<u64>, mode: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() == 0 || out.shapes.len() < 2 { return out }
+    if mode == "front" || mode == "back" {
+        let picked: Vec<Shape> = []
+        let rest: Vec<Shape> = []
+        for i in 0..out.shapes.len() {
+            if shape_id_selected(ids, out.shapes[i].id) { picked.push(out.shapes[i].clone()) }
+            else { rest.push(out.shapes[i].clone()) }
+        }
+        let rebuilt: Vec<Shape> = []
+        if mode == "back" {
+            for s in picked { rebuilt.push(s.clone()) }
+            for s in rest { rebuilt.push(s.clone()) }
+        } else {
+            for s in rest { rebuilt.push(s.clone()) }
+            for s in picked { rebuilt.push(s.clone()) }
+        }
+        out.shapes = rebuilt
+        return out
+    }
+    if mode == "forward" {
+        let n = out.shapes.len()
+        let i = n
+        while i > 1 {
+            let ix = i - 2
+            if shape_id_selected(ids, out.shapes[ix].id) && !shape_id_selected(ids, out.shapes[ix + 1].id) {
+                let tmp = out.shapes[ix].clone()
+                out.shapes[ix] = out.shapes[ix + 1].clone()
+                out.shapes[ix + 1] = tmp
+            }
+            i -= 1
+        }
+        return out
+    }
+    let i = 0u64
+    while i + 1 < out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i + 1].id) && !shape_id_selected(ids, out.shapes[i].id) {
+            let tmp = out.shapes[i].clone()
+            out.shapes[i] = out.shapes[i + 1].clone()
+            out.shapes[i + 1] = tmp
+        }
+        i += 1
+    }
+    out
+}
+
+pub fn shape_align(sl: Slide, size: str, ids: Vec<u64>, mode: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() == 0 { return out }
+    let lx = 1.0e9
+    let rx = -1.0e9
+    let ty = 1.0e9
+    let by = -1.0e9
+    let found = false
+    for i in 0..out.shapes.len() {
+        let sh = out.shapes[i]
+        if shape_id_selected(ids, sh.id) {
+            found = true
+            if sh.x < lx { lx = sh.x }
+            if sh.x + sh.w > rx { rx = sh.x + sh.w }
+            if sh.y < ty { ty = sh.y }
+            if sh.y + sh.h > by { by = sh.y + sh.h }
+        }
+    }
+    if !found { return out }
+    for i in 0..out.shapes.len() {
+        let sh = out.shapes[i]
+        if shape_id_selected(ids, sh.id) {
+            if mode == "left" { out.shapes[i].x = lx }
+            else if mode == "right" { out.shapes[i].x = rx - sh.w }
+            else if mode == "center" { out.shapes[i].x = (lx + rx) / 2.0 - sh.w / 2.0 }
+            else if mode == "top" { out.shapes[i].y = ty }
+            else if mode == "bottom" { out.shapes[i].y = by - sh.h }
+            else if mode == "middle" { out.shapes[i].y = (ty + by) / 2.0 - sh.h / 2.0 }
+        }
+    }
+    out
+}
+
+pub fn shape_distribute(sl: Slide, size: str, ids: Vec<u64>, horizontal: bool) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() < 3 { return out }
+    let idxs: Vec<u64> = []
+    for i in 0..out.shapes.len() {
+        if shape_id_selected(ids, out.shapes[i].id) { idxs.push(i) }
+    }
+    let n = idxs.len()
+    if n < 3 { return out }
+    // insertion sort the indices by centre on the chosen axis
+    for a in 1..n {
+        let key = idxs[a]
+        let kc = if horizontal { out.shapes[key].x + out.shapes[key].w / 2.0 } else { out.shapes[key].y + out.shapes[key].h / 2.0 }
+        let j = a
+        while j > 0 {
+            let prev = idxs[j - 1]
+            let pc = if horizontal { out.shapes[prev].x + out.shapes[prev].w / 2.0 } else { out.shapes[prev].y + out.shapes[prev].h / 2.0 }
+            if pc <= kc { break }
+            idxs[j] = prev
+            j -= 1
+        }
+        idxs[j] = key
+    }
+    let first = idxs[0]
+    let last = idxs[n - 1]
+    let c0 = if horizontal { out.shapes[first].x + out.shapes[first].w / 2.0 } else { out.shapes[first].y + out.shapes[first].h / 2.0 }
+    let c1 = if horizontal { out.shapes[last].x + out.shapes[last].w / 2.0 } else { out.shapes[last].y + out.shapes[last].h / 2.0 }
+    let step = (c1 - c0) / (n - 1).to_f64()
+    for k in 1..n - 1 {
+        let ix = idxs[k]
+        let c = c0 + step * k.to_f64()
+        if horizontal { out.shapes[ix].x = c - out.shapes[ix].w / 2.0 } else { out.shapes[ix].y = c - out.shapes[ix].h / 2.0 }
+    }
+    out
+}
+
+pub fn shape_delete(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let targets = shape_expand_groups(out.clone(), ids)
+    let keep: Vec<Shape> = []
+    for i in 0..out.shapes.len() {
+        if !shape_id_selected(targets, out.shapes[i].id) { keep.push(out.shapes[i].clone()) }
+    }
+    out.shapes = keep
+    out
+}
+
+pub fn shape_duplicate(sl: Slide, size: str, id: u64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    let src = shape_index_of(out, id)
+    if src is .Some(ix) {
+        let copy = out.shapes[ix].clone()
+        let dup = Shape { id: fresh, kind: copy.kind.clone(), x: copy.x + 12.0, y: copy.y + 12.0, w: copy.w, h: copy.h, rot: copy.rot, text: copy.text.clone(), fill: copy.fill.clone(), outline: copy.outline.clone(), bold: copy.bold, size: copy.size }
+        out.shapes.push(dup)
+    }
+    out
+}
+
+pub fn shape_add_text(sl: Slide, size: str, text: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    let n = out.shapes.len()
+    let oy = 40.0 + (n % 6).to_f64() * 30.0
+    out.shapes.push(Shape { id: fresh, kind: "text", x: 120.0, y: oy, w: 320.0, h: 60.0, text: text.clone(), size: 18.0 })
+    out
+}
+
+pub fn shape_by_id(sl: Slide, size: str, id: u64) -> Shape {
+    let shapes = slide_shapes(sl, size)
+    for i in 0..shapes.len() {
+        if shapes[i].id == id { return shapes[i].clone() }
+    }
+    Shape {}
+}
+
+
+priv fn id_in_set(ids: [u64], id: u64) -> bool {
+    for i in 0..ids.len() {
+        if ids[i] == id { return true }
+    }
+    false
+}
+
+/// Parent group of `id`, or 0 when `id` is a top-level group (or has no node).
+pub fn group_parent(groups: [GroupNode], id: u64) -> u64 {
+    for i in 0..groups.len() {
+        if groups[i].id == id { return groups[i].parent }
+    }
+    0u64
+}
+
+/// Every group id in the subtree rooted at `gid`, including `gid` itself.
+pub fn group_subtree(groups: [GroupNode], gid: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    out.push(gid)
+    let i = 0u64
+    while i < out.len() {
+        let cur = out[i]
+        for k in 0..groups.len() {
+            if groups[k].parent == cur && !shape_id_selected(out.clone(), groups[k].id) { out.push(groups[k].id) }
+        }
+        i = i + 1u64
+    }
+    out
+}
+
+/// Shape ids of a group and every nested group inside it.
+pub fn shape_group_members(sl: Slide, gid: u64) -> Vec<u64> {
+    let ids: Vec<u64> = []
+    if gid == 0u64 { return ids }
+    let subs = group_subtree(sl.groups.view_of(), gid)
+    for i in 0..sl.shapes.len() {
+        let g = sl.shapes[i].group
+        if g > 0u64 && id_in_set(subs.view_of(), g) { ids.push(sl.shapes[i].id) }
+    }
+    ids
+}
+
+/// Next free group id for this slide.
+pub fn shape_next_group_id(sl: Slide) -> u64 {
+    let top = 1u64
+    for i in 0..sl.shapes.len() {
+        if sl.shapes[i].group >= top { top = sl.shapes[i].group + 1u64 }
+    }
+    for i in 0..sl.groups.len() {
+        if sl.groups[i].id >= top { top = sl.groups[i].id + 1u64 }
+    }
+    top
+}
+
+/// Outermost group that contains `gid`.
+pub fn group_root(groups: [GroupNode], gid: u64) -> u64 {
+    let cur = gid
+    let guard = 0u64
+    while guard < 16u64 {
+        let p = group_parent(groups.clone(), cur)
+        if p == 0u64 { return cur }
+        cur = p
+    }
+    cur
+}
+
+/// Expands a selection so that any grouped shape pulls in the rest of its top-level group.
+pub fn shape_expand_groups(sl: Slide, ids: Vec<u64>) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let roots: Vec<u64> = []
+    for i in 0..sl.shapes.len() {
+        let sh = sl.shapes[i]
+        if shape_id_selected(ids, sh.id) && sh.group > 0u64 {
+            let root = group_root(sl.groups.view_of(), sh.group)
+            if !shape_id_selected(roots, root) { roots.push(root) }
+        }
+    }
+    for i in 0..sl.shapes.len() {
+        let sh = sl.shapes[i]
+        if shape_id_selected(ids, sh.id) { out.push(sh.id) }
+        else if sh.group > 0u64 && !roots.is_empty() {
+            let root = group_root(sl.groups.view_of(), sh.group)
+            if shape_id_selected(roots, root) { out.push(sh.id) }
+        }
+    }
+    out
+}
+
+/// Groups the selection. Existing groups whose members are all selected become nested
+/// child groups of the new group; partially selected groups are flattened into it.
+pub fn shape_group(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if ids.len() < 2u64 { return out }
+    let new_gid = shape_next_group_id(out.clone())
+    out.groups.push(GroupNode { id: new_gid, parent: 0u64 })
+    let inner: Vec<u64> = []
+    for i in 0..out.shapes.len() {
+        let g = out.shapes[i].group
+        if g > 0u64 && shape_id_selected(ids, out.shapes[i].id) && !shape_id_selected(inner.clone(), g) {
+            let covered = true
+            for j in 0..out.shapes.len() {
+                if out.shapes[j].group == g && !shape_id_selected(ids, out.shapes[j].id) { covered = false }
+            }
+            if covered { inner.push(g) }
+        }
+    }
+    for i in 0..out.shapes.len() {
+        if !shape_id_selected(ids, out.shapes[i].id) { continue }
+        let g = out.shapes[i].group
+        if g > 0u64 && shape_id_selected(inner.clone(), g) {
+            for k in 0..out.groups.len() {
+                if out.groups[k].id == g && out.groups[k].parent == 0u64 { out.groups[k].parent = new_gid }
+            }
+        } else {
+            out.shapes[i].group = new_gid
+        }
+    }
+    out
+}
+
+/// Dissolves the innermost group of the selection: its shapes move up to the parent
+/// group (or to the slide when there is none) and its node leaves the tree.
+pub fn shape_ungroup(sl: Slide, size: str, ids: Vec<u64>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let targets: Vec<u64> = []
+    for i in 0..out.shapes.len() {
+        let sh = out.shapes[i]
+        if shape_id_selected(ids, sh.id) && sh.group > 0u64 && !shape_id_selected(targets.clone(), sh.group) { targets.push(sh.group) }
+    }
+    if targets.is_empty() { return out }
+    for i in 0..out.shapes.len() {
+        let g = out.shapes[i].group
+        if g > 0u64 && shape_id_selected(targets.clone(), g) {
+            out.shapes[i].group = group_parent(out.groups.view_of(), g)
+        }
+    }
+    let kept: Vec<GroupNode> = []
+    for k in 0..out.groups.len() {
+        let node = out.groups[k]
+        if !shape_id_selected(targets.clone(), node.id) {
+            let p = node.parent
+            let np = if p > 0u64 && shape_id_selected(targets.clone(), p) { group_parent(out.groups.view_of(), p) } else { p }
+            kept.push(GroupNode { id: node.id, parent: np })
+        }
+    }
+    out.groups = kept
+    out
+}
+
+pub fn shape_add_picture(sl: Slide, size: str, src: str, data: Vec<u8>) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    out.shapes.push(Shape { id: fresh, kind: "picture", x: 260.0, y: 140.0, w: 400.0, h: 225.0, src: src.clone(), data: data.clone(), crop: "fit" })
+    out
+}
+
+pub fn shape_add_table(sl: Slide, size: str, rows: u64, cols: u64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    let fresh = shape_next_id(out)
+    let n_rows = if rows < 1 { 1u64 } else { if rows > 12 { 12u64 } else { rows } }
+    let n_cols = if cols < 1 { 1u64 } else { if cols > 8 { 8u64 } else { cols } }
+    let filled: Vec<str> = []
+    for r in 0..n_rows {
+        for c in 0..n_cols {
+            filled.push(if r == 0 { "Column ${c + 1}" } else { "Cell ${r + 1},${c + 1}" })
+        }
+    }
+    out.shapes.push(Shape { id: fresh, kind: "table", x: 180.0, y: 160.0, w: 560.0, h: 40.0 + 28.0 * n_rows.to_f64(), rows: n_rows, cols: n_cols, cells: filled, header: true })
+    out
+}
+
+/// Human-readable group path for the inspector, e.g. `G4 › G2` from the innermost
+/// group outward. Empty when the shape is not grouped.
+pub fn group_path_label(sl: Slide, gid: u64) -> str {
+    if gid == 0u64 { return "" }
+    let out = ""
+    let cur = gid
+    let guard = 0u64
+    while cur > 0u64 && guard < 16u64 {
+        if out.is_empty() { out = "G${cur}" } else { out = "${out} › G${cur}" }
+        cur = group_parent(sl.groups.view_of(), cur)
+        guard = guard + 1u64
+    }
+    out
+}
+
+/// Bounding box (x, y, w, h) of every shape in a group (including nested groups),
+/// or `.None` when the group is empty.
+pub fn shape_group_bounds(sl: Slide, size: str, group_id: u64) -> Option<(f64, f64, f64, f64)> {
+    if group_id == 0u64 { return .None }
+    let members = shape_group_members(sl.clone(), group_id)
+    if members.is_empty() { return .None }
+    let shapes = slide_shapes(sl, size)
+    let found = false
+    let minx = 0.0
+    let miny = 0.0
+    let maxx = 0.0
+    let maxy = 0.0
+    for i in 0..shapes.len() {
+        if id_in_set(members.view_of(), shapes[i].id) {
+            let x = shapes[i].x
+            let y = shapes[i].y
+            let w = shapes[i].w
+            let h = shapes[i].h
+            if !found {
+                minx = x
+                miny = y
+                maxx = x + w
+                maxy = y + h
+                found = true
+            } else {
+                if x < minx { minx = x }
+                if y < miny { miny = y }
+                if x + w > maxx { maxx = x + w }
+                if y + h > maxy { maxy = y + h }
+            }
+        }
+    }
+    if !found { return .None }
+    .Some((minx, miny, maxx - minx, maxy - miny))
+}
+
+/// Scales every shape of a group (and its nested groups) about the group's centre.
+pub fn shape_group_scale(sl: Slide, size: str, group_id: u64, factor: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if group_id == 0u64 || factor <= 0.0 { return out }
+    if shape_group_bounds(out.clone(), size, group_id) is .Some(b) {
+        let cx = b.0 + b.2 / 2.0
+        let cy = b.1 + b.3 / 2.0
+        let members = shape_group_members(out.clone(), group_id)
+        for i in 0..out.shapes.len() {
+            if id_in_set(members.view_of(), out.shapes[i].id) {
+                let x = out.shapes[i].x
+                let y = out.shapes[i].y
+                let w = out.shapes[i].w
+                let h = out.shapes[i].h
+                out.shapes[i].w = w * factor
+                out.shapes[i].h = h * factor
+                out.shapes[i].x = cx + (x - cx) * factor
+                out.shapes[i].y = cy + (y - cy) * factor
+            }
+        }
+    }
+    out
+}
+
+/// Moves every shape of a group (and its nested groups) by the same offset.
+pub fn shape_group_move(sl: Slide, size: str, group_id: u64, dx: f64, dy: f64) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    if group_id == 0u64 { return out }
+    let members = shape_group_members(out.clone(), group_id)
+    for i in 0..out.shapes.len() {
+        if id_in_set(members.view_of(), out.shapes[i].id) {
+            out.shapes[i].x = out.shapes[i].x + dx
+            out.shapes[i].y = out.shapes[i].y + dy
+        }
+    }
+    out
+}
+
+pub fn shape_set_cell(sl: Slide, size: str, id: u64, row: u64, col: u64, text: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        if out.shapes[i].id == id && out.shapes[i].kind == "table" {
+            let cols = out.shapes[i].cols
+            let at = row * cols + col
+            if at < out.shapes[i].cells.len() { out.shapes[i].cells[at] = text.clone() }
+        }
+    }
+    out
+}
+
+pub fn shape_sync_text(sl: Slide, size: str) -> Slide {
+    let out = slide_ensure_shapes(sl, size)
+    for i in 0..out.shapes.len() {
+        let k = out.shapes[i].kind.clone()
+        if k == "title" { out.shapes[i].text = sl.title.clone() }
+        else if k == "subtitle" { out.shapes[i].text = sl.subtitle.clone() }
+        else if k == "body" { out.shapes[i].text = sl.body.clone() }
     }
     out
 }

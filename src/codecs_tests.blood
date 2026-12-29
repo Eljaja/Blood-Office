@@ -35,6 +35,32 @@ test "xlsx export import roundtrip preserves sheets formulas and strings" {
     assert cell_display(back, 0, 4, 3) == "$6,600.00"
 }
 
+test "xlsx conditional formatting roundtrip preserves rules" {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Region" }
+        Cell { row: 1, col: 0, raw: "North" }
+        Cell { row: 1, col: 1, raw: "1200" }
+        Cell { row: 2, col: 1, raw: "480" }
+    ]
+    let rules: Vec<CondRule> = [
+        CondRule { col: 1, op: "gt", value: 1000.0, color: "B01E2E" }
+        CondRule { col: 1, op: "lt", value: 500.0, color: "1D6F42" }
+    ]
+    let b = CalcBook { title: "Rules", sheets: [Sheet { name: "Data", cells, rules }], active: 0 }
+    let bytes = export_xlsx(b)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("xl/styles.xml") is .Some(_)
+    let back = import_xlsx(bytes)?
+    assert back.sheets[0].rules.len() == 2
+    assert back.sheets[0].rules[0].col == 1
+    assert back.sheets[0].rules[0].op == "gt"
+    assert back.sheets[0].rules[0].value == 1000.0
+    assert back.sheets[0].rules[0].color == "B01E2E"
+    assert back.sheets[0].rules[1].op == "lt"
+    assert back.sheets[0].rules[1].value == 500.0
+    assert back.sheets[0].rules[1].color == "1D6F42"
+}
+
 test "pptx export import roundtrip preserves slides titles and backgrounds" {
     let d = deck_sample()
     let bytes = export_pptx(d)?
@@ -73,6 +99,132 @@ test "pdf export produces structurally valid pdf with extractable text" {
     assert text.contains("Blood")
 }
 
+test "merged template exports to pdf with filled fields" {
+    let t = table_from_grid([
+        [WCell { text: "Item", bold: true }, WCell { text: "Amount", bold: true }],
+        [WCell { text: "{Product}" }, WCell { text: "{Total}" }],
+    ], true)
+    let doc = WriterDoc {
+        title: "Invoice {InvoiceNo}"
+        author: "Blood"
+        paragraphs: [WPara { text: "Invoice {InvoiceNo} for {Customer}" }, table_para(t)]
+    }
+    let merged = writer_merge_template(doc, ["InvoiceNo", "Customer", "Product", "Total"], ["2043", "Acme", "Widget", "$1,200"])
+    let bytes = export_pdf(merged)
+    let pdf_doc = pdf.parse_doc(bytes)?
+    let pages = pdf.collect_pages(bytes, mut pdf_doc)?
+    let out = std.bytes.Bytes.new()
+    pdf.extract_all_text(bytes, mut pdf_doc, pages.view_of(), mut out)?
+    let text = out.to_str() ?? ""
+    assert text.contains("Invoice 2043 for Acme")
+    assert text.contains("Widget")
+}
+
+
+test "pptx speaker notes export import roundtrip" {
+    let d = Deck { title: "Notes Deck", author: "Blood", slides: [
+        Slide { title: "One", body: "Point", notes: "Remember to smile
+
+
+
+Second line" }
+        Slide { title: "Two", body: "Other" }
+    ] }
+    let bytes = export_pptx(d)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("ppt/notesSlides/notesSlide1.xml") is .Some(_)
+    assert arch.find("ppt/notesSlides/notesSlide2.xml") is .None
+    assert arch.find("ppt/notesMasters/notesMaster1.xml") is .Some(_)
+    let back = import_pptx(bytes)?
+    assert back.slides.len() == 2
+    let notes_norm = back.slides[0].notes.replace("
+", "
+")
+    assert notes_norm.contains("Remember to smile")
+    assert notes_norm.contains("Second line")
+    assert back.slides[1].notes == ""
+    assert back.slides[0].title == "One"
+}
+
+test "odt import extracts headings paragraphs tables and lists" {
+    let content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:ascii\" xmlns:table=\"urn:ascii2\"><office:body><office:text><text:h text:outline-level=\"1\">Report Title</text:h><text:p>Intro paragraph.</text:p><table:table><table:table-row><table:table-cell><text:p>Item</text:p></table:table-cell><table:table-cell><text:p>Qty</text:p></table:table-cell></table:table-row><table:table-row><table:table-cell><text:p>Bolt</text:p></table:table-cell><table:table-cell><text:p>12</text:p></table:table-cell></table:table-row></table:table><text:list><text:list-item><text:p>First bullet</text:p></text:list-item></text:list></office:text></office:body></office:document-content>"
+    let parts: Vec<ZipEntryText> = [
+        ZipEntryText { path: "mimetype", text: "application/vnd.oasis.opendocument.text" }
+        ZipEntryText { path: "content.xml", text: content }
+    ]
+    let bytes = zip_write_text_entries(parts)?
+    let doc = import_odt(bytes)?
+    assert doc.paragraphs[0].text == "Report Title"
+    assert doc.paragraphs[0].style == "Heading 1"
+    assert doc.paragraphs[1].text == "Intro paragraph."
+    assert para_is_table(doc.paragraphs[2])
+    assert table_cell_text(doc.paragraphs[2].table, 1, 0) == "Bolt"
+    assert doc.paragraphs[3].list_kind == "bullet"
+    assert doc.paragraphs[3].text == "First bullet"
+}
+
+test "ods import extracts sheets numeric cells and repeats" {
+    let content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:ascii\" xmlns:table=\"urn:ascii2\"><office:body><office:spreadsheet><table:table table:name=\"Budget\"><table:table-row><table:table-cell office:value-type=\"string\"><text:p>Region</text:p></table:table-cell><table:table-cell office:value-type=\"float\" office:value=\"1200\"><text:p>1200</text:p></table:table-cell><table:table-cell table:number-columns-repeated=\"2\" office:value-type=\"float\" office:value=\"7\"/></table:table-row><table:table-row><table:table-cell office:value-type=\"currency\" office:value=\"42.5\"><text:p>42.5</text:p></table:table-cell></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>"
+    let parts: Vec<ZipEntryText> = [
+        ZipEntryText { path: "mimetype", text: "application/vnd.oasis.opendocument.spreadsheet" }
+        ZipEntryText { path: "content.xml", text: content }
+    ]
+    let bytes = zip_write_text_entries(parts)?
+    let book = import_ods(bytes)?
+    assert book.sheets.len() == 1
+    assert book.sheets[0].name == "Budget"
+    assert get_cell(book.sheets[0], 0, 0).raw == "Region"
+    assert get_cell(book.sheets[0], 0, 1).raw == "1200"
+    assert get_cell(book.sheets[0], 0, 2).raw == "7"
+    assert get_cell(book.sheets[0], 0, 3).raw == "7"
+    assert get_cell(book.sheets[0], 1, 0).raw == "42.5"
+    assert get_cell(book.sheets[0], 1, 0).fmt == "currency"
+}
+
+test "odp import extracts slide titles and bodies" {
+    let content = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:ascii\" xmlns:draw=\"urn:ascii3\"><office:body><office:presentation><draw:page><draw:frame><text:p>Kickoff Deck</text:p></draw:frame><draw:frame><text:p>Welcome everyone</text:p></draw:frame><draw:frame><text:p>Agenda overview</text:p></draw:frame></draw:page><draw:page><draw:frame><text:p>Wrap up</text:p></draw:frame></draw:page></office:presentation></office:body></office:document-content>"
+    let parts: Vec<ZipEntryText> = [
+        ZipEntryText { path: "mimetype", text: "application/vnd.oasis.opendocument.presentation" }
+        ZipEntryText { path: "content.xml", text: content }
+    ]
+    let bytes = zip_write_text_entries(parts)?
+    let deck = import_odp(bytes)?
+    assert deck.slides.len() == 2
+    assert deck.slides[0].title == "Kickoff Deck"
+    let body_norm = deck.slides[0].body.replace("
+", "
+")
+    assert body_norm.contains("Welcome everyone")
+    assert body_norm.contains("Agenda overview")
+    assert deck.slides[1].title == "Wrap up"
+}
+
+test "redline export marks insertions and deletions" {
+    let orig = WriterDoc { title: "Plan", author: "Blood", paragraphs: [
+        WPara { text: "Same line" }
+        WPara { text: "Old value" }
+        WPara { text: "Cut me" }
+    ] }
+    let rev = WriterDoc { title: "Plan", author: "Blood", paragraphs: [
+        WPara { text: "Same line" }
+        WPara { text: "New value" }
+        WPara { text: "Added line" }
+    ] }
+    let rl = export_redline(orig, rev)?
+    assert rl.ins == 2
+    assert rl.del == 2
+    let arch = zip.Archive.from_bytes(rl.bytes)?
+    let doc_xml = zip_read_text(arch, "word/document.xml")
+    assert doc_xml.contains("<w:ins ")
+    assert doc_xml.contains("<w:del ")
+    assert doc_xml.contains("w:delText")
+    assert doc_xml.contains("New value")
+    assert doc_xml.contains("Cut me")
+    let plain = export_redline(orig, orig)?
+    assert plain.ins == 0 && plain.del == 0
+    let back = import_docx(rl.bytes)?
+    assert back.paragraphs.len() >= 3
+}
 
 test "docx table roundtrip keeps rows cells and header" {
     let t = table_from_grid([
@@ -91,4 +243,404 @@ test "docx table roundtrip keeps rows cells and header" {
     assert tb.table.header
     assert table_cell_text(tb.table, 0, 0) == "Studio"
     assert table_cell_text(tb.table, 2, 1) == ".xlsx .csv"
+}
+
+
+test "docx re-save is byte preserving for untouched parts" {
+    let src = export_docx(writer_sample())?
+    let back = import_docx(src)?
+    let again = export_docx(back)?
+    let doc1 = zip_read_text(zip.Archive.from_bytes(src)?, "word/document.xml")
+    let doc2 = zip_read_text(zip.Archive.from_bytes(again)?, "word/document.xml")
+    assert doc1 == doc2
+    let e1 = zip.Archive.entries(zip.Archive.from_bytes(src)?)
+    let e2 = zip.Archive.entries(zip.Archive.from_bytes(again)?)
+    assert e1.len() == e2.len()
+    for i in 0..e1.len() {
+        if e1[i].path != "word/document.xml" {
+            assert e1[i].raw_compressed == e2[i].raw_compressed
+        }
+    }
+}
+
+test "docx edited paragraph regenerates only its own block" {
+    let src = export_docx(writer_sample())?
+    let doc = import_docx(src)?
+    doc.paragraphs[3].text = "Edited line ${doc.paragraphs.len()}"
+    let again = export_docx(doc)?
+    let xml2 = zip_read_text(zip.Archive.from_bytes(again)?, "word/document.xml")
+    assert xml2.contains("Edited line")
+    assert xml2.contains("The Blood Office Manifesto")
+    assert xml2.contains("<w:sectPr>")
+    let xml1 = zip_read_text(zip.Archive.from_bytes(src)?, "word/document.xml")
+    let untouched = xml1.split("Edited line")
+    assert untouched.len() == 1
+    assert xml2.contains("<w:tbl>")
+}
+
+test "docx roundtrip keeps strike vert highlight font indent and spacing" {
+    let doc = WriterDoc { title: "Fmt", author: "Blood", paragraphs: [
+        WPara { text: "Styled", strike: true, vert: "sup", highlight: "FFF59D", font: "Georgia", indent_left: 720, indent_first: 360, line: 360 }
+    ] }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    let p = back.paragraphs[0]
+    assert p.strike
+    assert p.vert == "sup"
+    assert p.highlight == "FFF59D"
+    assert p.font == "Georgia"
+    assert p.indent_left == 720
+    assert p.indent_first == 360
+    assert p.line == 360
+}
+
+test "docx revision roundtrip marks ins and del" {
+    let doc = WriterDoc { title: "R", author: "A", paragraphs: [
+        WPara { text: "Stay" },
+        WPara { text: "Added", rev: "ins" },
+        WPara { text: "Removed", rev: "del" },
+    ] }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    assert back.paragraphs.len() == 3
+    assert back.paragraphs[0].rev == ""
+    assert back.paragraphs[1].rev == "ins"
+    assert back.paragraphs[1].text == "Added"
+    assert back.paragraphs[2].rev == "del"
+    let acc = accept_revisions(back)
+    assert acc.paragraphs.len() == 2
+    assert acc.paragraphs[1].text == "Added"
+    let rej = reject_revisions(back)
+    assert rej.paragraphs.len() == 2
+    assert rej.paragraphs[1].text == "Removed"
+}
+
+test "docx roundtrip keeps orientation margins header footer" {
+    let doc = WriterDoc { title: "L", author: "A", paragraphs: [WPara { text: "Hello" }], orientation: "landscape", margin_left: 720, margin_right: 720, margin_top: 720, margin_bottom: 720, header: "My Header", footer: "My Footer" }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    assert back.orientation == "landscape"
+    assert back.margin_left == 720
+    assert back.header == "My Header"
+    assert back.footer == "My Footer"
+}
+
+test "xlsx export writes chart parts for native charts" {
+    let book = calc_sample()
+    book.sheets[0].charts.push(Chart { kind: "bar", title: "Sales", range: "A2:B6" })
+    let bytes = export_xlsx(book)?
+    let arch = zip.Archive.from_bytes(bytes)?
+    assert arch.find("xl/charts/chart1.xml") is .Some(_)
+    assert arch.find("xl/drawings/drawing1.xml") is .Some(_)
+    let chart_xml = zip_read_text(zip.Archive.from_bytes(bytes)?, "xl/charts/chart1.xml")
+    assert chart_xml.contains("barChart")
+    assert chart_xml.contains("Sales")
+    let sheet_xml = zip_read_text(zip.Archive.from_bytes(bytes)?, "xl/worksheets/sheet1.xml")
+    assert sheet_xml.contains("<drawing r:id=\"rId1\"/>")
+}
+
+test "deck audit flags empty titles and missing notes" {
+    let deck = Deck { slides: [Slide { title: "Good", body: "x", notes: "note" }, Slide { title: "", body: "y", notes: "" }] }
+    let issues = deck_audit_issues(deck)
+    assert issues.len() == 2
+    assert issues[0].contains("slide 2: empty title")
+    assert issues[1].contains("slide 2: missing speaker notes")
+}
+
+test "search counts occurrences and extracts text from files" {
+    assert count_occurrences("the cat sat on the mat", "the") == 2
+    assert count_occurrences("abcabc", "abc") == 2
+    assert count_occurrences("aaa", "aa") == 1
+    assert count_occurrences("", "a") == 0
+    assert count_occurrences("aaa", "") == 0
+    assert search_ext_supported("docx")
+    assert !search_ext_supported("exe")
+    let bytes = export_docx(writer_sample())?
+    let txt = extract_search_text("docx", bytes)
+    assert txt.contains("Blood Office Manifesto")
+    let md = extract_search_text("md", std.bytes.of_str("# Hello
+world"))
+    assert md.contains("Hello")
+}
+
+test "pptx roundtrip preserves slide transitions and animations" {
+    let s0 = Slide { title: "One", transition: "fade", trans_dur: 1.25, trans_advance: "after", trans_after: 3.5, anim: "flyIn", anim_dur: 0.75 }
+    let s1 = Slide { title: "Two", transition: "push", anim: "appear" }
+    let d = Deck { title: "FX", slides: [s0, s1] }
+    let back = import_pptx(export_pptx(d)?)?
+    assert back.slides.len() == 2
+    assert back.slides[0].transition == "fade"
+    assert back.slides[0].trans_advance == "after"
+    assert back.slides[0].trans_after > 3.4 && back.slides[0].trans_after < 3.6
+    assert back.slides[0].anim == "flyIn"
+    assert back.slides[1].transition == "push"
+    assert back.slides[1].anim == "appear"
+    let raw = export_pptx(d)?
+    assert raw.len() > 100
+}
+
+test "docx roundtrip keeps footnotes and citations" {
+    let doc = WriterDoc { title: "Refs", paragraphs: [WPara { text: "Body paragraph" }], footnotes: ["First note text", "Second note"], citations: ["Sarem 2026"] }
+    let bytes = export_docx(doc)?
+    let back = import_docx(bytes)?
+    assert back.footnotes.len() == 2
+    assert back.footnotes[0] == "First note text"
+    assert back.footnotes[1] == "Second note"
+    assert back.citations.len() == 1
+    assert back.citations[0] == "Sarem 2026"
+    assert back.paragraphs.len() == 1
+    assert back.paragraphs[0].text == "Body paragraph"
+}
+
+test "pdf export includes footnotes and citations" {
+    let doc = WriterDoc { title: "Refs", paragraphs: [WPara { text: "Body" }], footnotes: ["Footnote alpha"], citations: ["Sarem 2026"] }
+    let pdf = export_pdf(doc)
+    let text = std.text.from_utf8_lossy(pdf.view_of())
+    assert text.contains("Footnote alpha")
+    assert text.contains("Sarem 2026")
+    assert text.contains("References")
+}
+
+test "pptx roundtrip preserves per-shape animation targets and geometry" {
+    let sh1 = Shape { id: 2, kind: "title", x: 60.0, y: 40.0, w: 500.0, h: 80.0, text: "T", anim: "fade", anim_dur: 0.75 }
+    let sh2 = Shape { id: 7, kind: "text", x: 200.0, y: 200.0, w: 300.0, h: 100.0, text: "Box", anim: "flyIn" }
+    let s0 = Slide { title: "T", shapes: [sh1, sh2] }
+    let d = Deck { title: "Shapes", slides: [s0] }
+    let back = import_pptx(export_pptx(d)?)?
+    let sh = back.slides[0].shapes
+    assert sh.len() == 2
+    assert sh[0].id == 2 && sh[0].anim == "fade"
+    assert sh[1].id == 7 && sh[1].anim == "flyIn"
+    assert sh[1].x > 190.0 && sh[1].x < 210.0
+    assert sh[1].w > 290.0 && sh[1].w < 310.0
+}
+
+test "pptx roundtrip preserves picture table and group shapes" {
+    let png: Vec<u8> = [0x89u8, 0x50u8, 0x4Eu8, 0x47u8, 0x0Du8, 0x0Au8, 0x1Au8, 0x0Au8, 1u8, 2u8, 3u8, 4u8]
+    let pic = Shape { id: 10, kind: "picture", x: 100.0, y: 80.0, w: 200.0, h: 120.0, data: png }
+    let tbl = Shape { id: 11, kind: "table", x: 50.0, y: 300.0, w: 400.0, h: 90.0, rows: 2, cols: 2, cells: ["H1", "H2", "A", "B"], header: true }
+    let a = Shape { id: 12, kind: "text", x: 10.0, y: 10.0, w: 100.0, h: 40.0, text: "A", group: 1 }
+    let b = Shape { id: 13, kind: "text", x: 10.0, y: 60.0, w: 100.0, h: 40.0, text: "B", group: 1 }
+    let d = Deck { title: "Mix", slides: [Slide { title: "Mix", shapes: [pic, tbl, a, b] }] }
+    let bytes = export_pptx(d)?
+    let back = import_pptx(bytes)?
+    let shapes = back.slides[0].shapes
+    assert shapes.len() == 4
+    let seen_pic = false
+    let seen_tbl = false
+    let seen_grp = 0u64
+    for sh in shapes {
+        if sh.id == 10 {
+            seen_pic = true
+            assert sh.kind == "picture"
+            assert sh.data.len() == 12
+            assert sh.x > 95.0 && sh.x < 105.0
+        }
+        if sh.id == 11 {
+            seen_tbl = true
+            assert sh.kind == "table"
+            assert sh.rows == 2 && sh.cols == 2
+            assert sh.cells.len() == 4
+            assert sh.cells[0] == "H1"
+            assert sh.cells[3] == "B"
+        }
+        if sh.group > 0 { seen_grp += 1 }
+    }
+    assert seen_pic
+    assert seen_tbl
+    assert seen_grp == 2
+}
+
+test "pdf export encodes accents and euro as WinAnsi" {
+    let doc = WriterDoc { title: "T", paragraphs: [WPara { text: "Compte rendu été 1 250 € à payer Ünïcödé ñ ç œ …" }] }
+    let pdf = export_pdf(doc)
+    let text = std.text.from_utf8_lossy(pdf.view_of())
+    assert text.contains("\\351")
+    assert text.contains("\\200")
+    assert text.contains("\\340")
+    assert text.contains("\\234")
+    assert text.contains("\\205")
+    assert !text.contains("rendu ?")
+}
+
+test "pdf unsupported characters are reported" {
+    let doc = WriterDoc { title: "T", paragraphs: [WPara { text: "ok € 漢字" }] }
+    let rep = export_pdf_report(doc)
+    assert rep.unsupported == 2
+    assert rep.bytes.len() > 100
+}
+
+test "docx roundtrip keeps layout controls and watermark" {
+    let src = writer_sample()
+    src.columns = 2u64
+    src.page_border = "2F80ED"
+    src.line_numbers = true
+    src.watermark = "DRAFT"
+    src.page_color = "EEF2FF"
+    let bytes = export_docx(src)?
+    let arch = zip.Archive.from_bytes(bytes.clone())?
+    let doc_xml = std.text.from_utf8_lossy((zip_read_bytes(arch, "word/document.xml") ?? []).view_of())
+    assert std.text.contains(doc_xml, "<w:cols w:num=\"2\"")
+    assert std.text.contains(doc_xml, "<w:pgBorders")
+    assert std.text.contains(doc_xml, "<w:lnNumType")
+    assert std.text.contains(doc_xml, "<w:background w:color=\"EEF2FF\"/>")
+    let hdr_xml = std.text.from_utf8_lossy((zip_read_bytes(arch, "word/header1.xml") ?? []).view_of())
+    assert std.text.contains(hdr_xml, "DRAFT")
+    let back = import_docx(bytes)?
+    assert back.columns == 2u64
+    assert back.page_border == "2F80ED"
+    assert back.line_numbers
+    assert back.page_color == "EEF2FF"
+}
+
+test "mail merge runs records from csv to docx and pdf" {
+    let csv = "Name,Total\nAcme,10\nGlobex,25\n"
+    let rows = parse_csv_rows(csv, ',')
+    let doc = WriterDoc { title: "Invoice {Name}", paragraphs: [WPara { text: "Invoice for {Name}: {Total}" }] }
+    let fields: Vec<str> = [rows[0][0].clone(), rows[0][1].clone()]
+    let merged_docx = 0u64
+    let merged_pdf = 0u64
+    for r in 1..rows.len() {
+        let rec = rows[r].clone()
+        let out = writer_merge_template(doc, fields, rec)
+        let dx = export_docx(out.clone())?
+        let back = import_docx(dx)?
+        let want = "Invoice for ${rec[0]}: ${rec[1]}"
+        if back.paragraphs[0].text == want { merged_docx = merged_docx + 1u64 }
+        let pdf_bytes = export_pdf(out)
+        let pdf_doc = pdf.parse_doc(pdf_bytes)?
+        let pages = pdf.collect_pages(pdf_bytes, mut pdf_doc)?
+        let buf = std.bytes.Bytes.new()
+        pdf.extract_all_text(pdf_bytes, mut pdf_doc, pages.view_of(), mut buf)?
+        let text = buf.to_str() ?? ""
+        if text.contains("Invoice for ${rec[0]}: ${rec[1]}") { merged_pdf = merged_pdf + 1u64 }
+    }
+    assert merged_docx == 2u64
+    assert merged_pdf == 2u64
+}
+
+test "xlsx roundtrip keeps merged cells and column widths" {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Title" }
+        Cell { row: 1, col: 0, raw: "North" }
+    ]
+    let merges: Vec<str> = ["A1:C1", "A3:B3"]
+    let col_widths: Vec<ColWidth> = [
+        ColWidth { col: 0, width: 24.5 }
+        ColWidth { col: 2, width: 12.0 }
+    ]
+    let b = CalcBook { title: "Layout", sheets: [Sheet { name: "Grid", cells, merges, col_widths }], active: 0 }
+    let bytes = export_xlsx(b)?
+    let back = import_xlsx(bytes)?
+    assert back.sheets[0].merges.len() == 2
+    assert back.sheets[0].merges[0] == "A1:C1"
+    assert back.sheets[0].merges[1] == "A3:B3"
+    assert back.sheets[0].col_widths.len() == 2
+    assert back.sheets[0].col_widths[0].col == 0
+    assert back.sheets[0].col_widths[0].width == 24.5
+    assert back.sheets[0].col_widths[1].col == 2
+    assert back.sheets[0].col_widths[1].width == 12.0
+}
+
+test "pptx roundtrip keeps shape fills" {
+    let deck = deck_sample()
+    let s0 = deck.slides[0]
+    let shapes: Vec<Shape> = [
+        Shape { id: 5, kind: "rect", x: 40.0, y: 60.0, w: 300.0, h: 22.0, fill: "B01E2E" }
+        Shape { id: 6, kind: "body", x: 40.0, y: 120.0, w: 300.0, h: 40.0, text: "Tile", fill: "2B6CB0" }
+    ]
+    let d = Deck { title: deck.title.clone(), slides: [Slide { title: s0.title.clone(), body: s0.body.clone(), shapes }], size: deck.size.clone() }
+    let back = import_pptx(export_pptx(d)?)?
+    let found_rect = false
+    let found_fill = false
+    let found_text = false
+    for sh in back.slides[0].shapes {
+        if sh.fill == "B01E2E" { found_rect = true }
+        if sh.fill == "2B6CB0" { found_fill = true }
+        if sh.text.contains("Tile") { found_text = true }
+    }
+    assert found_rect
+    assert found_fill
+    assert found_text
+}
+
+test "xlsx roundtrip keeps charts with kind title and range" {
+    let cells: Vec<Cell> = [
+        Cell { row: 0, col: 0, raw: "Month" }
+        Cell { row: 0, col: 1, raw: "Sales" }
+        Cell { row: 1, col: 0, raw: "Jan" }
+        Cell { row: 1, col: 1, raw: "10" }
+        Cell { row: 2, col: 0, raw: "Feb" }
+        Cell { row: 2, col: 1, raw: "20" }
+    ]
+    let charts: Vec<Chart> = [
+        Chart { kind: "column", title: "Quarterly", range: "A1:B3" }
+        Chart { kind: "line", title: "Trend", range: "A1:B3" }
+        Chart { kind: "pie", title: "Share", range: "A1:B3" }
+    ]
+    let b = CalcBook { title: "Charts", sheets: [Sheet { name: "Data", cells, charts }], active: 0 }
+    let back = import_xlsx(export_xlsx(b)?)?
+    assert back.sheets[0].charts.len() == 3
+    assert back.sheets[0].charts[0].kind == "column"
+    assert back.sheets[0].charts[0].title == "Quarterly"
+    assert back.sheets[0].charts[0].range == "A1:B3"
+    assert back.sheets[0].charts[1].kind == "line"
+    assert back.sheets[0].charts[1].title == "Trend"
+    assert back.sheets[0].charts[2].kind == "pie"
+    assert back.sheets[0].charts[2].title == "Share"
+}
+
+fn sample_chart_xml(kind: str, title: str) -> str {
+    let inner = if kind == "pie" {
+        "<c:pieChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$$B$$2:$$B$$4</c:f></c:numRef></c:val></c:ser></c:pieChart>"
+    } else if kind == "line" {
+        "<c:lineChart><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$$B$$2:$$B$$4</c:f></c:numRef></c:val></c:ser></c:lineChart>"
+    } else {
+        "<c:barChart><c:barDir val=\"col\"/><c:ser><c:idx val=\"0\"/><c:order val=\"0\"/><c:val><c:numRef><c:f>Data!$$B$$2:$$B$$4</c:f></c:numRef></c:val></c:ser></c:barChart>"
+    }
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><c:chartSpace xmlns:c=\"http://schemas.openxmlformats.org/drawingml/2006/chart\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\"><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>${title}</a:t></a:r></a:p></c:rich></c:tx></c:title>${inner}</c:chart></c:chartSpace>"
+}
+
+test "pptx roundtrip keeps charts with kind title and data" {
+    let deck = deck_sample()
+    let s0 = deck.slides[0]
+    let shapes: Vec<Shape> = [
+        Shape { id: 11, kind: "chart", x: 40.0, y: 60.0, w: 400.0, h: 220.0, chart_xml: sample_chart_xml("column", "Revenue"), chart_kind: "column", chart_title: "Revenue" }
+        Shape { id: 12, kind: "chart", x: 40.0, y: 320.0, w: 400.0, h: 220.0, chart_xml: sample_chart_xml("pie", "Share"), chart_kind: "pie", chart_title: "Share" }
+        Shape { id: 13, kind: "body", x: 480.0, y: 60.0, w: 300.0, h: 60.0, text: "Chart slide" }
+    ]
+    let d = Deck { title: deck.title.clone(), slides: [Slide { title: s0.title.clone(), body: s0.body.clone(), shapes }], size: deck.size.clone() }
+    let bytes = export_pptx(d)?
+    let back = import_pptx(bytes)?
+    let charts: Vec<Shape> = []
+    for sh in back.slides[0].shapes {
+        if sh.kind == "chart" { charts.push(sh.clone()) }
+    }
+    assert charts.len() == 2
+    assert charts[0].chart_kind == "column"
+    assert charts[0].chart_title == "Revenue"
+    assert charts[0].chart_xml.contains("barChart")
+    assert charts[1].chart_kind == "pie"
+    assert charts[1].chart_title == "Share"
+    assert charts[1].chart_xml.contains("pieChart")
+    assert back.slides[0].body.contains("Chart slide")
+}
+
+test "pdf export writes an outline for headings" {
+    let doc = WriterDoc {
+        title: "Outline Doc"
+        paragraphs: [
+            WPara { text: "Overview", style: "Heading 1", size_pt: 22, bold: true }
+            WPara { text: "Body text under the heading." }
+            WPara { text: "Details", style: "Heading 2", size_pt: 17, bold: true }
+            WPara { text: "More body text." }
+        ]
+    }
+    let bytes = export_pdf(doc)
+    let raw = std.text.from_utf8_lossy(bytes.view_of())
+    assert raw.contains("/Outlines")
+    assert raw.contains("/Count 2")
+    assert raw.contains("/Title (Overview)")
+    assert raw.contains("/Title (Details)")
+    assert raw.contains("/XYZ 56")
 }
