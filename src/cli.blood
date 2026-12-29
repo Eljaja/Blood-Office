@@ -113,8 +113,28 @@ fn convert_deck_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } f
     fail OError.Invalid { message: "Slides cannot write .${out_ext} — use .pptx or .bslides" }
 }
 
+fn convert_read_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs } fails { std.sys.IoError, OError } {
+    let in_ext = file_ext_lower(in_path)
+    let out_ext = file_ext_lower(out_path)
+    let raw = std.sys.Fs.read(in_path)?
+    let r = docread(in_ext, raw, path_stem(in_path))?
+    if out_ext == "md" || out_ext == "markdown" { return write_text_file(out_path, r.text)? }
+    if out_ext == "txt" { return write_text_file(out_path, r.text)? }
+    if out_ext == "json" { return write_text_file(out_path, docread_json(r))? }
+    fail OError.Invalid { message: "Reader cannot write .${out_ext} — use .md, .txt or .json" }
+}
+
+priv fn reader_handles(in_ext: str, out_ext: str) -> bool {
+    if out_ext != "md" && out_ext != "markdown" && out_ext != "txt" && out_ext != "json" { return false }
+    if in_ext == "pdf" { return true }
+    in_ext == "xlsx" || in_ext == "pptx"
+}
+
 fn convert_any_file(in_path: str, out_path: str) -> bool needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
     let in_ext = file_ext_lower(in_path)
+    if reader_handles(in_ext, file_ext_lower(out_path)) {
+        return convert_read_file(in_path, out_path)?
+    }
     if in_ext == "xlsx" || in_ext == "ods" || in_ext == "csv" || in_ext == "tsv" || in_ext == "bsheet" {
         return convert_calc_file(in_path, out_path)?
     }
@@ -209,6 +229,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
     }
     if a0 == "--help" || a0 == "-h" {
         cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office <file>                    Open a document in the GUI\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides read <file>              Print slides, bodies, and notes as JSON
+  blood-office read <file> [--json]            Read a document into markdown or JSON (pdf/docx/xlsx/pptx/html)
   blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office slides audit <file>             Report empty titles, long bodies, and missing notes\n  blood-office create doc|sheet|slides <out>   Create a blank document, spreadsheet, or deck\n  blood-office search <dir> <query>            Search file text in a folder (docx/xlsx/pptx/md/txt/csv/html)\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
@@ -237,6 +258,20 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         let as_json = args_have_flag(args, "--json")
         let ext = file_ext_lower(path)
         let raw = std.sys.Fs.read(path)?
+        if ext == "pdf" {
+            let r = docread_pdf(raw)?
+            if as_json {
+                cli_out("{\"type\":\"pdf\",\"pages\":${r.pages},\"needs_ocr\":${docread_ocr_flag(r)},\"ocr_pages\":${r.ocr_pages},\"summary\":\"${docread_summary(r)}\"}
+")?
+            } else {
+                cli_out("Blood Office info: ${path}
+")?
+                cli_out("  type: PDF document
+  ${docread_summary(r)}
+")?
+            }
+            return .Some(0u8)
+        }
         if ext == "docx" || ext == "bdoc" || ext == "odt" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "html" || ext == "htm" {
             let doc = if ext == "docx" {
                 import_docx(raw)?
@@ -409,6 +444,9 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
     }
     if a0 == "slides" && args.len() >= 2 && args[1] == "audit" {
         return .Some(slides_audit_cmd(args)?)
+    }
+    if a0 == "read" {
+        return .Some(read_cmd(args)?)
     }
     if a0 == "create" {
         return .Some(create_cmd(args)?)
@@ -662,6 +700,31 @@ priv fn create_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fai
     }
     cli_out("Unknown kind ${kind} — use doc, sheet, or slides\n")?
     2u8
+}
+
+priv fn read_cmd(args: Vec<str>) -> u8 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, OError } {
+    if args.len() < 2 {
+        cli_out("usage: blood-office read <file> [--json]
+")?
+        return 2u8
+    }
+    let path = args[1]
+    let ext = file_ext_lower(path)
+    if !docread_supported(ext) {
+        cli_out("Reader does not support .${ext} — use pdf, docx, xlsx, pptx, html, md or txt
+")?
+        return 2u8
+    }
+    let raw = std.sys.Fs.read(path)?
+    let r = docread(ext, raw, path_stem(path))?
+    if args_have_flag(args, "--json") {
+        cli_out("${docread_json(r)}
+")?
+    } else {
+        cli_out("${r.text}
+")?
+    }
+    0u8
 }
 
 priv fn read_search_text(path: str, ext: str) -> str needs { std.sys.Fs } {

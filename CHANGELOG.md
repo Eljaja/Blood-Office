@@ -4,6 +4,22 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.16.0] - 2026-12-29
+
+### Added
+
+- **Native document reader (`read`, and `--convert` to `.md`/`.txt`/`.json`):** reads born-digital PDFs (text per page, page count, and a `needs_ocr` flag when a page has no text), DOCX, XLSX (one markdown table per sheet), PPTX (per-slide headings, body, tables and notes), HTML (script, style, nav, header and footer removed) and plain text. `blood-office read <file> [--json]` prints markdown or a JSON record with `kind`, `title`, `pages`, `needs_ocr`, `ocr_pages` and `text`.
+- **Search covers PDF and HTML:** `blood-office search` extracts text from PDFs and strips HTML markup before counting matches.
+
+### Changed
+
+- The `pdf` package moved from test-only to a runtime dependency; it is pure Blood with no FFI.
+
+### Not in this release
+
+- **EPUB reading — BLOCKED:** needs an XHTML-to-model path for the container; documented in `GAP_ANALYSIS.md`.
+- **PDF font-size heading detection, two-column reading order, table reconstruction and the heading-aware chunker — BLOCKED:** the bundled `pdf` parser returns raw text without font sizes or coordinates. Documented in `GAP_ANALYSIS.md`.
+
 ## [0.15.0] - 2026-12-29
 
 macOS support contributed by [@ssraavi](https://github.com/ssraavi) (PR #25) and thirteen Calc, Writer and Slides improvements by [@tryingtoaec](https://github.com/tryingtoaec) (PRs #12–#24).

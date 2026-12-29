@@ -1,0 +1,230 @@
+namespace office
+
+/// Metadata and markdown text returned by the native document reader.
+pub struct DocRead {
+    pub kind: str = ""
+    pub title: str = ""
+    pub pages: u64 = 0
+    pub ocr_pages: u64 = 0
+    pub needs_ocr: bool = false
+    pub text: str = ""
+}
+
+/// True for the extensions the native reader can turn into text.
+pub fn docread_supported(ext: str) -> bool {
+    ext == "pdf" || ext == "docx" || ext == "xlsx" || ext == "pptx" || ext == "html" || ext == "htm" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "csv" || ext == "tsv"
+}
+
+/// Reads a document of any supported kind into markdown text.
+pub fn docread(ext: str, raw: Vec<u8>, stem: str) -> DocRead fails { OError } {
+    if !docread_supported(ext) { fail OError.Invalid { message: "Reader does not support .${ext}" } }
+    if ext == "pdf" { return docread_pdf(raw)? }
+    if ext == "docx" {
+        let doc = import_docx(raw)?
+        return DocRead { kind: "docx", title: doc.title.clone(), pages: 1u64, text: writer_to_markdown(doc) }
+    }
+    if ext == "html" || ext == "htm" {
+        let src = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in HTML file" } }
+        let clean = html_view_text(src)
+        let doc = writer_from_html(clean, stem)
+        return DocRead { kind: "html", title: doc.title.clone(), pages: 1u64, text: writer_to_markdown(doc) }
+    }
+    if ext == "xlsx" {
+        let book = import_xlsx(raw)?
+        return DocRead { kind: "xlsx", title: book.title.clone(), pages: book.sheets.len(), text: calc_markdown(book) }
+    }
+    if ext == "pptx" {
+        let deck = import_pptx(raw)?
+        return DocRead { kind: "pptx", title: deck.title.clone(), pages: deck.slides.len(), text: deck_markdown(deck) }
+    }
+    let src = std.text.from_utf8(raw) catch { _ => fail OError.Invalid { message: "Bad UTF-8 in text file" } }
+    DocRead { kind: ext.clone(), title: stem.clone(), pages: 1u64, text: src.clone() }
+}
+
+/// Reads a born-digital PDF: text per page, page count, and a scan/OCR flag.
+pub fn docread_pdf(raw: Vec<u8>) -> DocRead fails { OError } {
+    let data = raw.view_of()
+    let doc = pdf.parse_doc(data) catch { _ => fail OError.Invalid { message: "PDF could not be parsed" } }
+    let pages = pdf.collect_pages(data, mut doc) catch { _ => fail OError.Invalid { message: "PDF page tree could not be read" } }
+    let out = std.bytes.Bytes.new()
+    pdf.extract_all_text(data, mut doc, pages.view_of(), mut out) catch { _ => fail OError.Invalid { message: "PDF text could not be extracted" } }
+    let text = out.to_str() ?? ""
+    let parts = text.split("\u{c}")
+    let kept: Vec<str> = []
+    let ocr: u64 = 0
+    let count: u64 = 0
+    for i in 0..parts.len() {
+        let chunk = parts[i].trim()
+        if chunk.is_empty() {
+            // The last chunk is what follows the trailing form feed, not a page.
+            if i + 1 < parts.len() { count += 1; ocr += 1 }
+        } else {
+            count += 1
+            kept.push(chunk.clone())
+        }
+    }
+    DocRead { kind: "pdf", title: "", pages: count, ocr_pages: ocr, needs_ocr: ocr > 0, text: std.text.join(kept, "\n\n") }
+}
+
+/// Converts an HTML page into markdown via the Writer HTML importer, without
+/// the navigation, header, footer, script and style blocks.
+pub fn html_view_text(src: str) -> str {
+    let a = html_strip_block(src, "script")
+    let b = html_strip_block(a, "style")
+    let c = html_strip_block(b, "nav")
+    let d = html_strip_block(c, "header")
+    html_strip_block(d, "footer")
+}
+
+/// Removes every `<tag>...</tag>` block (case-insensitive on the tag name).
+priv fn html_strip_block(src: str, tag: str) -> str {
+    let out = std.bytes.Bytes.new()
+    let open_pat = "<${tag}"
+    let close_pat = "</${tag}"
+    let lower = std.text.ascii_lower_str(src)
+    let i: u64 = 0
+    let n = src.len()
+    while i < n {
+        let next = lower.find_from(open_pat, i) ?? n
+        if next >= n { out.push_str(src[i..n].clone()); break }
+        out.push_str(src[i..next].clone())
+        let close_at = lower.find_from(close_pat, next) ?? n
+        if close_at >= n { break }
+        let gt = lower.find_from(">", close_at) ?? n
+        if gt >= n { break }
+        i = gt + 1
+    }
+    out.to_str() ?? ""
+}
+
+/// Escapes a table cell so it stays on one line inside a markdown pipe table.
+priv fn md_cell_clean(text: str) -> str {
+    let one = text.replace("\r", " ").replace("\n", " ").trim()
+    one.replace("|", "\\|")
+}
+
+/// Renders a Calc workbook as one markdown table per sheet.
+pub fn calc_markdown(book: CalcBook) -> str {
+    let out = std.bytes.Bytes.new()
+    for si in 0..book.sheets.len() {
+        let sh = book.sheets[si]
+        if si > 0 { out.push_str("\n\n") }
+        out.push_str("## ")
+        out.push_str(sh.name)
+        out.push_str("\n\n")
+        let nrows: u64 = 0
+        let ncols: u64 = 0
+        for cell in sh.cells {
+            if cell.row + 1 > nrows { nrows = cell.row + 1 }
+            if cell.col + 1 > ncols { ncols = cell.col + 1 }
+        }
+        if nrows == 0 || ncols == 0 {
+            out.push_str("_empty_")
+            continue
+        }
+        let grid: Vec<Vec<str>> = []
+        for r in 0..nrows {
+            let row: Vec<str> = []
+            for c in 0..ncols { row.push("") }
+            grid.push(row)
+        }
+        for cell in sh.cells {
+            if cell.row < nrows && cell.col < ncols { grid[cell.row][cell.col] = cell.raw.clone() }
+        }
+        for r in 0..nrows {
+            out.push_str("|")
+            for c in 0..ncols {
+                out.push_str(" ")
+                out.push_str(md_cell_clean(grid[r][c].clone()))
+                out.push_str(" |")
+            }
+            out.push_str("\n")
+            if r == 0 {
+                out.push_str("|")
+                for c in 0..ncols { out.push_str(" --- |") }
+                out.push_str("\n")
+            }
+        }
+    }
+    out.to_str() ?? ""
+}
+
+/// Renders a slide deck as markdown: title, then one section per slide.
+pub fn deck_markdown(deck: Deck) -> str {
+    let out = std.bytes.Bytes.new()
+    out.push_str("# ")
+    out.push_str(deck.title)
+    out.push_str("\n")
+    for i in 0..deck.slides.len() {
+        let s = deck.slides[i]
+        out.push_str("\n## ")
+        out.push_str("${i + 1}. ")
+        if s.title.is_empty() { out.push_str("Slide") } else { out.push_str(s.title) }
+        out.push_str("\n")
+        if !s.subtitle.is_empty() {
+            out.push_str("\n")
+            out.push_str(s.subtitle.trim().clone())
+            out.push_str("\n")
+        }
+        if !s.body.is_empty() {
+            out.push_str("\n")
+            out.push_str(s.body.trim().clone())
+            out.push_str("\n")
+        }
+        for shape in s.shapes {
+            if shape.rows > 0 && shape.cols > 0 && shape.cells.len() > 0 {
+                out.push_str("\n")
+                out.push_str(shape_table_markdown(shape.rows, shape.cols, shape.cells))
+                out.push_str("\n")
+            }
+        }
+        if !s.notes.is_empty() {
+            out.push_str("\nNotes: ")
+            out.push_str(s.notes.trim().clone())
+            out.push_str("\n")
+        }
+    }
+    out.to_str() ?? ""
+}
+
+/// A markdown pipe table from a flat row-major cell list.
+pub fn shape_table_markdown(rows: u64, cols: u64, cells: Vec<str>) -> str {
+    let out = std.bytes.Bytes.new()
+    for r in 0..rows {
+        out.push_str("|")
+        for c in 0..cols {
+            let ix = r * cols + c
+            let cell = if ix < cells.len() { cells[ix].clone() } else { "" }
+            out.push_str(" ")
+            out.push_str(md_cell_clean(cell))
+            out.push_str(" |")
+        }
+        out.push_str("\n")
+        if r == 0 {
+            out.push_str("|")
+            for c in 0..cols { out.push_str(" --- |") }
+            out.push_str("\n")
+        }
+    }
+    out.to_str() ?? ""
+}
+
+/// One-line summary of a read used by `--info` and the tools.
+pub fn docread_summary(r: DocRead) -> str {
+    if r.needs_ocr {
+        "kind=${r.kind} pages=${r.pages} needs_ocr=true ocr_pages=${r.ocr_pages}"
+    } else {
+        "kind=${r.kind} pages=${r.pages} needs_ocr=false"
+    }
+}
+
+/// JSON form of a read result, used by `read --json` and the tools.
+pub fn docread_json(r: DocRead) -> str {
+    let flag = if r.needs_ocr { "true" } else { "false" }
+    "{\"kind\":\"${json_escape(r.kind)}\",\"title\":\"${json_escape(r.title)}\",\"pages\":${r.pages},\"needs_ocr\":${flag},\"ocr_pages\":${r.ocr_pages},\"text\":\"${json_escape(r.text)}\"}"
+}
+
+/// "true" or "false" for the needs_ocr flag, for JSON fields.
+pub fn docread_ocr_flag(r: DocRead) -> str {
+    if r.needs_ocr { "true" } else { "false" }
+}

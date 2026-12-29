@@ -359,3 +359,11 @@ Landed in 0.11.0:
 - **macOS arm64:** `scripts/build_macos_app.py` builds `Blood Office.app` and `blood-office-macos-arm64.zip`; `scripts/smoke-macos.sh` tests the archive. This replaces the `macos-local` branch.
 - **Opening documents from Finder — BLOCKED:** Blood's `ui` shell does not pass on macOS open-file events, so the app declares no document types.
 - **Notarisation — not done:** it needs an Apple Developer ID. The app is signed ad hoc.
+
+## 0.16.0 — native document reader
+
+- **Done:** `src/docreader.blood` reads born-digital PDFs (`pdf` package text extraction, per-page form-feed split, `needs_ocr` when a page carries no text), DOCX (Writer importer), XLSX (markdown table per sheet), PPTX (per-slide headings, body, shape tables, notes), HTML (Writer HTML importer after removing script, style, nav, header and footer blocks) and plain text. Wired into `blood-office read <file> [--json]`, `--convert` to `.md`/`.txt`/`.json` for PDF, XLSX and PPTX input, and `search` (PDF and HTML text extraction).
+- **PDF layout (columns, headings by font size, table reconstruction) — BLOCKED:** the bundled `pdf` package returns bounded raw text; it does not expose font sizes, coordinates or drawing operators, so column order and heading levels cannot be derived without a second parser. Not faked.
+- **EPUB — BLOCKED:** needs an `application/oebps-package+xml` reader plus an XHTML-to-Writer path; not implemented in this pass.
+- **Heading-aware chunking for search/export — future:** the reader returns one markdown string; a chunker can split on `#`/`##` headings in a later pass.
+- **Scanned PDFs:** flagged as `needs_ocr`, never OCR'd locally (no OCR engine in a native Blood build).

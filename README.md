@@ -112,7 +112,7 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 
 | Platform | Asset | Status |
 | --- | --- | --- |
-| Windows x64 (10/11, Direct3D 12) | `blood-office-windows-x86_64.zip`, `blood-office-v0.15.0.exe` | Stable |
+| Windows x64 (10/11, Direct3D 12) | `blood-office-windows-x86_64.zip`, `blood-office-v0.16.0.exe` | Stable |
 | Linux x86-64 (glibc 2.34+, Vulkan) | `blood-office-linux-x86_64.AppImage`, `blood-office-linux-x86_64.tar.gz` | Stable — file dialogs need `xdg-desktop-portal` |
 | macOS arm64 (15+, Metal) | `blood-office-macos-arm64.zip` | Verified — not notarised, [open it once by hand](#macos-build) |
 
@@ -162,6 +162,7 @@ blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)
 blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)
+blood-office read <file> [--json]      Read a document into markdown or JSON (pdf/docx/xlsx/pptx/html)
 blood-office --merge <tpl> <csv> <dir> [--pdf]
                                        Merge a template with CSV recipients into .docx or .pdf files
 blood-office docs read <file> [--range A-B]
@@ -186,6 +187,7 @@ blood-office --help                    Show help
 | Writer | `.docx`, `.md`, `.markdown`, `.txt`, `.bdoc`, `.odt` (read) | `.docx`, `.pdf`, `.md`, `.txt`, `.bdoc` |
 | Calc | `.xlsx`, `.ods` (read), `.csv`, `.tsv`, `.bsheet` | `.xlsx`, `.csv`, `.tsv`, `.bsheet` |
 | Slides | `.pptx`, `.odp` (read), `.bslides` | `.pptx`, `.bslides` |
+| Reader (`read`, and `--convert` to `.md`/`.txt`/`.json`) | `.pdf` (born-digital), `.docx`, `.xlsx`, `.pptx`, `.html`, `.md`, `.txt` | `.md`, `.txt`, `.json` |
 
 Exit codes: `0` success, `1` conversion or I/O failure, `2` invalid usage. See the [User Guide](docs/USER_GUIDE.md) for examples and workflows.
 
@@ -197,7 +199,7 @@ Beyond the flags above, Blood Office ships an agent surface: `docs apply`, `shee
 
 ## Building from source
 
-Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.26` (`source: .Blood`, locked in `package.lock`). `pdf` is a test-only dependency used to cross-check exported PDFs.
+Blood's package manager fetches `ui`, `ui.app`, `ui.desktop`, `zip`, and `xml` from `anomalyco/blood` at tag `v0.0.26` (`source: .Blood`, locked in `package.lock`). `pdf` is a runtime dependency: the document reader uses its parser for PDF text extraction, and the tests cross-check exported PDFs with it.
 
 ### Windows — Visual Studio C++ Build Tools (standard flow)
 
@@ -269,6 +271,7 @@ src/
   ops.blood            Atomic JSON ops application for docs, sheets, and slides
   mcp.blood            MCP JSON-RPC 2.0 stdio server for coding agents
   odf.blood            Read-only ODF import (.odt, .ods, .odp)
+  docreader.blood      Native document reader: PDF text + needs_ocr, HTML, XLSX and PPTX to markdown
   model.blood          Writer model, tables, Markdown/plain-text/HTML import, hex colors
   calc_model.blood     Calc workbooks, cells, A1 refs, conditional-format rules, sorting
   formula.blood        Recursive-descent formula parser/evaluator + formatters

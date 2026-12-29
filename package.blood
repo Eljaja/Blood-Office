@@ -1,6 +1,6 @@
 Package {
     name: "bloodoffice"
-    version: "0.15.0"
+    version: "0.16.0"
     entry: "office.main"
     toolchain: "0.0.26"
     src: "src"
@@ -11,8 +11,6 @@ Package {
         Dep { name: "image", source: .Blood }
         Dep { name: "zip", source: .Blood }
         Dep { name: "xml", source: .Blood }
-    ]
-    test_deps: [
         Dep { name: "pdf", source: .Blood }
     ]
     ffi: Ffi {

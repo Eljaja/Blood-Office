@@ -49,7 +49,6 @@ Lock {
       commit: "5e39bf1df33b6f948a10ad29dc8060682bf0233d"
       hash: "blake3:399ae3fed166962930fd1e1832f3e8563ae9b57199e6e8c799ef184fd0647163"
       path: "pkg/pdf"
-      test_only: true
     }
     LockedDep {
       name: "ui"

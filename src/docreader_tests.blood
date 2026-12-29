@@ -1,0 +1,155 @@
+namespace office
+
+priv fn mini_pdf(objects: [str]) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    out.push_str("%PDF-1.4\n")
+    let offs: Vec<u64> = []
+    offs.push(0)
+    for i in 0..objects.len() {
+        offs.push(out.len())
+        out.push_u64(i + 1)
+        out.push_str(" 0 obj\n")
+        out.push_str(objects[i].clone())
+        out.push_str("\nendobj\n")
+    }
+    let xref_off = out.len()
+    let sz = offs.len()
+    out.push_str("xref\n0 ")
+    out.push_u64(sz)
+    out.push_str("\n0000000000 65535 f \n")
+    for i in 1..sz {
+        let s = "${offs[i]}"
+        let pad = 10 - s.len()
+        for _ in 0..pad { out.push_byte('0') }
+        out.push_str(s)
+        out.push_str(" 00000 n \n")
+    }
+    out.push_str("trailer\n<< /Size ")
+    out.push_u64(sz)
+    out.push_str(" /Root 1 0 R >>\nstartxref\n")
+    out.push_u64(xref_off)
+    out.push_str("\n%%EOF\n")
+    out.into_vec()
+}
+
+test "docx reader produces markdown with headings and lists" {
+    let doc = writer_sample()
+    let bytes = export_docx(doc)?
+    let r = docread("docx", bytes, "sample")?
+    assert r.kind == "docx"
+    assert r.needs_ocr == false
+    assert r.pages == 1
+    assert r.text.contains("Blood Office Manifesto")
+    assert r.text.contains("## ")
+}
+
+test "xlsx reader renders one markdown table per sheet" {
+    let book = calc_sample()
+    let bytes = export_xlsx(book)?
+    let r = docread("xlsx", bytes, "sample")?
+    assert r.kind == "xlsx"
+    assert r.pages >= 1
+    assert r.text.starts_with("## ")
+    assert r.text.contains("| --- |")
+    assert r.needs_ocr == false
+}
+
+test "pptx reader renders slide titles bodies and notes" {
+    let deck = deck_sample()
+    let bytes = export_pptx(deck)?
+    let r = docread("pptx", bytes, "sample")?
+    assert r.kind == "pptx"
+    assert r.pages >= 2
+    assert r.text.starts_with("# ")
+    assert r.text.contains("## 1. ")
+    assert r.text.contains("Notes: ")
+}
+
+test "html reader strips script style nav and keeps headings" {
+    let html = "<html><head><style>p { color: red }</style><script>alert(1)</script></head><body><nav>Home About</nav><h1>Quarterly report</h1><p>Revenue grew &amp; costs fell.</p><ul><li>First point</li><li>Second point</li></ul><footer>Copyright</footer></body></html>"
+    let r = docread("html", std.bytes.of_str(html), "report")?
+    assert r.kind == "html"
+    assert r.text.contains("Quarterly report")
+    assert r.text.contains("Revenue grew & costs fell.")
+    assert r.text.contains("First point")
+    assert !r.text.contains("alert(1)")
+    assert !r.text.contains("color: red")
+    assert !r.text.contains("Home About")
+    assert !r.text.contains("Copyright")
+}
+
+test "pdf reader extracts born-digital text and page count" {
+    let c1 = "BT /F1 12 Tf (Hello from the reader) Tj ET"
+    let pdf_bytes = mini_pdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+        "<< /Length ${c1.len()} >>\nstream\n${c1}\nendstream",
+    ])
+    let r = docread_pdf(pdf_bytes)?
+    assert r.kind == "pdf"
+    assert r.pages == 1
+    assert r.needs_ocr == false
+    assert r.ocr_pages == 0
+    assert r.text.contains("Hello from the reader")
+}
+
+test "pdf reader flags pages without text as needs_ocr" {
+    let c1 = "BT /F1 12 Tf (Cover page) Tj ET"
+    let c2 = "q 200 0 0 200 0 0 cm Q"
+    let pdf_bytes = mini_pdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+        "<< /Length ${c1.len()} >>\nstream\n${c1}\nendstream",
+        "<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>",
+        "<< /Length ${c2.len()} >>\nstream\n${c2}\nendstream",
+    ])
+    let r = docread_pdf(pdf_bytes)?
+    assert r.pages == 2
+    assert r.ocr_pages == 1
+    assert r.needs_ocr
+    assert r.text.contains("Cover page")
+}
+
+test "reader json carries kind pages and the ocr flag" {
+    let c1 = "BT /F1 12 Tf (Scan) Tj ET"
+    let c2 = "q Q"
+    let pdf_bytes = mini_pdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 2 /Kids [3 0 R 5 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+        "<< /Length ${c1.len()} >>\nstream\n${c1}\nendstream",
+        "<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>",
+        "<< /Length ${c2.len()} >>\nstream\n${c2}\nendstream",
+    ])
+    let r = docread_pdf(pdf_bytes)?
+    let j = docread_json(r)
+    assert j.contains("\"kind\":\"pdf\"")
+    assert j.contains("\"pages\":2")
+    assert j.contains("\"needs_ocr\":true")
+    assert j.contains("\"ocr_pages\":1")
+    assert j.contains("Scan")
+    assert docread_summary(docread_pdf(mini_pdf([
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
+        "<< /Type /Page /Parent 2 0 R /Contents 4 0 R >>",
+        "<< /Length ${c1.len()} >>\nstream\n${c1}\nendstream",
+    ]))?) == "kind=pdf pages=1 needs_ocr=false"
+}
+
+test "reader output is deterministic and unknown formats are refused" {
+    let doc = writer_sample()
+    let bytes = export_docx(doc)?
+    let a = docread("docx", bytes, "sample")?
+    let b = docread("docx", bytes, "sample")?
+    assert a.text == b.text
+    let refused = try {
+        let _ = docread("exe", std.bytes.of_str("x"), "x")?
+        false
+    } catch { OError.Invalid { .. } => true }
+    assert refused
+    assert docread_supported("pdf")
+    assert docread_supported("pptx")
+    assert !docread_supported("exe")
+}

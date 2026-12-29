@@ -6,12 +6,10 @@ pub fn count_occurrences(hay: str, needle: str) -> u64 {
     let hits: u64 = 0
     let i: u64 = 0
     while i + needle.len() <= hay.len() {
-        if hay[i..i + needle.len()] == needle {
-            hits += 1
-            i += needle.len()
-        } else {
-            i += 1
-        }
+        let found = hay.find_from(needle, i) ?? hay.len()
+        if found >= hay.len() { break }
+        hits += 1
+        i = found + needle.len()
     }
     hits
 }
@@ -31,6 +29,15 @@ pub fn extract_search_text(ext: str, raw: Vec<u8>) -> str {
         }
         return out.to_str() ?? ""
     }
+    if ext == "pdf" {
+        let r = docread_pdf(raw) catch { OError.Invalid { .. } => return "" }
+        return r.text
+    }
+    if ext == "html" || ext == "htm" {
+        let src = std.text.from_utf8_lossy(raw.view_of())
+        let doc = writer_from_html(html_view_text(src), "")
+        return writer_plain_text(doc)
+    }
     if ext == "pptx" {
         let deck = import_pptx(raw) catch { OError.Invalid { .. } => return "" }
         let out = std.bytes.Bytes.new()
@@ -48,5 +55,5 @@ pub fn extract_search_text(ext: str, raw: Vec<u8>) -> str {
 }
 
 pub fn search_ext_supported(ext: str) -> bool {
-    ext == "docx" || ext == "xlsx" || ext == "pptx" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "csv" || ext == "tsv" || ext == "html" || ext == "htm" || ext == "bdoc" || ext == "bsheet" || ext == "bslides"
+    ext == "docx" || ext == "xlsx" || ext == "pptx" || ext == "md" || ext == "markdown" || ext == "txt" || ext == "csv" || ext == "tsv" || ext == "html" || ext == "htm" || ext == "pdf" || ext == "bdoc" || ext == "bsheet" || ext == "bslides"
 }

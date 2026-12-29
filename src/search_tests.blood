@@ -1,0 +1,19 @@
+namespace office
+
+test "search counts non-overlapping hits and survives multi-byte text" {
+    assert count_occurrences("abcabc", "abc") == 2
+    assert count_occurrences("aaaa", "aa") == 2
+    assert count_occurrences("naïve café café", "café") == 2
+    assert count_occurrences("", "x") == 0
+    assert count_occurrences("abc", "") == 0
+}
+
+test "search supports pdf and html extraction paths" {
+    assert search_ext_supported("pdf")
+    assert search_ext_supported("html")
+    assert !search_ext_supported("exe")
+    let html = std.bytes.of_str("<style>x{}</style><p>Coffee &amp; tea</p>")
+    let t = extract_search_text("html", html)
+    assert t.contains("Coffee & tea")
+    assert !t.contains("x{}")
+}
