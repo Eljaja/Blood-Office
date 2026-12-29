@@ -102,7 +102,7 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 - Arrow keys move the selection; `Enter` commits the formula bar; `Escape` reverts the formula bar to the cell's current value.
 - Type in the formula bar and press **Apply** (or `Enter`) to commit, or **Revert** to restore the cell's current value.
 - **PageUp / PageDown** jump the selection by pages.
-- **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** scroll the grid viewport when the sheet extends beyond the visible cells. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
+- The grid fills the window. The mouse wheel scrolls it, sideways with `Shift`, and **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** do the same. **Freeze Panes** keeps the rows above the selected cell in sight, up to 12. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
 
 ### Formatting
 

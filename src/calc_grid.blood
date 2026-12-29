@@ -1,0 +1,75 @@
+namespace office
+
+pub const CALC_ROW_H: f32 = 27.0
+pub const CALC_HEAD_H: f32 = 28.0
+pub const CALC_COL_W: f32 = 102.0
+pub const CALC_ROW_HEAD_W: f32 = 46.0
+pub const CALC_MAX_ROW: u64 = 1048575
+pub const CALC_MAX_COL: u64 = 16383
+pub const CALC_MAX_FROZEN: u64 = 12
+
+@derive(Eq, Copy)
+pub struct GridView {
+    pub rows: u64 = 20
+    pub cols: u64 = 12
+}
+
+fn whole_cells(space: f32, size: f32) -> u64 {
+    if space < size { 1 } else { (space / size).to_u64() }
+}
+
+pub fn grid_view(w: f32, h: f32, zoom: f32, headings: bool) -> GridView {
+    let side = if headings { CALC_ROW_HEAD_W * zoom + 1.0 } else { 0.0 }
+    GridView {
+        rows: whole_cells(h - CALC_HEAD_H * zoom, CALC_ROW_H * zoom)
+        cols: whole_cells(w - side, CALC_COL_W * zoom + 1.0)
+    }
+}
+
+pub fn grid_row(s: State, ix: u64) -> u64 {
+    let frozen = s.c_freeze_row
+    if ix < frozen { return ix }
+    let top = if s.c_top > frozen { s.c_top } else { frozen }
+    top + ix - frozen
+}
+
+fn clamp_step(at: u64, step: i64, low: u64, high: u64) -> u64 {
+    let next = at.to_i64() + step
+    if next < low.to_i64() { return low }
+    if next > high.to_i64() { return high }
+    next.to_u64()
+}
+
+pub fn calc_scroll(mut s: State, rows: i64, cols: i64) {
+    let top = if s.c_top > s.c_freeze_row { s.c_top } else { s.c_freeze_row }
+    s.c_top = clamp_step(top, rows, s.c_freeze_row, CALC_MAX_ROW)
+    s.c_left = clamp_step(s.c_left, cols, 0, CALC_MAX_COL)
+}
+
+pub fn calc_wheel(mut s: State, rows_milli: i64, cols_milli: i64) {
+    s.c_wheel_row += rows_milli
+    s.c_wheel_col += cols_milli
+    let rows = s.c_wheel_row / 1000
+    let cols = s.c_wheel_col / 1000
+    s.c_wheel_row -= rows * 1000
+    s.c_wheel_col -= cols * 1000
+    calc_scroll(mut s, rows, cols)
+}
+
+pub fn calc_reveal(mut s: State, row: u64, col: u64) {
+    let frozen = s.c_freeze_row
+    let body = if s.c_view.rows > frozen { s.c_view.rows - frozen } else { 1u64 }
+    if row >= frozen {
+        if row < s.c_top { s.c_top = row }
+        let top = if s.c_top > frozen { s.c_top } else { frozen }
+        if row >= top + body { s.c_top = row + 1 - body }
+    }
+    if col < s.c_left { s.c_left = col }
+    if col >= s.c_left + s.c_view.cols { s.c_left = col + 1 - s.c_view.cols }
+}
+
+pub fn calc_step(mut s: State, rows: i64, cols: i64) {
+    s.c_row = clamp_step(s.c_row, rows, 0, CALC_MAX_ROW)
+    s.c_col = clamp_step(s.c_col, cols, 0, CALC_MAX_COL)
+    calc_reveal(mut s, s.c_row, s.c_col)
+}

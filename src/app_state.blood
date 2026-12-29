@@ -3,10 +3,6 @@ namespace office
 pub const TAB_WRITER: u64 = 0
 pub const TAB_CALC: u64 = 1
 pub const TAB_SLIDES: u64 = 2
-pub const CALC_NAV_UP: u64 = 0
-pub const CALC_NAV_DOWN: u64 = 1
-pub const CALC_NAV_LEFT: u64 = 2
-pub const CALC_NAV_RIGHT: u64 = 3
 pub const CALC_AXIS_ROW: u64 = 0
 pub const CALC_AXIS_COL: u64 = 1
 
@@ -155,8 +151,8 @@ pub enum Msg {
     RuleClear
 
     CalcSelect(u64, u64)
-    CalcNav(u64)
-    CalcPageNav(bool)
+    CalcMove(i64, i64, GridView)
+    CalcWheel(i64, i64)
     CalcGridShift(u64, bool)
     BarInput(str)
     CommitBar
@@ -263,6 +259,9 @@ pub struct State {
     pub c_col: u64 = 1
     pub c_top: u64 = 0
     pub c_left: u64 = 0
+    pub c_view: GridView = GridView {}
+    pub c_wheel_row: i64 = 0
+    pub c_wheel_col: i64 = 0
     pub bar_text: str = "1200"
     pub c_show_grid: bool = true
     pub c_show_fbar: bool = true
@@ -1044,37 +1043,32 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CalcToggleGrid => { s.c_show_grid = !s.c_show_grid }
         .CalcToggleFormulaBar => { s.c_show_fbar = !s.c_show_fbar }
         .CalcToggleHeadings => { s.c_show_headings = !s.c_show_headings }
-        .CalcFreezeHere => { s.c_freeze_row = s.c_row; s.status = "Froze panes above ${cell_ref(s.c_row, s.c_col)}." }
+        .CalcFreezeHere => {
+            if s.c_row > CALC_MAX_FROZEN {
+                s.status = "Only the first ${CALC_MAX_FROZEN} rows can be frozen."
+            } else {
+                s.c_freeze_row = s.c_row
+                s.c_top = s.c_row
+                s.status = "Froze panes above ${cell_ref(s.c_row, s.c_col)}."
+            }
+        }
         .CalcUnfreeze => { s.c_freeze_row = 0; s.status = "Freeze panes cleared." }
         .CalcNameGo(raw) => {
             let want = raw.trim()
-            if parse_cell_ref(want) is .Some((nr, nc)) { s.c_row = nr; s.c_col = nc; sync_bar(mut s) }
+            if parse_cell_ref(want) is .Some((nr, nc)) { s.c_row = nr; s.c_col = nc; calc_reveal(mut s, nr, nc); sync_bar(mut s) }
             else { s.status = "Name Box: enter a reference like B12." }
         }
         .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
-        .CalcNav(dir) => {
-            if dir == 0 { if s.c_row > 0 { s.c_row -= 1 } }
-            else if dir == 1 { s.c_row += 1 }
-            else if dir == 2 { if s.c_col > 0 { s.c_col -= 1 } }
-            else if dir == 3 { s.c_col += 1 }
-            if s.c_row < s.c_top { s.c_top = s.c_row }
-            if s.c_row >= s.c_top + 20 { s.c_top = s.c_row - 19 }
-            if s.c_col < s.c_left { s.c_left = s.c_col }
-            if s.c_col >= s.c_left + 12 { s.c_left = s.c_col - 11 }
+        .CalcMove(rows, cols, view) => {
+            s.c_view = view
+            calc_step(mut s, rows, cols)
             sync_bar(mut s)
         }
-        .CalcPageNav(down) => {
-            if down { s.c_row += 20 } else if s.c_row > 20 { s.c_row -= 20 } else { s.c_row = 0 }
-            if s.c_row < s.c_top { s.c_top = s.c_row }
-            if s.c_row >= s.c_top + 20 { s.c_top = s.c_row - 19 }
-            sync_bar(mut s)
-        }
+        .CalcWheel(rows_milli, cols_milli) => calc_wheel(mut s, rows_milli, cols_milli)
         .CalcGridShift(axis, forward) => {
-            if axis == 0 {
-                if forward { s.c_top += 5 } else if s.c_top >= 5 { s.c_top -= 5 } else { s.c_top = 0 }
-            } else {
-                if forward { s.c_left += 3 } else if s.c_left >= 3 { s.c_left -= 3 } else { s.c_left = 0 }
-            }
+            let step: i64 = if axis == CALC_AXIS_ROW { 5 } else { 3 }
+            let signed = if forward { step } else { 0 - step }
+            if axis == CALC_AXIS_ROW { calc_scroll(mut s, signed, 0) } else { calc_scroll(mut s, 0, signed) }
         }
         .BarInput(t) => { s.bar_text = t }
         .CommitBar => {
