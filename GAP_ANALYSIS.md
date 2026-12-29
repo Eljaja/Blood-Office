@@ -348,3 +348,8 @@ Landed in 0.11.0:
 - **PDF font embedding — BLOCKED in pure Blood for this batch:** the writer uses the 14 PDF base fonts (Helvetica, Helvetica-Bold, Helvetica-Oblique, Courier) with WinAnsi encoding. Embedding a subset needs a TrueType parser and a CID/Widths table; out of scope here.
 - **Excel PivotTable cache — BLOCKED (unchanged):** the native pivot summary sheet is exported as a plain sheet; `pivotCacheDefinition`/`pivotCacheRecords` parts are not written.
 - **macOS — pending:** branch `macos-local` (rebuilt on 0.0.26) carries `scripts/build-macos.sh` and `.github/workflows/macos.yml`; the hosted macOS runner has not scheduled, so no macOS asset is published.
+
+## 0.14.0 — Linux support
+
+- **Linux x86-64 is shipped (contributed by @tryingtoaec):** the Linux workflow builds an AppImage and a `.tar.gz` from Ubuntu 22.04; file dialogs and links go through `xdg-desktop-portal` (`src/linux_portal.blood`, `build-support/linux/portal.c`); the help/full-screen symbols render correctly and the agent skill finds the home folder. Requirements: glibc 2.34+, a Vulkan driver and a running portal service for dialogs.
+- **macOS arm64 — still pending:** branch `macos-local`, no verified Apple Silicon/CI run, no macOS asset in this release.

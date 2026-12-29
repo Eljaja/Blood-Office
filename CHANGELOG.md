@@ -4,18 +4,25 @@ All notable changes to Blood Office are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.14.0] - 2026-12-29
+
+First release with Linux packages, with contributions from [@tryingtoaec](https://github.com/tryingtoaec).
 
 ### Added
 
-- **Open a file from the command line:** `blood-office report.docx` opens the document in its studio, so file managers can use Blood Office for a double click.
-- **Linux packages:** releases carry an AppImage and a `.tar.gz` for x86-64, built on Ubuntu 22.04 and tested by CI. A Linux failure does not hold back the Windows release.
-- **Linux file dialogs and links:** Open, Save As, Export and Insert Picture open the desktop's file chooser through `xdg-desktop-portal`, and links open in the browser. The window keeps drawing while the dialog is open and Esc cancels it.
+- **Open a file from the command line:** `blood-office report.docx` opens the document in its studio, so file managers can use Blood Office for a double click. (PR #8, @tryingtoaec)
+- **Linux packages:** releases carry an AppImage and a `.tar.gz` for x86-64, built on Ubuntu 22.04 and tested by CI. A Linux failure does not hold back the Windows release. (PR #11, @tryingtoaec)
+- **Linux file dialogs and links:** Open, Save As, Export and Insert Picture open the desktop's file chooser through `xdg-desktop-portal`, and links open in the browser. The window keeps drawing while the dialog is open and Esc cancels it. (PR #7, @tryingtoaec)
 
 ### Fixed
 
-- **Writer: typing goes on after Enter (#5).** Enter added the new paragraph but left it without the cursor, so what was typed next was lost until it was clicked. The new paragraph now takes the cursor, and Enter in Find, Replace or the header and footer fields no longer adds a paragraph.
-- **Linux symbols and agent skill:** the help, full screen and help menu symbols no longer show as empty boxes on Linux, and Install Agent Skill finds the home folder on Linux and macOS.
+- **Writer: typing goes on after Enter (#5).** Enter added the new paragraph but left it without the cursor, so what was typed next was lost until it was clicked. The new paragraph now takes the cursor, and Enter in Find, Replace or the header and footer fields no longer adds a paragraph. (PR #10, @tryingtoaec)
+- **Linux symbols and agent skill:** the help, full screen and help menu symbols no longer show as empty boxes on Linux, and Install Agent Skill finds the home folder on Linux and macOS. (PR #9, @tryingtoaec)
+
+### Notes
+
+- macOS arm64 (15+) remains pending on the `macos-local` branch; no macOS asset is attached to this release.
+- Linux needs glibc 2.34 and a Vulkan driver; file dialogs need a running `xdg-desktop-portal`.
 
 ## [0.13.0] - 2026-12-29
 
@@ -358,7 +365,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Windows bootstrap:** CRT-free startup, header compatibility shims, and post-link PE TLS fixup for hosts with standalone LLVM + Windows SDK.
 - **Tests:** 22 VM-engine unit and roundtrip tests covering models, formulas, codecs, CSV, JSON, state transitions, and PDF output.
 
-[Unreleased]: https://github.com/saboorsarem/Blood-Office/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/saboorsarem/Blood-Office/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/saboorsarem/Blood-Office/compare/v0.13.0...v0.14.0
 [0.3.0]: https://github.com/saboorsarem/Blood-Office/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/saboorsarem/Blood-Office/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/saboorsarem/Blood-Office/releases/tag/v0.1.0
