@@ -341,6 +341,8 @@ Blood Office is a substantial native application, not a feature-complete Microso
 
 Issues and pull requests are welcome. Start with [CONTRIBUTING.md](CONTRIBUTING.md), use the issue forms for bug reports and feature requests, and run the quality gates listed there before opening a pull request. Security issues should follow [SECURITY.md](SECURITY.md).
 
+Blood Office is a member project of [Build on Blood](https://github.com/build-on-blood), the Blood ecosystem organization, and is listed in [awesome-blood](https://github.com/build-on-blood/awesome-blood).
+
 ---
 
 ## Star history
