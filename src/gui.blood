@@ -260,6 +260,15 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                     prim_btn(mut v, "whatif-ok", "Solve", .WhatIfCommit)
                     sec_btn(mut v, s.dark_mode, "whatif-cancel", "Cancel", .CloseModal)
                 }
+            } else if s.modal == "unsaved" {
+                lbl_b(mut v, "Save your changes?", theme_text(s.dark_mode), 18.0)
+                for name in unsaved_names(s) { lbl(mut v, "• ${name}", theme_text(s.dark_mode), 13.0) }
+                lbl(mut v, "Changes that are not saved will be lost.", theme_muted(s.dark_mode), 12.0)
+                v.row("un-btns", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
+                    prim_btn(mut v, "un-save", "Save", .LeaveSave)
+                    sec_btn(mut v, s.dark_mode, "un-drop", "Don't save", .LeaveDiscard)
+                    sec_btn(mut v, s.dark_mode, "un-back", "Cancel", .CloseModal)
+                }
             } else if s.modal == "rename_sheet" {
                 lbl_b(mut v, "Rename Sheet", theme_text(s.dark_mode), 18.0)
                 let rf = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
@@ -292,6 +301,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: 's' }, ui.Mods { cmd: true, shift: true }, .SaveAs)
             v.key(ui.KeyIn.Char { ch: 'o' }, ui.Mods { cmd: true }, .OpenDialog)
             v.key(ui.KeyIn.Char { ch: 'n' }, ui.Mods { cmd: true }, .OpenModal("new"))
+            v.key(ui.KeyIn.Char { ch: 'w' }, ui.Mods { cmd: true }, .WinClose)
             v.key(ui.KeyIn.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
             v.key(ui.KeyIn.Char { ch: 'y' }, ui.Mods { cmd: true }, .Redo)
             v.key(ui.KeyIn.Char { ch: '+' }, ui.Mods { cmd: true }, .ZoomIn)
@@ -312,6 +322,20 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
+fn save_active(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, LinuxPortal } {
+    let p = active_path(s)
+    if p.is_empty() { handle_file_action(mut s, FileAction.SaveAs, mut cmds) }
+    else { let _ = save_active_to(mut s, p) }
+}
+
+fn leave(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, LinuxPortal } {
+    match s.leave {
+        .App => cmds.quit()
+        .Open => handle_file_action(mut s, FileAction.Open, mut cmds)
+        .Tab(ix) => apply_ui_msg(mut s, .WTabClose(ix))
+    }
+}
+
 pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, LinuxPortal, WindowIcon } {
     set_window_dark_mode(s.dark_mode)
     if s.dialog is .Some(_) {
@@ -328,15 +352,22 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
     if !calc_menu_stays(msg) { s.c_menu = .None }
     if s.active == TAB_CALC && calc_ends_edit(msg) && !calc_settle(mut s) { return }
     match move msg {
-        .WinClose => { cmds.quit() }
+        .WinClose => { if !ask_before(mut s, .App) { cmds.quit() } }
+        .WTabClose(ix) => { if !ask_before(mut s, .Tab(ix)) { apply_ui_msg(mut s, .WTabClose(ix)) } }
+        .LeaveSave => {
+            s.modal = ""
+            save_active(mut s, mut cmds)
+            let to = s.leave
+            if s.dialog is .None && !ask_before(mut s, to) { leave(mut s, mut cmds) }
+        }
+        .LeaveDiscard => {
+            s.modal = ""
+            leave(mut s, mut cmds)
+        }
         .ShapeAddPicture => handle_file_action(mut s, FileAction.Picture, mut cmds)
         .WinMaximize => { cmds.fullscreen() }
-        .OpenDialog => handle_file_action(mut s, FileAction.Open, mut cmds)
-        .Save => {
-            let p = active_path(s)
-            if p.is_empty() { handle_file_action(mut s, FileAction.SaveAs, mut cmds) }
-            else { let _ = save_active_to(mut s, p) }
-        }
+        .OpenDialog => { if !ask_before(mut s, .Open) { handle_file_action(mut s, FileAction.Open, mut cmds) } }
+        .Save => save_active(mut s, mut cmds)
         .SaveAs => handle_file_action(mut s, FileAction.SaveAs, mut cmds)
         .ExportPrimary => handle_file_action(mut s, FileAction.Export, mut cmds)
         .CheckUpdates => {
@@ -442,7 +473,10 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
     let shown_pointer = ui.PointerCursor.Default
     while r.next(
         mut s,
-        { (_s: State, mut sh: ui.app.Shell<ui.app.Main, Msg>) -> () => sh.window(ui.app.MAIN, "Blood Office", 1240.0, 720.0) },
+        { (_s: State, mut sh: ui.app.Shell<ui.app.Main, Msg>) -> () => {
+            sh.window(ui.app.MAIN, "Blood Office", 1240.0, 720.0)
+            sh.on_close(.WinClose)
+        } },
         { (_id: ui.app.Main, s: State, mut v: ui.View<Msg>) -> () => draw(s, mut v) },
         { (mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) -> () => on(mut s, move msg, mut cmds) }
     ) {

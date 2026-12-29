@@ -243,6 +243,7 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 | `Enter` | Rename Sheet dialog | Confirm the sheet rename |
 | Arrow keys | Calc | Move the selected cell; with `Shift` extend the selection, with `Ctrl` go to the edge of the data |
 | `Enter` / `Tab` | Calc | Keep what was typed and move down / right; with `Shift` up / left |
+| `Ctrl+W` | All | Close; asks first when something is not saved |
 | `F2` | Calc | Edit the selected cell |
 | `Ctrl+B` | Calc | Bold |
 | `Delete` | Calc | Clear the selected cells |

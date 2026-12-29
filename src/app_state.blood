@@ -127,6 +127,8 @@ pub enum Msg {
     ToggleStylesPane
     ToggleInspector
     WinClose
+    LeaveSave
+    LeaveDiscard
     WinMaximize
     DialogPoll
     WInsertBelow
@@ -330,6 +332,7 @@ pub struct State {
     pub comments_open: bool = false
     pub comment_buf: str = ""
     pub w_tabs: Vec<DocTab> = []
+    pub leave: Leave = .App
     pub w_tab_ix: u64 = 0
     pub mm_path: str = ""
     pub mm_rec: u64 = 0
@@ -1609,7 +1612,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CloseHelpMenu => { s.help_open = false }
         .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
         .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) | .InstallAgentSkill(_) | .MMLoad => {}
-        .WinClose | .WinMaximize | .DialogPoll => {}
+        .WinClose | .LeaveSave | .LeaveDiscard | .WinMaximize | .DialogPoll => {}
     }
 }
 
