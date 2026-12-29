@@ -222,7 +222,7 @@ def main() -> int:
         write_if_changed(out_dir / "downloads.svg", badge_svg("downloads", compact_number(downloads), COLORS["blue"]))
     write_if_changed(out_dir / "license.svg", badge_svg("license", "MIT", COLORS["blue"]))
     write_if_changed(out_dir / "blood.svg", badge_svg("Blood", toolchain_version(), COLORS["blood"]))
-    write_if_changed(out_dir / "site.svg", badge_svg("site", "GitHub Pages", COLORS["site"]))
+    write_if_changed(out_dir / "site.svg", badge_svg("site", "saboorsarem.com", COLORS["site"]))
     write_if_changed(out_dir / "x-follow.svg", x_follow_svg("FOLLOW ME ON X"))
     write_if_changed(out_dir / "x-follow-us.svg", x_follow_svg("FOLLOW US ON X"))
     return 0
