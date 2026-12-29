@@ -380,7 +380,7 @@ pub fn active_file_label(s: State) -> str {
     if active_dirty(s) { "${base} •" } else { base }
 }
 
-priv fn w_snapshot(mut s: State) {
+fn w_snapshot(mut s: State) {
     s.w_undo.push(s.writer.clone())
     s.w_redo = []
     s.w_dirty = true
@@ -390,6 +390,17 @@ fn c_snapshot(mut s: State) {
     s.c_undo.push(s.calc.clone())
     s.c_redo = []
     s.c_dirty = true
+}
+
+fn writer_fmt(s: State) -> WFmt {
+    if s.w_sel < s.writer.paragraphs.len() { para_fmt(s.writer.paragraphs[s.w_sel]) } else { WFmt {} }
+}
+
+fn writer_format(mut s: State, op: FmtOp) {
+    if s.w_sel >= s.writer.paragraphs.len() { return }
+    w_snapshot(mut s)
+    let end = s.writer.paragraphs[s.w_sel].text.len()
+    para_format(mut s.writer.paragraphs[s.w_sel], 0, end, op)
 }
 
 fn w_page_changed(mut s: State) {
@@ -564,7 +575,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         }
         .WTextInput(t) => {
             if s.w_sel < s.writer.paragraphs.len() {
-                s.writer.paragraphs[s.w_sel].text = t
+                para_set_text(mut s.writer.paragraphs[s.w_sel], t)
                 s.w_dirty = true
             }
         }
@@ -595,15 +606,12 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
             }
         }
-        .WToggleBold => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].bold = !s.writer.paragraphs[s.w_sel].bold } }
-        .WToggleItalic => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].italic = !s.writer.paragraphs[s.w_sel].italic } }
-        .WToggleUnderline => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].underline = !s.writer.paragraphs[s.w_sel].underline } }
+        .WToggleBold => { let on = writer_fmt(s).bold; writer_format(mut s, .Bold(!on)) }
+        .WToggleItalic => { let on = writer_fmt(s).italic; writer_format(mut s, .Italic(!on)) }
+        .WToggleUnderline => { let on = writer_fmt(s).underline; writer_format(mut s, .Underline(!on)) }
         .WFontSizeStep(up) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_sz = s.writer.paragraphs[s.w_sel].size_pt
-                s.writer.paragraphs[s.w_sel].size_pt = if up { if cur_sz >= 48 { 48 } else { cur_sz + 1 } } else { if cur_sz <= 8 { 8 } else { cur_sz - 1 } }
-            }
+            let size = writer_fmt(s).size_pt
+            writer_format(mut s, .Size(if up { if size >= 96 { 96 } else { size + 1 } } else if size <= 6 { 6 } else { size - 1 }))
         }
         .WAlign(a) => {
             if s.w_sel < s.writer.paragraphs.len() {
@@ -614,7 +622,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 } else { s.writer.paragraphs[s.w_sel].align = a }
             }
         }
-        .WColor(c) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].color = c } }
+        .WColor(c) => writer_format(mut s, .Color(c))
         .WListToggle(kind) => {
             if s.w_sel < s.writer.paragraphs.len() {
                 w_snapshot(mut s)
@@ -622,41 +630,20 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 s.writer.paragraphs[s.w_sel].list_kind = if cur == kind { "none" } else { kind }
             }
         }
-        .WToggleStrike => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].strike = !s.writer.paragraphs[s.w_sel].strike } }
-        .WToggleVertAlign(kind) => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_v = s.writer.paragraphs[s.w_sel].vert.clone()
-                s.writer.paragraphs[s.w_sel].vert = if cur_v == kind { "" } else { kind.clone() }
-            }
-        }
-        .WToggleHighlight => {
-            if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
-                let cur_h = s.writer.paragraphs[s.w_sel].highlight.clone()
-                s.writer.paragraphs[s.w_sel].highlight = if cur_h == "" { "FFF59D" } else { "" }
-            }
-        }
+        .WToggleStrike => { let on = writer_fmt(s).strike; writer_format(mut s, .Strike(!on)) }
+        .WToggleVertAlign(kind) => { let cur = writer_fmt(s).vert; writer_format(mut s, .Vert(if cur == kind { "" } else { kind })) }
+        .WToggleHighlight => { let cur = writer_fmt(s).highlight; writer_format(mut s, .Highlight(if cur.is_empty() { "FFF59D" } else { "" })) }
         .WClearFormat => {
             if s.w_sel < s.writer.paragraphs.len() {
-                w_snapshot(mut s)
                 let st = s.writer.paragraphs[s.w_sel].style.clone()
-                s.writer.paragraphs[s.w_sel].bold = style_default_bold(st)
-                s.writer.paragraphs[s.w_sel].italic = false
-                s.writer.paragraphs[s.w_sel].underline = false
-                s.writer.paragraphs[s.w_sel].strike = false
-                s.writer.paragraphs[s.w_sel].vert = ""
-                s.writer.paragraphs[s.w_sel].highlight = ""
-                s.writer.paragraphs[s.w_sel].size_pt = style_default_size(st)
-                s.writer.paragraphs[s.w_sel].color = "1E1E28"
-                s.writer.paragraphs[s.w_sel].font = ""
+                writer_format(mut s, .Clear(WFmt { bold: style_default_bold(st), size_pt: style_default_size(st) }))
                 s.writer.paragraphs[s.w_sel].indent_left = 0
                 s.writer.paragraphs[s.w_sel].indent_right = 0
                 s.writer.paragraphs[s.w_sel].indent_first = 0
                 s.writer.paragraphs[s.w_sel].line = 0
             }
         }
-        .WFontFamily(f) => { if s.w_sel < s.writer.paragraphs.len() { w_snapshot(mut s); s.writer.paragraphs[s.w_sel].font = f } }
+        .WFontFamily(f) => writer_format(mut s, .Font(f))
         .WIndentStep(delta) => {
             if s.w_sel < s.writer.paragraphs.len() {
                 w_snapshot(mut s)
