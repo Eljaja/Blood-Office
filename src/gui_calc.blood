@@ -110,20 +110,64 @@ fn draw_calc_ribbon(mut v: ui.View<Msg>, s: State) {
     }
 }
 
+fn bind_edit_keys(mut v: ui.View<Msg>) {
+    v.on_key(ui.KeyIn.Enter, ui.Mods {}, .CalcCommit(1, 0))
+    v.on_key(ui.KeyIn.Enter, ui.Mods { shift: true }, .CalcCommit(-1, 0))
+    v.on_key(ui.KeyIn.Tab, ui.Mods {}, .CalcCommit(0, 1))
+    v.on_key(ui.KeyIn.Tab, ui.Mods { shift: true }, .CalcCommit(0, -1))
+    v.on_key(ui.KeyIn.Up, ui.Mods {}, .CalcCommit(-1, 0))
+    v.on_key(ui.KeyIn.Down, ui.Mods {}, .CalcCommit(1, 0))
+    v.on_key(ui.KeyIn.Escape, ui.Mods {}, .CalcCancel)
+}
+
+fn blend(under: u32, over: u32, percent: u32) -> u32 {
+    let out: u32 = 0
+    for shift in [16u32, 8u32, 0u32] {
+        let a = (under >> shift) & 0xFFu32
+        let b = (over >> shift) & 0xFFu32
+        out = out | (((a * (100 - percent) + b * percent) / 100) << shift)
+    }
+    out
+}
+
+fn grid_box(mut v: ui.View<Msg>, ix: u64, text: str, w: f32, h: f32, st: ui.Style) {
+    let long = text.len() > 12
+    let face = v.style(ui.Style { bg: st.bg, border_w: st.border_w, border: st.border, pad: ui.Insets.xy(6.0, 0.0), clip_children: long })
+    v.row_ix(ix, ui.Box { w: .Fixed(w), h: .Fixed(h), align: .Center, style: face }) { mut v =>
+        if !text.is_empty() {
+            let ink = v.style(ui.Style { color: st.color, font: st.font, text_align: st.text_align, skip_text_measure: long })
+            if long { v.text_box("t", text, .Fixed(w - 12.0), .Fixed(h * 0.62), ink) } else { v.text_box("t", text, .Fill, .Hug, ink) }
+        }
+    }
+}
+
+fn calc_grid_id() -> ui.Id {
+    ui.key("app-stack").child("app-main").child("calc-root").child("calc-mid").child("c-grid-outer")
+}
+
+pub fn calc_focus_id(s: State) -> ui.Id {
+    if s.c_edit { calc_grid_id().child("c-grid-scroll").index(grid_slot(s, s.c_row)).child("cell-edit") } else { calc_grid_id() }
+}
+
 fn draw_calc_formula_bar(mut v: ui.View<Msg>, s: State) {
     let fb = v.style(st_box(theme_panel(s.dark_mode), 10.0, 6.0, 0.0))
     v.row("c-fbar", ui.Box { w: .Fill, h: .Fixed(46.0), gap: 8.0, align: .Center, style: fb }) { mut v =>
         let nb_st = v.style(ui.Style { bg: .Some(ucol(theme_card(s.dark_mode))), color: .Some(ucol(theme_text(s.dark_mode))), font: ui.Font.sized(13.0, ui.FACE_BOLD), pad: ui.Insets.xy(10.0, 6.0), radius: 5.0 })
-        let nb_spec = ui.FieldSpec { w: .Fixed(64.0), h: .Fixed(28.0), style: nb_st, font: .Some(ui.Font.sized(13.0, ui.FACE_BOLD)) }
-        v.field("c-namebox", "A1", cell_ref(s.c_row, s.c_col), nb_spec, { move t => .CalcNameGo(t) })
+        let nb_spec = ui.FieldSpec { w: .Fixed(96.0), h: .Fixed(28.0), style: nb_st, font: .Some(ui.Font.sized(13.0, ui.FACE_BOLD)) }
+        let label = selection_label(s)
+        let name = if s.c_name is .Some(typed) { typed.clone() } else { label }
+        v.field("c-namebox", "A1", name, nb_spec, { move t => .CalcNameInput(t) })
+        v.on_key(ui.KeyIn.Enter, ui.Mods {}, .CalcNameGo(name.clone()))
+        v.on_key(ui.KeyIn.Escape, ui.Mods {}, .CalcSelect(s.c_row, s.c_col))
         lbl(mut v, "fx", theme_accent(), 14.0)
         let fst = st_field(s.dark_mode, theme_input(s.dark_mode), theme_text(s.dark_mode))
         let fsid = v.style(fst)
         let fspec = ui.FieldSpec { style: fsid, font: .Some(fst.font) }
         v.field("c-bar-input", "Formula or value", s.bar_text, fspec, { move t => .BarInput(t) })
+        bind_edit_keys(mut v)
         sec_btn(mut v, s.dark_mode, "c-bar-cancel", "✕", .CalcSelect(s.c_row, s.c_col))
         prim_btn(mut v, "c-bar-apply", "✓", .CommitBar)
-        lbl(mut v, "Arrows navigate  •  Click a cell or its row number  •  Formulas start with =", theme_muted(s.dark_mode), 11.0)
+        lbl(mut v, "Type in a cell  •  Drag or Shift to select  •  Formulas start with =", theme_muted(s.dark_mode), 11.0)
     }
 }
 
@@ -156,6 +200,8 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
     let sheet = s.calc.sheets[s.calc.active]
     let rows = view.rows + 1
     let cols = view.cols + 1
+    let sel = selection_range(s)
+    let single = selection_is_single(s)
     let visible = calc_visible_cells(sheet, s, rows, cols)
     let grid_bg = v.style(st_box(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, 0.0, 0.0, 0.0))
     v.col("c-grid-outer", ui.Box { w: .Fill, h: .Fill, style: grid_bg }) { mut v =>
@@ -169,35 +215,37 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
             for ci in 0..cols {
                 if !s.c_show_headings { break }
                 let col = s.c_left + ci
-                let is_cur = col == s.c_col
-                let cst = v.style(ui.Style {
+                let is_cur = col >= sel.c0 && col <= sel.c1
+                let cst = ui.Style {
                     bg: .Some(ucol(if is_cur { (if s.dark_mode { 0x2A1519u32 } else { 0xF8D7DCu32 }) } else { (if s.dark_mode { 0x16171Fu32 } else { 0xE9ECF5u32 }) }))
                     color: .Some(ucol(if is_cur { 0xB01E2E } else { (if s.dark_mode { 0x9CA3AFu32 } else { 0x4A5165u32 }) }))
                     font: ui.Font.sized(12.0 * zc, ui.FACE_BOLD)
                     text_align: .Some(ui.TextAlign.Center)
-                })
-                v.button_box("c-col-${col}", col_letters(col), .Fixed(102.0 * zc), .Fixed(28.0 * zc), cst, .CalcSelect(s.c_row, col))
+                }
+                if col <= CALC_MAX_COL { grid_box(mut v, ci, col_letters(col), CALC_COL_W * zc, CALC_HEAD_H * zc, cst) }
             }
         }
         let body_rows = v.style(st_box(if s.dark_mode { 0x0B0B0Eu32 } else { 0xFFFFFFu32 }, 0.0, 0.0, 0.0))
         v.scroll("c-grid-scroll", ui.Box { w: .Fill, h: .Fill, style: body_rows }) { mut v =>
             for ri in 0..rows {
                 let r = grid_row(s, ri)
-                let is_row_cur = r == s.c_row
+                if r > CALC_MAX_ROW { break }
+                let is_row_cur = r >= sel.r0 && r <= sel.r1
                 v.row_ix(ri, ui.Box { w: .Fill, h: .Fixed(27.0 * zc), gap: 1.0, style: grid_bg }) { mut v =>
-                    let rn_st = v.style(ui.Style {
+                    let rn_st = ui.Style {
                         bg: .Some(ucol(if is_row_cur { (if s.dark_mode { 0x2A1519u32 } else { 0xF8D7DCu32 }) } else { (if s.dark_mode { 0x16171Fu32 } else { 0xF3F5FAu32 }) }))
                         color: .Some(ucol(if is_row_cur { 0xB01E2E } else { (if s.dark_mode { 0x9CA3AFu32 } else { 0x4A5165u32 }) }))
                         font: ui.Font.sized(11.0, ui.FACE_BOLD)
                         text_align: .Some(ui.TextAlign.Center)
-                    })
+                    }
                     if s.c_show_headings {
                         let grouped = sheet_row_outline(sheet.outline.view_of(), r) is .Some(_)
                         let rlabel = if grouped { "▪ ${r + 1}" } else { "${r + 1}" }
-                        v.button_box("c-rn-${r}", rlabel, .Fixed(46.0 * zc), .Fixed(27.0 * zc), rn_st, .CalcSelect(r, s.c_col))
+                        grid_box(mut v, cols, rlabel, CALC_ROW_HEAD_W * zc, CALC_ROW_H * zc, rn_st)
                     }
                     for ci in 0..cols {
                         let c = s.c_left + ci
+                        if c > CALC_MAX_COL { break }
                         let slot = visible[ri * cols + ci]
                         let cell = if slot is .Some(i) { sheet.cells[i].clone() } else { Cell { row: r, col: c } }
                         let disp = if cell.raw.is_empty() { "" } else { cell_display(s.calc, s.calc.active, r, c) }
@@ -207,7 +255,7 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
                         let fg_u32 = if cell.fg.is_empty() { if s.dark_mode { 0xF3F4F8u32 } else { 0x16171Fu32 } } else { parse_hex_color(cell.fg) }
                         let face = if cell.bold { ui.FACE_BOLD } else { ui.FACE_REGULAR }
                         let cstyle = ui.Style {
-                            bg: .Some(ucol(parse_hex_color(bg_hex)))
+                            bg: .Some(ucol(if !single && !is_sel && range_contains(sel, r, c) { blend(parse_hex_color(bg_hex), theme_accent(), 28) } else { parse_hex_color(bg_hex) }))
                             border_w: if is_sel { 2.0 } else { 1.0 }
                             border: .Some(ucol(if is_sel { 0xD62839 } else if !s.c_show_grid { 0x00000000 } else if s.c_freeze_row > 0 && r == s.c_freeze_row { (if s.dark_mode { 0x3B82F6u32 } else { 0x2F80EDu32 }) } else { (if s.dark_mode { 0x222430u32 } else { 0xDDE1ECu32 }) }))
                             color: .Some(ucol(fg_u32))
@@ -215,24 +263,54 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
                             text_align: .Some(ui_text_align(cell.align))
                             pad: ui.Insets.xy(6.0, 2.0)
                         }
-                        let csid = v.style(cstyle)
                         let cut = disp.floor_char_boundary(28)
                         let shown = if disp.len() > cut { "${disp[0..cut]}…" } else { disp }
-                        v.button_box("cell-${r}-${c}", shown, .Fixed(102.0 * zc), .Fixed(27.0 * zc), csid, .CalcSelect(r, c))
+                        if is_sel && s.c_edit {
+                            let csid = v.style(cstyle)
+                            let spec = ui.FieldSpec { w: .Fixed(102.0 * zc), h: .Fixed(27.0 * zc), style: csid, font: .Some(cstyle.font) }
+                            v.field("cell-edit", "", s.bar_text, spec, { move t => .BarInput(t) })
+                            bind_edit_keys(mut v)
+                        } else {
+                            grid_box(mut v, ci, shown, CALC_COL_W * zc, CALC_ROW_H * zc, cstyle)
+                        }
                     }
                 }
             }
         }
     }
-    let row_h = CALC_ROW_H * zc
-    let col_w = CALC_COL_W * zc
-    v.on_input_masked(ui.InputMask.of(.Wheel)) { move e =>
-        if e.kind is .Wheel { dx, dy, precise } {
+    v.on_input { move e => calc_input(s, view, move e) }
+}
+
+fn calc_input(s: State, view: GridView, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let zoom = zoom_scale(s.zoom)
+    match move e.kind {
+        .Down { button, clicks } => {
+            if !(button is .Left) { return .Pass }
+            let hit = grid_hit(s, e.x, e.y)
+            if s.c_edit && hit == (GridHit.Cell { row: s.c_row, col: s.c_col }) { return .Pass }
+            if clicks == 2 { return .Send(Msg.CalcEdit) }
+            .Send(Msg.CalcPress(hit, e.mods.shift, view))
+        }
+        .Move => {
+            if s.c_drag is .Idle { return .Pass }
+            let (row, col) = grid_drag_cell(s, e.x, e.y)
+            let same = match s.c_drag {
+                .Rows => row == s.c_end_row
+                .Cols => col == s.c_end_col
+                _ => row == s.c_end_row && col == s.c_end_col
+            }
+            if same { .Take } else { .Send(Msg.CalcDragTo(row, col)) }
+        }
+        .Up { .. } | .Cancel => .Send(Msg.CalcRelease)
+        .Wheel { dx, dy, precise } => {
             let speed: f32 = if precise { 1000.0 } else { 2000.0 }
-            let along = (dy / row_h * speed).to_i64()
-            let across = (dx / col_w * speed).to_i64()
+            let along = (dy / (CALC_ROW_H * zoom) * speed).to_i64()
+            let across = (dx / (CALC_COL_W * zoom) * speed).to_i64()
             .Send(if e.mods.shift { Msg.CalcWheel(0, along) } else { Msg.CalcWheel(along, across) })
-        } else { .Pass }
+        }
+        .Key { key, .. } => { if calc_key(key, e.mods, view) is .Some(msg) { .Send(msg) } else { .Pass } }
+        .Text { text } => .Send(Msg.CalcType(text))
+        _ => .Pass
     }
 }
 
@@ -366,13 +444,11 @@ pub fn draw_calc(s: State, mut v: ui.View<Msg>) {
             }
         }
         draw_calc_sheet_tabs(mut v, s)
-        v.key(ui.KeyIn.Up, ui.Mods {}, .CalcMove(-1, 0, view))
-        v.key(ui.KeyIn.Down, ui.Mods {}, .CalcMove(1, 0, view))
-        v.key(ui.KeyIn.Left, ui.Mods {}, .CalcMove(0, -1, view))
-        v.key(ui.KeyIn.Right, ui.Mods {}, .CalcMove(0, 1, view))
-        v.key(ui.KeyIn.Enter, ui.Mods {}, .CommitBar)
-        v.key(ui.KeyIn.Escape, ui.Mods {}, .CalcSelect(s.c_row, s.c_col))
-        v.key(ui.KeyIn.PageUp, ui.Mods {}, .CalcMove(0 - view.rows.to_i64(), 0, view))
-        v.key(ui.KeyIn.PageDown, ui.Mods {}, .CalcMove(view.rows.to_i64(), 0, view))
+        if s.modal.is_empty() {
+            let keys: [ui.KeyIn; 7] = [ui.KeyIn.Up, ui.KeyIn.Down, ui.KeyIn.Left, ui.KeyIn.Right, ui.KeyIn.PageUp, ui.KeyIn.PageDown, ui.KeyIn.Enter]
+            for key in keys {
+                if calc_key(key, ui.Mods {}, view) is .Some(msg) { v.key(key, ui.Mods {}, msg) }
+            }
+        }
     }
 }

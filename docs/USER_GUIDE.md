@@ -98,9 +98,11 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 
 ### Navigating and editing
 
-- Click a cell to select it. The name box shows its A1 reference and the formula bar shows its raw value or formula. Clicking a row header selects that row.
-- Arrow keys move the selection; `Enter` commits the formula bar; `Escape` reverts the formula bar to the cell's current value.
-- Type in the formula bar and press **Apply** (or `Enter`) to commit, or **Revert** to restore the cell's current value.
+- Click a cell to select it, or drag to select a block. `Shift` with a click or an arrow key extends the selection. Row and column headers select whole rows and columns, the corner or `Ctrl+A` selects the sheet. The name box shows the selection; type a reference or a range there and press `Enter` to go to it.
+- Type to replace the selected cell. A double click or `F2` edits what it has, and the formula bar does the same.
+- `Enter` and `Tab` keep what was typed and move down or right, with `Shift` up or left. A click on another cell keeps it too. `Escape` drops it.
+- `Delete` clears the selected cells and leaves their format.
+- `Ctrl` with an arrow key goes to the edge of the data. `Home` goes to column A, and `Ctrl+Home` to A1.
 - **PageUp / PageDown** jump the selection by pages.
 - The grid fills the window. The mouse wheel scrolls it, sideways with `Shift`, and **Rows ↑ / Rows ↓** and **Cols ◀ / Cols ▶** do the same. **Freeze Panes** keeps the rows above the selected cell in sight, up to 12. Long cell text is truncated at 28 characters in the grid; the full value is always visible in the formula bar.
 
@@ -228,8 +230,13 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 | `Ctrl+Z` | All studios | Undo the last change in the active studio (also the **↶ Undo** chrome button) |
 | `Ctrl+Y` | All studios | Redo the last undone change in the active studio (also the **↷ Redo** chrome button) |
 | `Esc` | All studios | Close an open modal; in Calc, revert the formula bar |
-| `Enter` | Calc / Rename Sheet dialog | Commit the formula bar; confirm the sheet rename |
-| Arrow keys | Calc | Move the selected cell |
+| `Enter` | Rename Sheet dialog | Confirm the sheet rename |
+| Arrow keys | Calc | Move the selected cell; with `Shift` extend the selection, with `Ctrl` go to the edge of the data |
+| `Enter` / `Tab` | Calc | Keep what was typed and move down / right; with `Shift` up / left |
+| `F2` | Calc | Edit the selected cell |
+| `Delete` | Calc | Clear the selected cells |
+| `Ctrl+A` | Calc | Select the whole sheet |
+| `Home` / `Ctrl+Home` | Calc | Go to column A / to A1 |
 | `PageUp` / `PageDown` | Calc | Move the selection by one page |
 | `→` / `←` / `PageDown` / `PageUp` | Present mode | Navigate slides |
 | `Enter` | Present mode | Next slide |

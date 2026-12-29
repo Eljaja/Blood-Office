@@ -114,17 +114,13 @@ fn open_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails 
             active: book.active
         }
         s.c_path = path.clone()
-        s.c_row = 1
-        s.c_col = 1
         s.c_top = 0
         s.c_left = 0
         s.c_freeze_row = 0
         s.c_undo = []
         s.c_redo = []
         s.c_dirty = false
-        if s.calc.active < s.calc.sheets.len() {
-            s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
-        }
+        calc_select(mut s, 1, 1)
     } else {
         let deck = if ext == "pptx" { import_pptx(raw)? }
         else {

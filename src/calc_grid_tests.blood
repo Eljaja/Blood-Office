@@ -24,11 +24,11 @@ test "frozen rows stay while the rest scrolls" {
 test "moving past the edge scrolls just enough" {
     let s = initial_state(TAB_CALC)
     let view = GridView { rows: 10, cols: 5 }
-    for _i in 0..11u64 { apply_ui_msg(mut s, .CalcMove(1, 0, view)) }
+    for _i in 0..11u64 { apply_ui_msg(mut s, .CalcMove(1, 0, false, view)) }
     assert s.c_row == 12 && s.c_top == 3
-    for _i in 0..6u64 { apply_ui_msg(mut s, .CalcMove(0, 1, view)) }
+    for _i in 0..6u64 { apply_ui_msg(mut s, .CalcMove(0, 1, false, view)) }
     assert s.c_col == 7 && s.c_left == 3
-    apply_ui_msg(mut s, .CalcMove(-50, -50, view))
+    apply_ui_msg(mut s, .CalcMove(-50, -50, false, view))
     assert s.c_row == 0 && s.c_col == 0 && s.c_top == 0 && s.c_left == 0
 }
 

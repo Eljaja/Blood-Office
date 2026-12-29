@@ -42,8 +42,8 @@ fn clamp_step(at: u64, step: i64, low: u64, high: u64) -> u64 {
 
 pub fn calc_scroll(mut s: State, rows: i64, cols: i64) {
     let top = if s.c_top > s.c_freeze_row { s.c_top } else { s.c_freeze_row }
-    s.c_top = clamp_step(top, rows, s.c_freeze_row, CALC_MAX_ROW)
-    s.c_left = clamp_step(s.c_left, cols, 0, CALC_MAX_COL)
+    s.c_top = clamp_step(top, rows, s.c_freeze_row, CALC_MAX_ROW + 1 - s.c_view.rows)
+    s.c_left = clamp_step(s.c_left, cols, 0, CALC_MAX_COL + 1 - s.c_view.cols)
 }
 
 pub fn calc_wheel(mut s: State, rows_milli: i64, cols_milli: i64) {
@@ -66,10 +66,4 @@ pub fn calc_reveal(mut s: State, row: u64, col: u64) {
     }
     if col < s.c_left { s.c_left = col }
     if col >= s.c_left + s.c_view.cols { s.c_left = col + 1 - s.c_view.cols }
-}
-
-pub fn calc_step(mut s: State, rows: i64, cols: i64) {
-    s.c_row = clamp_step(s.c_row, rows, 0, CALC_MAX_ROW)
-    s.c_col = clamp_step(s.c_col, cols, 0, CALC_MAX_COL)
-    calc_reveal(mut s, s.c_row, s.c_col)
 }
