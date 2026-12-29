@@ -4,6 +4,10 @@ fn ensure_path_ext(path: str, default_ext: str) -> str {
     if file_ext_lower(path).is_empty() { "${path}.${default_ext}" } else { path.clone() }
 }
 
+fn default_ext(s: State) -> str {
+    if s.active == 0 { "docx" } else if s.active == 1 { "xlsx" } else { "pptx" }
+}
+
 fn active_allowed_exts(s: State) -> Vec<str> {
     if s.active == 0 { ["docx", "md", "txt", "bdoc"] }
     else if s.active == 1 { ["xlsx", "csv", "tsv", "bsheet"] }
@@ -59,7 +63,7 @@ fn write_active_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails
 }
 
 pub fn save_active_to(mut s: State, path: str) -> bool needs { std.sys.Fs } {
-    let p = ensure_path_ext(path, if s.active == 0 { "docx" } else if s.active == 1 { "xlsx" } else { "pptx" })
+    let p = ensure_path_ext(path, default_ext(s))
     if write_active_impl(mut s, p) catch { OError.Invalid { .. } => false, std.sys.IoError { .. } => false } {
         s.status = "Saved ${p}"
         true
@@ -166,56 +170,149 @@ fn read_picture_impl(mut s: State, path: str) -> bool needs { std.sys.Fs } fails
     true
 }
 
-pub fn add_picture_dialog(mut s: State) needs { std.sys.Fs, ui.desktop.Host } {
-    let opts = ui.desktop.OpenFileOptions {
-        title: .Some("Insert picture into slide")
-        prompt: .Some("Insert")
-        allows_multiple: false
-        allowed_extensions: ["png", "jpg", "jpeg", "gif"]
-    }
-    let picked: Option<Vec<str>> = ui.desktop.open_files(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
-    if picked is .Some(paths) {
-        if paths.len() > 0 {
-            let path = paths[0].clone()
-            if read_picture_impl(mut s, path.clone()) catch { std.sys.IoError { .. } => false } {
-                s.status = "Picture inserted from ${path}."
-            } else {
-                s.status = "Could not read ${path}."
-            }
-        }
-    } else {
-        s.status = "Insert picture cancelled."
+fn dialog_title(action: FileAction) -> str {
+    match action {
+        .Open => "Open in Blood Office"
+        .SaveAs => "Save document"
+        .Export => "Export document"
+        .Picture => "Insert picture into slide"
     }
 }
 
-pub fn handle_file_action(mut s: State, action: FileAction) needs { std.sys.Fs, ui.desktop.Host } {
-    if action is FileAction.Open {
-        let opts = ui.desktop.OpenFileOptions {
-            title: .Some("Open in Blood Office")
-            prompt: .Some("Open")
-            allows_multiple: false
-            allowed_extensions: active_allowed_exts(s)
-        }
-        let picked: Option<Vec<str>> = ui.desktop.open_files(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
-        if picked is .Some(paths) {
-            if paths.len() > 0 { let _ = open_active_from(mut s, paths[0]) }
-        } else {
-            s.status = "Open cancelled."
+fn dialog_accept(action: FileAction) -> str {
+    match action {
+        .Open => "Open"
+        .SaveAs => "Save"
+        .Export => "Export"
+        .Picture => "Insert"
+    }
+}
+
+fn dialog_exts(s: State, action: FileAction) -> Vec<str> {
+    match action {
+        .Open => active_allowed_exts(s)
+        .SaveAs => save_dialog_exts(s, false)
+        .Export => save_dialog_exts(s, true)
+        .Picture => ["png", "jpg", "jpeg", "gif"]
+    }
+}
+
+fn dialog_saves(action: FileAction) -> bool {
+    action is FileAction.SaveAs || action is FileAction.Export
+}
+
+fn insert_picture_from(mut s: State, path: str) needs { std.sys.Fs } {
+    if read_picture_impl(mut s, path) catch { std.sys.IoError { .. } => false } {
+        s.status = "Picture inserted from ${path}."
+    } else {
+        s.status = "Could not read ${path}."
+    }
+}
+
+fn finish_dialog(mut s: State, action: FileAction, picked: Option<str>) needs { std.sys.Fs } {
+    if picked is .Some(path) {
+        match action {
+            .Open => { let _ = open_active_from(mut s, path) }
+            .SaveAs | .Export => { let _ = save_active_to(mut s, path) }
+            .Picture => insert_picture_from(mut s, path)
         }
     } else {
-        let export_mode = action is FileAction.Export
-        let default_name = default_save_name(s, export_mode)
-        let opts = ui.desktop.SaveFileOptions {
-            title: .Some(if export_mode { "Export document" } else { "Save document" })
-            prompt: .Some(if export_mode { "Export" } else { "Save" })
-            default_name: .Some(default_name)
-            allowed_extensions: save_dialog_exts(s, export_mode)
-        }
-        let picked: Option<str> = ui.desktop.save_file(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
-        if picked is .Some(path) {
-            let _ = save_active_to(mut s, path)
-        } else {
-            s.status = if export_mode { "Export cancelled." } else { "Save cancelled." }
+        s.status = match action {
+            .Open => "Open cancelled."
+            .SaveAs => "Save cancelled."
+            .Export => "Export cancelled."
+            .Picture => "Insert picture cancelled."
         }
     }
+}
+
+fn start_portal_dialog(mut s: State, action: FileAction, mut cmds: ui.Cmds<Msg>) needs { LinuxPortal } {
+    let saves = dialog_saves(action)
+    let name = if saves { dialog_file_name(default_save_name(s, action is FileAction.Export)) } else { "" }
+    let exts = std.text.join(dialog_exts(s, action), "\n")
+    let rc = LinuxPortal.start(if saves { 1 } else { 0 }, dialog_title(action), dialog_accept(action), exts, dialog_folder(active_path(s)), name)
+    if rc == 0 {
+        s.dialog = .Some(action)
+        s.status = "Waiting for the file dialog. Esc cancels it."
+        cmds.after(std.time.Duration { ns: PORTAL_POLL_NS }, .DialogPoll)
+    } else {
+        s.status = "Could not reach the desktop session to open a file dialog."
+    }
+}
+
+fn save_replaces_unseen(path: str, fallback: str) -> bool needs { std.sys.Fs } {
+    if !file_ext_lower(path).is_empty() { return false }
+    std.sys.Fs.exists(ensure_path_ext(path, fallback)) catch { std.sys.IoError { .. } => true }
+}
+
+pub fn poll_portal_dialog(mut s: State, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, LinuxPortal } {
+    let Option.Some(action) = s.dialog else { return }
+    match portal_poll() {
+        .Pending => { cmds.after(std.time.Duration { ns: PORTAL_POLL_NS }, .DialogPoll) }
+        .Cancelled => {
+            s.dialog = .None
+            finish_dialog(mut s, action, .None)
+        }
+        .Failed => {
+            s.dialog = .None
+            s.status = "The file dialog failed. Check that xdg-desktop-portal and a file chooser backend are installed."
+        }
+        .Picked(path) => {
+            s.dialog = .None
+            if dialog_saves(action) && save_replaces_unseen(path, default_ext(s)) {
+                s.status = "${path}.${default_ext(s)} already exists. Type the full name to replace it."
+            } else {
+                finish_dialog(mut s, action, .Some(path))
+            }
+        }
+    }
+}
+
+pub fn cancel_portal_dialog(mut s: State) needs { std.sys.Fs, LinuxPortal } {
+    let Option.Some(action) = s.dialog else { return }
+    LinuxPortal.cancel()
+    s.dialog = .None
+    finish_dialog(mut s, action, .None)
+}
+
+fn pick_open_path(s: State, action: FileAction) -> Option<str> needs { ui.desktop.Host } {
+    let opts = ui.desktop.OpenFileOptions {
+        title: .Some(dialog_title(action))
+        prompt: .Some(dialog_accept(action))
+        allows_multiple: false
+        allowed_extensions: dialog_exts(s, action)
+    }
+    let picked: Option<Vec<str>> = ui.desktop.open_files(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
+    if picked is .Some(paths) {
+        if paths.len() > 0 { return .Some(paths[0].clone()) }
+    }
+    .None
+}
+
+fn pick_save_path(s: State, action: FileAction) -> Option<str> needs { ui.desktop.Host } {
+    let opts = ui.desktop.SaveFileOptions {
+        title: .Some(dialog_title(action))
+        prompt: .Some(dialog_accept(action))
+        default_name: .Some(default_save_name(s, action is FileAction.Export))
+        allowed_extensions: dialog_exts(s, action)
+    }
+    ui.desktop.save_file(opts) catch { ui.desktop.Error.Unsupported => .None, ui.desktop.Error.InvalidUrl { .. } => .None, ui.desktop.Error.InvalidInput { .. } => .None, ui.desktop.Error.Failed { .. } => .None }
+}
+
+pub fn handle_file_action(mut s: State, action: FileAction, mut cmds: ui.Cmds<Msg>) needs { std.sys.Fs, ui.desktop.Host, LinuxPortal } {
+    if std.os.target() is .Linux {
+        start_portal_dialog(mut s, action, mut cmds)
+        return
+    }
+    let picked = if dialog_saves(action) { pick_save_path(s, action) } else { pick_open_path(s, action) }
+    finish_dialog(mut s, action, picked)
+}
+
+pub fn open_link(url: str) needs { ui.desktop.Host, LinuxPortal } fails { ui.desktop.Error } {
+    if std.os.target() is .Linux {
+        ui.desktop.validate_open_url(url)?
+        if LinuxPortal.open_url(url) != 0 { fail ui.desktop.Error.Failed { message: "desktop portal refused the link" } }
+        return
+    }
+    ui.desktop.open_url(url)?
 }

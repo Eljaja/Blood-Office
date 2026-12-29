@@ -57,12 +57,13 @@ The CLI (`cli.blood`) bypasses the GUI layers and calls the document engines dir
 | `src/pdfout.blood` | Codec | PDF 1.4 writer with word wrapping, Type1 fonts, and cross-reference table | none |
 | `src/nativejson.blood` | Codec | JSON serialisation for `.bdoc`, `.bsheet`, `.bslides` via `@derive(std.Json)` | none |
 | `src/app_state.blood` | State | `State`, `Msg`, per-studio undo/redo, pure `apply_ui_msg` | none |
-| `src/app_files.blood` | Shell | Open/save dialogs, extension filters, filesystem load/save/export | `std.sys.Fs`, `ui.desktop.Host` |
+| `src/app_files.blood` | Shell | Open/save dialogs, extension filters, filesystem load/save/export | `std.sys.Fs`, `ui.desktop.Host`, `LinuxPortal` |
 | `src/gui_theme.blood` | View | Color tokens, box/field styles, shared button and label helpers | none |
 | `src/gui_writer.blood` | View | Writer ribbon, outline rail, A4 page canvas, inspector | none |
 | `src/gui_calc.blood` | View | Calc ribbon, formula bar, grid, sheet tabs | none |
 | `src/gui_slides.blood` | View | Slides ribbon, thumbnail rail, canvas, notes, inspector, Present mode | none |
-| `src/gui.blood` | Shell | Top chrome, status bar, modals, shortcuts, `ui.app.run`, effectful `on` | `std.sys.Env`, `std.sys.Fs`, `ui.desktop.Host`, `WindowIcon` |
+| `src/gui.blood` | Shell | Top chrome, status bar, modals, shortcuts, `ui.app.run`, effectful `on` | `std.sys.Env`, `std.sys.Fs`, `ui.desktop.Host`, `LinuxPortal`, `WindowIcon` |
+| `src/linux_portal.blood` | Shell | `LinuxPortal` extern service; starts and polls `xdg-desktop-portal` file dialogs without blocking the window, and opens links | `LinuxPortal` |
 | `src/win_icon.blood` | Shell | `WindowIcon` extern service; asks the native helper to apply the exe icon to the main window | `WindowIcon` |
 | `src/*_tests.blood` | Tests | VM-engine unit, roundtrip, state, and CLI helper tests | none |
 

@@ -1,0 +1,17 @@
+namespace office
+
+test "portal file uris decode to paths" {
+    assert file_uri_path("file:///home/ana/Informe%20a%C3%B1o%20100%25.docx") == .Some("/home/ana/Informe año 100%.docx")
+    assert file_uri_path("file:///tmp/a+b.xlsx") == .Some("/tmp/a+b.xlsx")
+    assert file_uri_path("https://example.com/a.docx") is .None
+    assert file_uri_path("file:///tmp/%ZZ.docx") is .None
+    assert file_uri_path("file:///tmp/plan%2") is .None
+    assert file_uri_path("file:///tmp/%41") == .Some("/tmp/A")
+}
+
+test "save dialog gets a folder and a plain file name" {
+    assert dialog_folder("/home/ana/docs/plan.docx") == "/home/ana/docs/"
+    assert dialog_folder("plan.docx") == ""
+    assert dialog_file_name("/home/ana/docs/plan.docx") == "plan.docx"
+    assert dialog_file_name("Q1/Q2 plan.xlsx") == "Q1-Q2 plan.xlsx"
+}

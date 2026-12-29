@@ -309,23 +309,32 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
     }
 }
 
-pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, WindowIcon } {
+pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Env, std.sys.Fs, ui.desktop.Host, LinuxPortal, WindowIcon } {
     set_window_dark_mode(s.dark_mode)
+    if s.dialog is .Some(_) {
+        match move msg {
+            .DialogPoll => poll_portal_dialog(mut s, mut cmds)
+            .CloseModal => cancel_portal_dialog(mut s)
+            .WinClose => { cmds.quit() }
+            _ => {}
+        }
+        return
+    }
     match move msg {
         .WinClose => { cmds.quit() }
-        .ShapeAddPicture => { add_picture_dialog(mut s) }
+        .ShapeAddPicture => handle_file_action(mut s, FileAction.Picture, mut cmds)
         .WinMaximize => { cmds.fullscreen() }
-        .OpenDialog => handle_file_action(mut s, FileAction.Open)
+        .OpenDialog => handle_file_action(mut s, FileAction.Open, mut cmds)
         .Save => {
             let p = active_path(s)
-            if p.is_empty() { handle_file_action(mut s, FileAction.SaveAs) }
+            if p.is_empty() { handle_file_action(mut s, FileAction.SaveAs, mut cmds) }
             else { let _ = save_active_to(mut s, p) }
         }
-        .SaveAs => handle_file_action(mut s, FileAction.SaveAs)
-        .ExportPrimary => handle_file_action(mut s, FileAction.Export)
+        .SaveAs => handle_file_action(mut s, FileAction.SaveAs, mut cmds)
+        .ExportPrimary => handle_file_action(mut s, FileAction.Export, mut cmds)
         .CheckUpdates => {
             try {
-                ui.desktop.open_url("https://github.com/saboorsarem/Blood-Office/releases/latest")?
+                open_link("https://github.com/saboorsarem/Blood-Office/releases/latest")?
                 s.status = "Opened the releases page — the newest build is at the top. This app is v${app_version()}."
             } catch {
                 ui.desktop.Error.Unsupported => { s.status = "Opening links is not supported on this platform — get updates at github.com/saboorsarem/Blood-Office/releases." }
@@ -336,7 +345,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
         }
         .OpenUrl(url) => {
             try {
-                ui.desktop.open_url(url)?
+                open_link(url)?
                 s.status = "Opened the link."
             } catch {
                 ui.desktop.Error.Unsupported => { s.status = "Opening links is not supported on this platform — the link is on the GitHub repo page." }
@@ -409,7 +418,7 @@ fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.En
     st
 }
 
-pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, WindowIcon } {
+pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, LinuxPortal, WindowIcon } {
     install_window_icon()
     ui.app.run(
         "Blood Office",

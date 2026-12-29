@@ -1,0 +1,73 @@
+namespace office
+
+const PORTAL_URI_CAP: u64 = 16384
+const PORTAL_PENDING: i64 = 0
+const PORTAL_CANCELLED: i64 = -1
+const PORTAL_POLL_NS: i64 = 50000000
+
+pub extern service LinuxPortal {
+    fn start(save: i32, title: [u8], accept: [u8], exts_nl: [u8], folder: [u8], name: [u8]) -> i32 = "blood_office_portal_start"
+    fn poll(mut out: [u8]) -> i64 = "blood_office_portal_poll"
+    fn cancel() = "blood_office_portal_cancel"
+    fn open_url(url: [u8]) -> i32 = "blood_office_portal_open_url"
+}
+
+pub enum PortalPoll { Pending, Cancelled, Failed, Picked(str) }
+
+fn hex_value(b: u8) -> Option<u8> {
+    if b >= '0' && b <= '9' { return .Some(b - '0') }
+    if b >= 'a' && b <= 'f' { return .Some(b - 'a' + 10) }
+    if b >= 'A' && b <= 'F' { return .Some(b - 'A' + 10) }
+    .None
+}
+
+pub fn file_uri_path(uri: str) -> Option<str> {
+    if !uri.starts_with("file:///") { return .None }
+    let out = std.bytes.Bytes.new()
+    let i: u64 = 7
+    while i < uri.len() {
+        let b = uri.byte(i)
+        if b == '%' {
+            if i + 2 >= uri.len() { return .None }
+            let Option.Some(hi) = hex_value(uri.byte(i + 1)) else { return .None }
+            let Option.Some(lo) = hex_value(uri.byte(i + 2)) else { return .None }
+            out.push_byte(hi * 16 + lo)
+            i += 3
+        } else {
+            out.push_byte(b)
+            i += 1
+        }
+    }
+    .Some(out.to_str() catch { std.Malformed { .. } => return .None })
+}
+
+fn file_name_start(path: str) -> u64 {
+    let start: u64 = 0
+    if path.starts_with("/") {
+        for i in 0..path.len() {
+            if path.byte(i) == '/' { start = i + 1 }
+        }
+    }
+    start
+}
+
+pub fn dialog_folder(path: str) -> str {
+    path[0..file_name_start(path)].clone()
+}
+
+pub fn dialog_file_name(path: str) -> str {
+    let name = path[file_name_start(path)..path.len()].clone()
+    name.replace("/", "-").clone()
+}
+
+pub fn portal_poll() -> PortalPoll needs { LinuxPortal } {
+    let raw = std.bytes.Bytes.zeroed(PORTAL_URI_CAP)
+    let dst: [u8] = raw.slice_mut(0, PORTAL_URI_CAP)
+    let n = LinuxPortal.poll(mut dst)
+    if n == PORTAL_PENDING { return .Pending }
+    if n == PORTAL_CANCELLED { return .Cancelled }
+    if n < 0 { return .Failed }
+    let bytes = raw.into_vec()
+    let uri = std.bytes.to_str(bytes[0..n.to_u64()]) catch { std.Malformed { .. } => return .Failed }
+    if file_uri_path(uri) is .Some(path) { .Picked(path) } else { .Failed }
+}

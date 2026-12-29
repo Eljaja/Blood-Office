@@ -207,4 +207,4 @@ Compatibility claims in this document are checked in two ways:
 - **Calc:** cross-sheet formulas, conditional formatting, and chart export exist; merged cells, pivot tables, defined names, and macros are not supported; fixed column widths.
 - **Slides:** text-centric slides with one exported master/layout; no free-form shapes, images, media, animations, or speaker notes in `.pptx`.
 - **Legacy and encrypted files:** binary `.doc`, `.xls`, `.ppt` and password-protected archives are refused cleanly.
-- **Platform:** native file dialogs are implemented on Windows and macOS; on Linux upstream `ui.desktop` returns `Unsupported`, so use the CLI.
+- **Platform:** native file dialogs work on Windows, macOS, and Linux; Linux needs `xdg-desktop-portal` with a file chooser backend.
