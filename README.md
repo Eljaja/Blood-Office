@@ -109,9 +109,9 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 
 | Platform | Asset | Status |
 | --- | --- | --- |
-| Windows x64 (10/11, Direct3D 12) | `blood-office-windows-x86_64.zip`, `blood-office-v0.14.0.exe` | Stable |
+| Windows x64 (10/11, Direct3D 12) | `blood-office-windows-x86_64.zip`, `blood-office-v0.15.0.exe` | Stable |
 | Linux x86-64 (glibc 2.34+, Vulkan) | `blood-office-linux-x86_64.AppImage`, `blood-office-linux-x86_64.tar.gz` | Stable — file dialogs need `xdg-desktop-portal` |
-| macOS arm64 (15+, Metal) | `blood-office-macos-arm64.zip`, from the next release | Not notarised — [open it once by hand](#macos-build) |
+| macOS arm64 (15+, Metal) | `blood-office-macos-arm64.zip` | Verified — not notarised, [open it once by hand](#macos-build) |
 
 ### macOS build
 
