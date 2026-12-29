@@ -132,6 +132,7 @@ Rendered by Blood Office's native Direct3D 12 + DirectWrite pipeline (1440×900 
 
 ```text
 blood-office                           Launch the GUI (Writer)
+blood-office <file>                    Open a document in the GUI
 blood-office --tab writer|calc|slides  Launch the GUI on a specific studio
 blood-office slides --present          Launch directly into slide show mode
 blood-office --convert <in> <out>      Convert a document (format chosen by extension)

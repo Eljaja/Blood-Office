@@ -208,7 +208,7 @@ priv fn run_cli_inner(args: Vec<str>) -> Option<u8> needs { std.sys.Fs, std.sys.
         return .Some(0u8)
     }
     if a0 == "--help" || a0 == "-h" {
-        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides read <file>              Print slides, bodies, and notes as JSON
+        cli_out("Blood Office ${app_version()} - native Writer, Calc, and Slides suite written in Blood\n\nUsage:\n  blood-office                           Launch the GUI (Writer)\n  blood-office <file>                    Open a document in the GUI\n  blood-office --tab writer|calc|slides  Launch the GUI on a specific studio\n  blood-office slides --present          Launch directly into slide show mode\n  blood-office --convert <in> <out>      Convert a document (format chosen by extension)\n  blood-office --info <file> [--json]    Print a document summary (headings, sheets, slides)\n  blood-office --merge <tpl> <csv> <dir> [--pdf]\n                                         Merge a template with CSV recipients into .docx or .pdf files\n  blood-office --write-samples <dir>     Write sample files in every supported format\n  blood-office docs read <file> [--range A-B]   Print Writer paragraphs as JSON\n  blood-office docs compare <orig> <rev> --out <f>  Write a tracked-changes redline .docx\n  blood-office docs apply <file> --ops <f>      Apply atomic paragraph/table ops\n  blood-office sheet read <file>                Print sheets and cells as JSON\n  blood-office sheet apply <file> --ops <f>     Apply atomic cell/rule ops\n  blood-office slides read <file>              Print slides, bodies, and notes as JSON
   blood-office slides replace <file> --ops <f>  Apply slide ops in place\n  blood-office slides audit <file>             Report empty titles, long bodies, and missing notes\n  blood-office create doc|sheet|slides <out>   Create a blank document, spreadsheet, or deck\n  blood-office search <dir> <query>            Search file text in a folder (docx/xlsx/pptx/md/txt/csv/html)\n  blood-office mcp                              Run the MCP JSON-RPC stdio server\n  blood-office --version                 Print version information\n  blood-office --help                    Show this help\n\nSupported formats:\n  Writer   .docx  .pdf  .md  .txt  .bdoc  .odt (read)\n  Calc     .xlsx  .ods (read)  .csv  .tsv  .bsheet\n  Slides   .pptx  .odp (read)  .bslides\n")?
         return .Some(0u8)
     }
@@ -446,6 +446,23 @@ pub fn gui_tab_from_args(args: Vec<str>) -> u64 {
         if a == "slides" || (a == "--tab" && i + 1 < args.len() && args[i + 1] == "slides") { tab = 2 }
     }
     tab
+}
+
+pub fn studio_for_ext(ext: str) -> Option<u64> {
+    let writer: [str; 7] = ["docx", "bdoc", "md", "markdown", "txt", "html", "htm"]
+    let calc: [str; 4] = ["xlsx", "bsheet", "csv", "tsv"]
+    let slides: [str; 2] = ["pptx", "bslides"]
+    for e in writer { if e == ext { return .Some(TAB_WRITER) } }
+    for e in calc { if e == ext { return .Some(TAB_CALC) } }
+    for e in slides { if e == ext { return .Some(TAB_SLIDES) } }
+    .None
+}
+
+pub fn gui_file_from_args(args: Vec<str>) -> Option<str> {
+    for a in args {
+        if !a.starts_with("--") && studio_for_ext(file_ext_lower(a)) is .Some(_) { return .Some(a.clone()) }
+    }
+    .None
 }
 
 pub fn gui_present_from_args(args: Vec<str>) -> bool {

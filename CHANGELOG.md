@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Open a file from the command line:** `blood-office report.docx` opens the document in its studio, so file managers can use Blood Office for a double click.
+
 ### Fixed
 
 - **Writer: typing goes on after Enter (#5).** Enter added the new paragraph but left it without the cursor, so what was typed next was lost until it was clicked. The new paragraph now takes the cursor, and Enter in Find, Replace or the header and footer fields no longer adds a paragraph.

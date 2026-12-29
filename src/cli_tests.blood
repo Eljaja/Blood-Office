@@ -7,6 +7,17 @@ test "gui tab from args selects calc and slides" {
     assert gui_tab_from_args([]) == 0
 }
 
+test "gui file argument picks the document and its studio" {
+    assert gui_file_from_args(["/home/ana/Budget.XLSX"]) == .Some("/home/ana/Budget.XLSX")
+    assert gui_file_from_args(["slides", "--present", "deck.pptx"]) == .Some("deck.pptx")
+    assert gui_file_from_args(["--tab", "calc", "--headless-render", "out.png"]) is .None
+    assert gui_file_from_args([]) is .None
+    assert studio_for_ext("md") == .Some(TAB_WRITER)
+    assert studio_for_ext("tsv") == .Some(TAB_CALC)
+    assert studio_for_ext("pptx") == .Some(TAB_SLIDES)
+    assert studio_for_ext("png") is .None
+}
+
 test "path helpers extract extension and stem" {
     assert file_ext_lower("C:/docs/Report.DOCX") == "docx"
     assert file_ext_lower("sheet.csv") == "csv"
