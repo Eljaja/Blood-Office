@@ -1,0 +1,109 @@
+namespace office
+
+pub struct CellStyle {
+    pub bold: Option<bool> = .None
+    pub fmt: Option<str> = .None
+    pub align: Option<str> = .None
+    pub bg: Option<str> = .None
+    pub fg: Option<str> = .None
+}
+
+pub fn used_range(sheet: Sheet, rng: CellRange) -> CellRange {
+    let (last_row, last_col) = sheet_extent(sheet)
+    let r1 = if rng.r1 == CALC_MAX_ROW { if last_row > rng.r0 { last_row } else { rng.r0 } } else { rng.r1 }
+    let c1 = if rng.c1 == CALC_MAX_COL { if last_col > rng.c0 { last_col } else { rng.c0 } } else { rng.c1 }
+    CellRange { r0: rng.r0, c0: rng.c0, r1, c1 }
+}
+
+fn style_cell(mut cell: Cell, style: CellStyle) {
+    if style.bold is .Some(on) { cell.bold = on }
+    if style.fmt is .Some(fmt) { cell.fmt = fmt.clone() }
+    if style.align is .Some(align) { cell.align = align.clone() }
+    if style.bg is .Some(bg) { cell.bg = bg.clone() }
+    if style.fg is .Some(fg) { cell.fg = fg.clone() }
+}
+
+pub fn calc_format_range(book: CalcBook, sheet_ix: u64, rng: CellRange, style: CellStyle) -> CalcBook {
+    let out = book.clone()
+    let area = used_range(out.sheets[sheet_ix], rng)
+    let cols = area.c1 - area.c0 + 1
+    let seen: Vec<bool> = Vec.filled((area.r1 - area.r0 + 1) * cols, false)
+    for i in 0..out.sheets[sheet_ix].cells.len() {
+        let row = out.sheets[sheet_ix].cells[i].row
+        let col = out.sheets[sheet_ix].cells[i].col
+        if range_contains(area, row, col) {
+            style_cell(mut out.sheets[sheet_ix].cells[i], style)
+            seen[(row - area.r0) * cols + col - area.c0] = true
+        }
+    }
+    let bounded = rng.r1 != CALC_MAX_ROW && rng.c1 != CALC_MAX_COL
+    for at in 0..seen.len() {
+        if seen[at] || !bounded { continue }
+        let blank = Cell { row: area.r0 + at / cols, col: area.c0 + at % cols }
+        let cell = blank.clone()
+        style_cell(mut cell, style)
+        if cell != blank { out.sheets[sheet_ix].cells.push(cell) }
+    }
+    out
+}
+
+pub fn calc_insert_rows(book: CalcBook, sheet_ix: u64, row: u64, count: u64) -> CalcBook {
+    let out = book.clone()
+    for i in 0..out.sheets[sheet_ix].cells.len() {
+        if out.sheets[sheet_ix].cells[i].row >= row { out.sheets[sheet_ix].cells[i].row += count }
+    }
+    out
+}
+
+pub fn calc_delete_rows(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64) -> CalcBook {
+    let out = book.clone()
+    let kept: Vec<Cell> = []
+    for cell in book.sheets[sheet_ix].cells {
+        if cell.row >= r0 && cell.row <= r1 { continue }
+        let next = cell.clone()
+        if next.row > r1 { next.row -= r1 - r0 + 1 }
+        kept.push(next)
+    }
+    out.sheets[sheet_ix].cells = kept
+    out
+}
+
+pub fn range_numeric_stats(book: CalcBook, sheet_ix: u64, rng: CellRange) -> (f64, f64, u64) {
+    let sum = 0.0
+    let count: u64 = 0
+    for cell in book.sheets[sheet_ix].cells {
+        if cell.raw.is_empty() || !range_contains(rng, cell.row, cell.col) { continue }
+        let v = cell_value(book, sheet_ix, cell)
+        if v.kind == 0 {
+            sum += v.n
+            count += 1
+        }
+    }
+    (sum, if count > 0 { sum / count.to_f64() } else { 0.0 }, count)
+}
+
+fn range_has_text(sheet: Sheet, rng: CellRange) -> bool {
+    for cell in sheet.cells {
+        if !cell.raw.is_empty() && range_contains(rng, cell.row, cell.col) { return true }
+    }
+    false
+}
+
+pub fn calc_sum_below(book: CalcBook, sheet_ix: u64, rng: CellRange) -> CalcBook {
+    let sheet = book.sheets[sheet_ix]
+    let area = used_range(sheet, rng)
+    let last_free = area.r1 > area.r0 && !range_has_text(sheet, CellRange { r0: area.r1, c0: area.c0, r1: area.r1, c1: area.c1 })
+    let end = if last_free { area.r1 - 1 } else { area.r1 }
+    let target = end + 1
+    while range_has_text(sheet, CellRange { r0: target, c0: area.c0, r1: target, c1: area.c1 }) { target += 1 }
+    let out = book.clone()
+    for col in area.c0..=area.c1 {
+        out = calc_set_cell(out, sheet_ix, target, col, "=SUM(${cell_ref(area.r0, col)}:${cell_ref(end, col)})")
+    }
+    out
+}
+
+pub fn selected_rows(s: State) -> (u64, u64) {
+    let rng = selection_range(s)
+    if rng.r1 == CALC_MAX_ROW { (s.c_row, s.c_row) } else { (rng.r0, rng.r1) }
+}

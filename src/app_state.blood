@@ -376,6 +376,11 @@ priv fn s_snapshot(mut s: State) {
     s.s_dirty = true
 }
 
+fn format_selection(mut s: State, style: CellStyle) {
+    c_snapshot(mut s)
+    s.calc = calc_format_range(s.calc, s.calc.active, selection_range(s), style)
+}
+
 fn sync_bar(mut s: State) {
     if s.calc.active < s.calc.sheets.len() {
         s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
@@ -711,7 +716,9 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if s.calc.active < s.calc.sheets.len() {
                 c_snapshot(mut s)
                 let ix = s.calc.sheets[s.calc.active].charts.len()
-                s.calc.sheets[s.calc.active].charts.push(Chart { kind: kind.clone(), title: "Chart ${ix + 1}", range: "A1:B4" })
+                let area = used_range(s.calc.sheets[s.calc.active], selection_range(s))
+                let range = if selection_is_single(s) { "A1:B4" } else { "${cell_ref(area.r0, area.c0)}:${cell_ref(area.r1, area.c1)}" }
+                s.calc.sheets[s.calc.active].charts.push(Chart { kind: kind.clone(), title: "Chart ${ix + 1}", range })
                 s.c_dirty = true
             }
         }
@@ -1118,58 +1125,25 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .BarInput(t) => { s.bar_text = t; s.c_edit = true }
         .CommitBar => { let _ = calc_commit(mut s) }
         .CalcToggleBold => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let cur_b = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold
-                s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, true, !cur_b, "", "", "", "")
-            }
+            let on = !get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold
+            format_selection(mut s, CellStyle { bold: .Some(on) })
         }
-        .CalcFmt(f) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, f, "", "", "") }
-        .CalcAlign(a) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", a, "", "") }
-        .CalcFill(bg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", bg, "") }
-        .CalcClearFill => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let cells: Vec<Cell> = []
-                for cell in sh.cells {
-                    if cell.row == s.c_row && cell.col == s.c_col {
-                        cells.push(Cell { row: cell.row, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: "", fg: cell.fg.clone() })
-                    } else { cells.push(cell.clone()) }
-                }
-                let sheets = s.calc.sheets.clone()
-                sheets[s.calc.active].cells = cells
-                s.calc.sheets = sheets
-            }
-        }
-        .CalcFg(fg) => { c_snapshot(mut s); s.calc = calc_set_props(s.calc, s.calc.active, s.c_row, s.c_col, false, false, "", "", "", fg) }
+        .CalcFmt(f) => format_selection(mut s, CellStyle { fmt: .Some(f) })
+        .CalcAlign(a) => format_selection(mut s, CellStyle { align: .Some(a) })
+        .CalcFill(bg) => format_selection(mut s, CellStyle { bg: .Some(bg) })
+        .CalcClearFill => format_selection(mut s, CellStyle { bg: .Some("") })
+        .CalcFg(fg) => format_selection(mut s, CellStyle { fg: .Some(fg) })
         .CalcInsertRow => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let new_cells: Vec<Cell> = []
-                for cell in sh.cells {
-                    if cell.row >= s.c_row { new_cells.push(Cell { row: cell.row + 1, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: cell.bg.clone(), fg: cell.fg.clone() }) }
-                    else { new_cells.push(cell.clone()) }
-                }
-                let sheets = s.calc.sheets.clone()
-                sheets[s.calc.active].cells = new_cells
-                s.calc.sheets = sheets
-            }
+            let (r0, r1) = selected_rows(s)
+            c_snapshot(mut s)
+            s.calc = calc_insert_rows(s.calc, s.calc.active, r0, r1 - r0 + 1)
+            sync_bar(mut s)
         }
         .CalcDeleteRow => {
-            if s.calc.active < s.calc.sheets.len() {
-                c_snapshot(mut s)
-                let sh = s.calc.sheets[s.calc.active]
-                let new_cells: Vec<Cell> = []
-                for cell in sh.cells {
-                    if cell.row < s.c_row { new_cells.push(cell.clone()) }
-                    else if cell.row > s.c_row { new_cells.push(Cell { row: cell.row - 1, col: cell.col, raw: cell.raw.clone(), fmt: cell.fmt.clone(), bold: cell.bold, align: cell.align.clone(), bg: cell.bg.clone(), fg: cell.fg.clone() }) }
-                }
-                let sheets = s.calc.sheets.clone()
-                sheets[s.calc.active].cells = new_cells
-                s.calc.sheets = sheets
-            }
+            let (r0, r1) = selected_rows(s)
+            c_snapshot(mut s)
+            s.calc = calc_delete_rows(s.calc, s.calc.active, r0, r1)
+            sync_bar(mut s)
         }
         .CalcSort(asc) => {
             if s.calc.active < s.calc.sheets.len() {
@@ -1186,7 +1160,11 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if ix < s.calc.sheets.len() && calc_settle(mut s) { s.calc.active = ix; calc_select(mut s, s.c_row, s.c_col) }
         }
         .CalcAutoSum => {
-            if s.calc.active < s.calc.sheets.len() {
+            if !selection_is_single(s) {
+                c_snapshot(mut s)
+                s.calc = calc_sum_below(s.calc, s.calc.active, selection_range(s))
+                s.status = "Totals added below ${selection_label(s)}."
+            } else if s.calc.active < s.calc.sheets.len() {
                 c_snapshot(mut s)
                 let col_l = col_letters(s.c_col)
                 let end_r = if s.c_row > 0 { s.c_row } else { 1u64 }

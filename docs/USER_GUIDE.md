@@ -108,16 +108,20 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 
 ### Formatting
 
+Every button acts on all the selected cells.
+
 - **B** toggles bold.
 - Number formats: **General**, **Currency $** (`$#,##0.00`), **Percent %** (`0.00%`), **0.00** (two decimals), **Integer** (`0`). Format and alignment buttons highlight to reflect the selected cell.
 - Alignment: **Left**, **Center**, **Right**.
-- Five fill colors: cream, rose, mint, sky, lavender; the **□** button clears the selected cell's fill.
+- Five fill colors: cream, rose, mint, sky, lavender; the **□** button clears the fill.
 
 ### Rows, sorting, and AutoSum
 
-- **+ Row** inserts a row above the current row; **- Row** deletes the current row.
+- **+ Row** inserts as many rows as are selected above them; **- Row** deletes the selected rows.
 - **A→Z** and **Z→A** sort the data rows (row 2 onward, keeping row 1 as a header) by the selected column, comparing numbers numerically and text lexicographically.
-- **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column.
+- **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column. With a block selected, it writes one total per column below it.
+- The status bar shows the sum, average and count of the selected cells, or of the sheet when only one is selected.
+- A new chart takes the selected block.
 
 ### Sheets
 
