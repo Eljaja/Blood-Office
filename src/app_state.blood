@@ -163,6 +163,10 @@ pub enum Msg {
     CalcCommit(i64, i64)
     CalcCancel
     CalcDelete
+    CalcCopy
+    CalcCut
+    CalcPasteAsk
+    CalcPaste(str)
     CalcWheel(i64, i64)
     CalcGridShift(u64, bool)
     BarInput(str)
@@ -273,6 +277,9 @@ pub struct State {
     pub c_edit: bool = false
     pub c_name: Option<str> = .None
     pub c_drag: GridDrag = .Idle
+    pub c_clip: CalcClip = CalcClip {}
+    pub clip_out: Option<str> = .None
+    pub clip_ask: bool = false
     pub c_top: u64 = 0
     pub c_left: u64 = 0
     pub c_view: GridView = GridView {}
@@ -1116,6 +1123,10 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             sync_bar(mut s)
             s.status = "${selection_label(s)} cleared."
         }
+        .CalcCopy => calc_copy(mut s, false)
+        .CalcCut => calc_copy(mut s, true)
+        .CalcPasteAsk => { s.clip_ask = true }
+        .CalcPaste(text) => calc_paste(mut s, text)
         .CalcWheel(rows_milli, cols_milli) => calc_wheel(mut s, rows_milli, cols_milli)
         .CalcGridShift(axis, forward) => {
             let step: i64 = if axis == CALC_AXIS_ROW { 5 } else { 3 }

@@ -8,6 +8,7 @@ priv fn raw_at(cells: [Cell], row: u64, col: u64) -> str {
 }
 
 /// Result of parsing an A1 range: inclusive bounds, single cells give `r0 == r1`.
+@derive(Eq, Copy)
 pub struct CellRange {
     pub r0: u64 = 0
     pub c0: u64 = 0

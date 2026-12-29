@@ -424,14 +424,36 @@ fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.En
     st
 }
 
+fn send_msg(mut r: ui.app.Runner<ui.app.Main, Msg>, mut s: State, move msg: Msg) needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, LinuxPortal, WindowIcon } {
+    let _ = r.send(mut s, ui.app.MAIN, move msg, { (mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) -> () => on(mut s, move msg, mut cmds) })
+}
+
 pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, LinuxPortal, WindowIcon } {
     install_window_icon()
-    ui.app.run(
-        "Blood Office",
-        1240.0,
-        720.0,
-        start_state(initial_tab, present_mode),
-        draw,
+    let s = start_state(initial_tab, present_mode)
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    let started = false
+    while r.next(
+        mut s,
+        { (_s: State, mut sh: ui.app.Shell<ui.app.Main, Msg>) -> () => sh.window(ui.app.MAIN, "Blood Office", 1240.0, 720.0) },
+        { (_id: ui.app.Main, s: State, mut v: ui.View<Msg>) -> () => draw(s, mut v) },
         { (mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) -> () => on(mut s, move msg, mut cmds) }
-    )
+    ) {
+        if !started {
+            if !r.is_open(ui.app.MAIN) { return 2 }
+            started = true
+            if s.active == TAB_CALC { send_msg(mut r, mut s, .CalcRelease) }
+        }
+        let host = r.window_handle(ui.app.MAIN)
+        if s.clip_out is .Some(text) {
+            let _ = ui.engine.host_clipboard_write(host, text)
+            s.clip_out = .None
+        }
+        if s.clip_ask {
+            s.clip_ask = false
+            if ui.engine.host_clipboard_read(host) is .Some(text) { send_msg(mut r, mut s, .CalcPaste(text)) }
+        }
+    }
+    0
 }
