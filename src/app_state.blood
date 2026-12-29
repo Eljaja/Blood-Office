@@ -157,6 +157,9 @@ pub enum Msg {
     CalcPress(GridHit, bool, GridView)
     CalcDragTo(u64, u64)
     CalcRelease
+    CalcResize(u64, u64)
+    CalcFitCol(u64)
+    CalcPointer(ui.PointerCursor)
     CalcSelectAll
     CalcType(str)
     CalcEdit
@@ -277,6 +280,10 @@ pub struct State {
     pub c_edit: bool = false
     pub c_name: Option<str> = .None
     pub c_drag: GridDrag = .Idle
+    pub c_drag_col: u64 = 0
+    pub c_resized: bool = false
+    pub c_fill: CellRange = CellRange {}
+    pub c_pointer: ui.PointerCursor = .Default
     pub c_clip: CalcClip = CalcClip {}
     pub clip_out: Option<str> = .None
     pub clip_ask: bool = false
@@ -1108,7 +1115,17 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             if calc_settle(mut s) { calc_press(mut s, hit, extend) }
         }
         .CalcDragTo(row, col) => calc_drag_to(mut s, row, col)
-        .CalcRelease => { s.c_drag = .Idle }
+        .CalcRelease => {
+            if s.c_drag is .Fill { calc_end_fill(mut s) }
+            s.c_drag = .Idle
+        }
+        .CalcResize(col, px) => {
+            if !s.c_resized { c_snapshot(mut s) }
+            s.c_resized = true
+            calc_set_col_px(mut s, col, px)
+        }
+        .CalcFitCol(col) => calc_fit_col(mut s, col)
+        .CalcPointer(kind) => { s.c_pointer = kind }
         .CalcSelectAll => { if calc_settle(mut s) { calc_select_all(mut s) } }
         .CalcType(text) => {
             calc_begin_edit(mut s)

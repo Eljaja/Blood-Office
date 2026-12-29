@@ -102,6 +102,8 @@ Calc is a multi-sheet spreadsheet with a formula bar, formatted cells, and a pur
 - Type to replace the selected cell. A double click or `F2` edits what it has, and the formula bar does the same.
 - `Enter` and `Tab` keep what was typed and move down or right, with `Shift` up or left. A click on another cell keeps it too. `Escape` drops it.
 - `Delete` clears the selected cells and leaves their format.
+- Drag the square at the corner of the selection to fill down or right. Two or more numbers continue their series; one number, text and formulas repeat, and formulas move their references.
+- Drag the right edge of a column header to resize it; a double click there fits it to its text.
 - `Ctrl+C`, `Ctrl+X` and `Ctrl+V` copy, cut and paste blocks, also to and from Excel and LibreOffice. Inside Blood Office a paste keeps formulas and formats, and moves the references of a copied formula unless they have `$`. One copied cell fills the whole selection.
 - `Ctrl` with an arrow key goes to the edge of the data. `Home` goes to column A, and `Ctrl+Home` to A1.
 - **PageUp / PageDown** jump the selection by pages.

@@ -434,6 +434,7 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
     let r = ui.app.Runner.open<ui.app.Main, Msg>()
     defer r.close()
     let started = false
+    let shown_pointer = ui.PointerCursor.Default
     while r.next(
         mut s,
         { (_s: State, mut sh: ui.app.Shell<ui.app.Main, Msg>) -> () => sh.window(ui.app.MAIN, "Blood Office", 1240.0, 720.0) },
@@ -446,6 +447,11 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.E
             if s.active == TAB_CALC { send_msg(mut r, mut s, .CalcRelease) }
         }
         let host = r.window_handle(ui.app.MAIN)
+        let pointer = if s.active == TAB_CALC { s.c_pointer } else { ui.PointerCursor.Default }
+        if pointer != shown_pointer {
+            let _ = ui.WindowHost.set_cursor(host, pointer.raw())
+            shown_pointer = pointer
+        }
         if s.clip_out is .Some(text) {
             let _ = ui.engine.host_clipboard_write(host, text)
             s.clip_out = .None

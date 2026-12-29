@@ -1,0 +1,62 @@
+namespace office
+
+pub fn fill_target(src: CellRange, row: u64, col: u64) -> CellRange {
+    let down = if row > src.r1 { row - src.r1 } else { 0u64 }
+    let right = if col > src.c1 { col - src.c1 } else { 0u64 }
+    if down == 0 && right == 0 { return src }
+    if down >= right { CellRange { r0: src.r0, c0: src.c0, r1: row, c1: src.c1 } } else { CellRange { r0: src.r0, c0: src.c0, r1: src.r1, c1: col } }
+}
+
+fn line_step(line: [Cell]) -> Option<f64> {
+    if line.len() < 2 { return .None }
+    for cell in line {
+        if !is_numeric_str(cell.raw) { return .None }
+    }
+    let first = std.num.parse_f64(line[0].raw) ?? 0.0
+    let last = std.num.parse_f64(line[line.len() - 1].raw) ?? 0.0
+    .Some((last - first) / (line.len() - 1).to_f64())
+}
+
+fn fill_line(mut book: CalcBook, sheet_ix: u64, line: [Cell], extra: u64, down: bool) {
+    let count = line.len()
+    let step = line_step(line)
+    let last = std.num.parse_f64(line[count - 1].raw) ?? 0.0
+    for k in 0..extra {
+        let from = line[k % count]
+        let shift = count * (k / count + 1)
+        let next = from.clone()
+        if down { next.row += shift } else { next.col += shift }
+        let by = shift.to_i64()
+        next.raw = if step is .Some(add) { format_decimal(last + add * (k + 1).to_f64(), 10, true) } else if down { shift_formula(from.raw, by, 0) } else { shift_formula(from.raw, 0, by) }
+        put_cell(mut book, sheet_ix, next)
+    }
+}
+
+pub fn calc_fill(book: CalcBook, sheet_ix: u64, src: CellRange, dst: CellRange) -> CalcBook {
+    let out = book.clone()
+    let sheet = book.sheets[sheet_ix]
+    let down = dst.r1 > src.r1
+    let extra = if down { dst.r1 - src.r1 } else { dst.c1 - src.c1 }
+    let lines_from = if down { src.c0 } else { src.r0 }
+    let lines_to = if down { src.c1 } else { src.r1 }
+    for at in lines_from..=lines_to {
+        let line: Vec<Cell> = []
+        if down {
+            for row in src.r0..=src.r1 { line.push(get_cell(sheet, row, at)) }
+        } else {
+            for col in src.c0..=src.c1 { line.push(get_cell(sheet, at, col)) }
+        }
+        fill_line(mut out, sheet_ix, line.view_of(), extra, down)
+    }
+    out
+}
+
+pub fn calc_end_fill(mut s: State) {
+    let src = selection_range(s)
+    let dst = s.c_fill
+    if dst == src || (dst.r1 - dst.r0 + 1) * (dst.c1 - dst.c0 + 1) > CLIP_MAX_CELLS { return }
+    c_snapshot(mut s)
+    s.calc = calc_fill(s.calc, s.calc.active, src, dst)
+    calc_mark(mut s, dst)
+    s.status = "Filled ${selection_label(s)}."
+}

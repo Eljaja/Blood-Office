@@ -1,0 +1,67 @@
+namespace office
+
+fn text_at(s: State, at: str) -> str {
+    if parse_cell_ref(at) is .Some((row, col)) { get_cell(s.calc.sheets[s.calc.active], row, col).raw } else { "" }
+}
+
+fn fill_from(mut s: State, at: str, row: u64, col: u64) {
+    apply_ui_msg(mut s, .CalcNameGo(at.clone()))
+    apply_ui_msg(mut s, .CalcPress(.Handle, false, GridView {}))
+    apply_ui_msg(mut s, .CalcDragTo(row, col))
+    apply_ui_msg(mut s, .CalcRelease)
+}
+
+test "the handle continues numbers, repeats text and moves formulas" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcAddSheet)
+    let ix = s.calc.active
+    for pair in [("A1", "5"), ("A2", "10"), ("B1", "x"), ("B2", "y"), ("C1", "=A1*2"), ("C2", "=A2*2")] {
+        if parse_cell_ref(pair.0) is .Some((row, col)) { s.calc = calc_set_cell(s.calc, ix, row, col, pair.1) }
+    }
+    fill_from(mut s, "A1:C2", 4, 2)
+    assert text_at(s, "A3") == "15" && text_at(s, "A5") == "25"
+    assert text_at(s, "B3") == "x" && text_at(s, "B4") == "y"
+    assert text_at(s, "C3") == "=A3*2" && text_at(s, "C5") == "=A5*2"
+    assert selection_label(s) == "A1:C5"
+    apply_undo(mut s)
+    assert text_at(s, "A3") == ""
+}
+
+test "one number is copied, not counted" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcNameGo("H1"))
+    s.calc = calc_set_cell(s.calc, 0, 0, 7, "7")
+    fill_from(mut s, "H1", 0, 9)
+    assert text_at(s, "I1") == "7" && text_at(s, "J1") == "7"
+}
+
+test "a column edge resizes it and other columns move" {
+    let s = initial_state(TAB_CALC)
+    let start = grid_col_x(s, 1)
+    assert grid_hit(s, start, 10.0) == (GridHit.Edge { col: 0 })
+    apply_ui_msg(mut s, .CalcPress(.Edge { col: 0 }, false, GridView {}))
+    apply_ui_msg(mut s, .CalcResize(0, 200))
+    apply_ui_msg(mut s, .CalcRelease)
+    assert grid_col_x(s, 1) > start + 97.0 && grid_col_x(s, 1) < start + 99.0
+    assert grid_col_at(s, 200.0) == 0 && grid_col_at(s, 260.0) == 1
+    apply_undo(mut s)
+    assert grid_col_x(s, 1) == start
+}
+
+test "a click on a column edge changes nothing" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcPress(.Edge { col: 0 }, false, GridView {}))
+    apply_ui_msg(mut s, .CalcRelease)
+    assert !s.c_dirty && s.c_undo.len() == 0
+}
+
+test "wide columns scroll into view" {
+    let s = initial_state(TAB_CALC)
+    calc_set_col_px(mut s, 4, 600)
+    let view = GridView { rows: 20, cols: 5, wide: 700 }
+    apply_ui_msg(mut s, .CalcSelect(0, 3))
+    apply_ui_msg(mut s, .CalcMove(0, 1, false, view))
+    assert s.c_left == 4
+    apply_ui_msg(mut s, .CalcMove(0, -1, false, view))
+    assert s.c_left == 3
+}
