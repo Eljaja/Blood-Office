@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - **Writer: typing goes on after Enter (#5).** Enter added the new paragraph but left it without the cursor, so what was typed next was lost until it was clicked. The new paragraph now takes the cursor, and Enter in Find, Replace or the header and footer fields no longer adds a paragraph.
+- **Linux symbols and agent skill:** the help, full screen and help menu symbols no longer show as empty boxes on Linux, and Install Agent Skill finds the home folder on Linux and macOS.
 
 ## [0.13.0] - 2026-12-29
 

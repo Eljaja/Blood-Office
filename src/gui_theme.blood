@@ -80,6 +80,10 @@ pub fn st_field(dark: bool, bg: u32, fg: u32) -> ui.Style {
     }
 }
 
+pub fn symbol(native: str, linux: str) -> str {
+    if std.os.target() is .Linux { linux.clone() } else { native.clone() }
+}
+
 pub fn tool_btn(mut v: ui.View<Msg>, dark: bool, key: str, label: str, active: bool, move msg: Msg) {
     let st = v.style(st_tool(dark, active))
     v.button_styled(key, label, st, move msg)
