@@ -210,6 +210,7 @@ Slides is a widescreen presentation editor with a thumbnail rail, inline canvas 
 ### Editing a slide
 
 - The 16:9 canvas shows the slide as it will present. Edit the title, subtitle, body bullets, right-column text, or quote directly on the canvas. Two-column slides are edited as two side-by-side columns.
+- Pictures and tables are moved by dragging and resized by the lower right corner; a picture keeps its proportions unless `Shift` is held. The arrows nudge the selected one, `Delete` removes it and `Escape` deselects it.
 - For bullet layouts, **+ Add Bullet** appends a bullet line to the body placeholder, and each bullet row has a delete button.
 - The inspector's **Speaker Notes** field stores presenter notes for the selected slide.
 - **Design & Theme** applies one of five presets to the current slide: Paper Crimson, Ocean Blue, Forest Green, Dark Slate, Solid Crimson.

@@ -1,0 +1,76 @@
+namespace office
+
+const PICTURE_EDGE: u64 = 1600
+
+pub struct SlidePic {
+    pub key: str = ""
+    pub w: f32 = 0.0
+    pub h: f32 = 0.0
+    pub id: ui.ImageId = ui.ImageId.none()
+}
+
+pub fn picture_key(sh: Shape) -> str {
+    let sum: u64 = 7
+    let step = sh.data.len() / 256 + 1
+    let at: u64 = 0
+    while at < sh.data.len() {
+        sum = (sum * 31 + sh.data[at].to_u64()) % 1000000007
+        at += step
+    }
+    "${sh.src}/${sh.data.len()}/${sum}"
+}
+
+pub fn picture_fit(crop: str, w: f32, h: f32, box_w: f32, box_h: f32) -> (f32, f32) {
+    if crop != "fill" && crop != "crop" { return (box_w, box_h) }
+    let across = box_w / w
+    let down = box_h / h
+    let scale = if across > down { across } else { down }
+    (w * scale, h * scale)
+}
+
+pub fn picture_shrink(px: Picture, edge: u64) -> Picture {
+    let long = if px.w > px.h { px.w } else { px.h }
+    if long <= edge { return Picture { w: px.w, h: px.h, rgba: px.rgba.clone() } }
+    let w = if px.w * edge / long == 0 { 1u64 } else { px.w * edge / long }
+    let h = if px.h * edge / long == 0 { 1u64 } else { px.h * edge / long }
+    let rgba: Vec<u8> = []
+    for y in 0..h {
+        for x in 0..w {
+            let y0 = y * px.h / h
+            let y1 = (y + 1) * px.h / h
+            let x0 = x * px.w / w
+            let x1 = (x + 1) * px.w / w
+            for c in 0..4u64 {
+                let sum: u64 = 0
+                for sy in y0..y1 { for sx in x0..x1 { sum += px.rgba[(sy * px.w + sx) * 4 + c].to_u64() } }
+                rgba.push((sum / ((y1 - y0) * (x1 - x0))).to_u8())
+            }
+        }
+    }
+    Picture { w, h, rgba }
+}
+
+fn has_picture(s: State, key: str) -> bool {
+    for pic in s.pics { if pic.key == key { return true } }
+    false
+}
+
+pub fn load_pictures(mut r: ui.app.Runner<ui.app.Main, Msg>, mut s: State) -> bool needs { ui.WindowHost } {
+    if s.active != TAB_SLIDES { return false }
+    let changed = false
+    for sh in slide_shapes(s.slides.slides[s.slides.active], s.slides.size) {
+        if sh.kind != "picture" { continue }
+        let key = picture_key(sh)
+        if has_picture(s, key) { continue }
+        let pic = SlidePic { key }
+        if shape_picture(sh) is .Some(full) {
+            let px = picture_shrink(full, PICTURE_EDGE)
+            pic.w = px.w.to_f32()
+            pic.h = px.h.to_f32()
+            let _ = r.with_window(ui.app.MAIN, |mut w| { pic.id = w.upload_image(px.rgba.view_of(), px.w, px.h) })
+        }
+        s.pics.push(pic)
+        changed = true
+    }
+    changed
+}

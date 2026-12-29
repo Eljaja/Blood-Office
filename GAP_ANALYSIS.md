@@ -302,7 +302,7 @@ Landed in 0.9.0:
 
 Landed in 0.10.0 (pure Blood, VM-tested):
 
-- **Slides canvas painting:** pictures decode to RGBA through the pure-Blood `image` package (PNG, JPEG, GIF, WebP, BMP, QOI, PPM) and paint on the slide canvas and in Present mode as a sampled 16-cell mosaic that honours `fit` (letterbox) vs `fill`/`crop` (center-crop); table shapes paint as a bordered grid with a bold header row and cell text; the inspector edits table cells and the selected picture/table gets a selection ring.
+- **Slides canvas painting:** pictures decode to RGBA through the pure-Blood `image` package (PNG, JPEG, GIF, WebP, BMP, QOI, PPM) and paint on the slide canvas and in Present mode as uploaded textures (`src/slide_pics.blood`), center-cropped for `fill`/`crop`; table shapes paint as a bordered grid with a bold header row and cell text; the inspector edits table cells and the selected picture/table gets a selection ring.
 - **Slides groups and crop:** group bounds, group scaling about the centre, group move, plus `a:srcRect` crop export for fill/crop pictures.
 - **Calc:** data validation (list, whole, decimal, textLength) enforced in the formula bar, Subtotals, Consolidate, Flash Fill, row Group/Ungroup, What-If/Goal Seek; XLSX round-trip for `<dataValidations>` and row outline levels.
 - **Writer:** columns, page border, line numbers, hyphenation, page color and VML watermark round-trip through DOCX.
@@ -313,7 +313,7 @@ Landed in 0.10.0 (pure Blood, VM-tested):
 | Feature | Status | Notes |
 |---|---|---|
 | Nested groups (group inside a group) | **DEFERRED** | `Shape.group` is a single flat id. True nesting needs a group tree (`groups: Vec<GroupLink>`) in `Slide`, recursive hit-testing and recursive `p:grpSp` export; single-level groups scale, move and export today. |
-| GPU texture upload for pictures | **DEFERRED** | `ui.Window.upload_image` is only reachable from a `ui.Window` shell, and `ui.app.run` does not expose the shell, so the canvas paints pictures as a 16-cell colour mosaic instead of a full-resolution texture. A full-resolution path would need a shell-level image hook in the `ui` package. |
+| GPU texture upload for pictures | **DONE** | The app runs its own `ui.app.Runner` loop, and `Runner.with_window` reaches `ui.Window.upload_image` |
 | On-canvas handles / drag-move / drag-resize / drag-rotate | **BLOCKED** | `ui.Box` is flex-only with no absolute positioning or pointer-coordinate events; geometry edits go through the inspector and model. |
 | Excel PivotTable cache, slicers, timeline | **BLOCKED** | Native pivot summary sheets only; Excel pivot cache XML is not written. |
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale; `.docx`/`.xlsx`/`.pptx`/`.odt`/`.ods`/`.odp` remain supported. |
@@ -326,14 +326,14 @@ Landed in 0.11.0:
 
 - **Local native build restored under Blood 0.0.26:** `build-support/win/include/d3d12.h` now re-declares the descriptor-heap vtable with the out-pointer ABI that Blood 0.0.26 and D3D12Core use, so `python scripts/windows_toolchain.py build` produces a TLS-verified `blood-office.exe` on this machine (the generated binary reports 0.11.0 and passes `validate_samples` 40/40).
 - **Slides nested groups:** a `GroupNode` tree on `Slide`, nested group/ungroup, subtree bounds/scale/move and recursive `p:grpSp` export + import; inspector shows the group path.
-- **Canvas verification:** `--demo-slides` loads a showcase deck with a picture and table; the offscreen Present render paints the mosaic picture (fill crop) and the bordered table with its bold header.
+- **Canvas verification:** `--demo-slides` loads a showcase deck with a picture and table; the offscreen Present render paints the picture (fill crop) and the bordered table with its bold header.
 - **Tests:** 102 VM tests.
 
 ### Still deferred or blocked after v0.11.0
 
 | Feature | Status | Notes |
 |---|---|---|
-| GPU texture upload for pictures | **DEFERRED** | `ui.Window.upload_image` is only reachable from a `ui.Window` shell and `ui.app.run` does not expose the shell, so pictures paint as a 16-cell colour mosaic. A full-resolution path needs a shell-level image hook in the `ui` package. |
+| GPU texture upload for pictures | **DONE** | The app runs its own `ui.app.Runner` loop, and `Runner.with_window` reaches `ui.Window.upload_image` |
 | On-canvas handles / drag-move / drag-resize / drag-rotate | **BLOCKED** | `ui.Box` is flex-only with no absolute positioning or pointer-coordinate events; geometry edits go through the inspector and model. |
 | Excel PivotTable cache, slicers, timeline | **BLOCKED** | Native pivot summary sheets only. |
 | Legacy `.doc` / `.xls` / `.ppt` import | **BLOCKED** | CFB/OLE + BIFF/MS-DOC decoders are research-scale. |

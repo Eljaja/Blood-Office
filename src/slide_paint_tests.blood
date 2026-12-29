@@ -29,32 +29,6 @@ test "slide picture decode rejects non-image bytes" {
     assert picture_decode(empty) is .None
 }
 
-test "slide picture mosaic fills every cell with the source colour" {
-    let png = solid_png(2u32, 2u32, 240u8, 16u8, 32u8)?
-    let pic = picture_decode(png) ?? Picture {}
-    let cells = picture_mosaic(pic.clone(), 4u64, 4u64, "fill", 0xFFFFFFu32)
-    assert cells.len() == 16u64
-    assert cells[0] == 0xF01020u32
-    assert cells[15] == 0xF01020u32
-    let grid = picture_mosaic_grid(pic, 400.0, 100.0)
-    assert grid.0 == 16u64
-    assert grid.1 == 4u64
-}
-
-test "slide picture mosaic letterboxes in fit mode and crops in fill mode" {
-    let png = solid_png(4u32, 1u32, 10u8, 200u8, 30u8)?
-    let pic = picture_decode(png) ?? Picture {}
-    let fit = picture_mosaic(pic.clone(), 4u64, 4u64, "fit", 0x0000FFu32)
-    assert fit.len() == 16u64
-    assert fit[0] == 0x0000FFu32
-    assert fit[5] == 0x0000FFu32
-    assert fit[8] == 0x0AC81Eu32
-    assert fit[15] == 0x0000FFu32
-    let fill = picture_mosaic(pic.clone(), 4u64, 4u64, "fill", 0x0000FFu32)
-    assert fill[0] == 0x0AC81Eu32
-    assert fill[15] == 0x0AC81Eu32
-}
-
 test "slide picture shape decode reads shape bytes only for picture kinds" {
     let png = solid_png(2u32, 2u32, 30u8, 60u8, 90u8)?
     let pic_shape = Shape { id: 4u64, kind: "picture", w: 320.0, h: 180.0, data: png.clone(), crop: "fit" }

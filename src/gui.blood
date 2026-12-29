@@ -486,7 +486,7 @@ pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.P
             if s.active == TAB_CALC { send_msg(mut r, mut s, .CalcRelease) }
             if s.active == TAB_WRITER { send_msg(mut r, mut s, .WPage(0, .Release)) }
         }
-        if load_faces(mut r, mut s) { send_msg(mut r, mut s, .Noop) }
+        if load_faces(mut r, mut s) || load_pictures(mut r, mut s) { send_msg(mut r, mut s, .Noop) }
         let host = r.window_handle(ui.app.MAIN)
         let pointer = if s.active == TAB_CALC { s.c_pointer } else if s.active == TAB_WRITER && s.w_ed.over { ui.PointerCursor.Text } else { ui.PointerCursor.Default }
         if pointer != shown_pointer {
