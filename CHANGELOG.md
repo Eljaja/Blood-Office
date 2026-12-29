@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - **Calc grid:** it fills the window instead of stopping at 12 columns and 21 rows, scrolls with the mouse wheel, and follows the name box. Freeze Panes now keeps the frozen rows in sight; before, it only drew a line.
+- **Calc buttons act on the selection:** bold, number format, alignment, fill, row insert and delete, AutoSum, new charts, and the sum, average and count of the status bar. The totals of the status bar now add the values and not their rounded text.
 
 ### Fixed
 

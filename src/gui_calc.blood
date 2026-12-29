@@ -248,7 +248,7 @@ fn draw_calc_grid(mut v: ui.View<Msg>, s: State, view: GridView) {
                         if c > CALC_MAX_COL { break }
                         let slot = visible[ri * cols + ci]
                         let cell = if slot is .Some(i) { sheet.cells[i].clone() } else { Cell { row: r, col: c } }
-                        let disp = if cell.raw.is_empty() { "" } else { cell_display(s.calc, s.calc.active, r, c) }
+                        let disp = if cell.raw.is_empty() { "" } else { format_cell_display(cell, cell_value(s.calc, s.calc.active, cell)) }
                         let is_sel = s.c_row == r && s.c_col == c
                         let rule_hex = rule_color_for(sheet, c, disp.clone())
                         let bg_hex = if !rule_hex.is_empty() { rule_hex } else if s.dark_mode { if cell.bg == "F3E6E8" { "2A1519" } else if cell.bg.is_empty() { "0B0B0E" } else { "1A1C24" } } else if cell.bg.is_empty() { "FFFFFF" } else { cell.bg }

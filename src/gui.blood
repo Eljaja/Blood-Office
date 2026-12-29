@@ -25,8 +25,10 @@ fn draw_status_bar(mut v: ui.View<Msg>, s: State) {
         }
         if s.active == TAB_CALC {
             vsep(mut v, s.dark_mode, "sb-sep-c")
-            let (c_sum, c_avg, c_cnt) = sheet_numeric_stats(s.calc, s.calc.active)
-            lbl(mut v, "Ready  •  Sum ${format_decimal(c_sum, 2, true)}  •  Avg ${format_decimal(c_avg, 2, true)}  •  Count ${c_cnt}  •  ${s.calc.sheets[s.calc.active].name}", theme_muted(s.dark_mode), 11.0)
+            let single = selection_is_single(s)
+            let (c_sum, c_avg, c_cnt) = if single { sheet_numeric_stats(s.calc, s.calc.active) } else { range_numeric_stats(s.calc, s.calc.active, selection_range(s)) }
+            let scope = if single { s.calc.sheets[s.calc.active].name.clone() } else { selection_label(s) }
+            lbl(mut v, "Ready  •  Sum ${format_decimal(c_sum, 2, true)}  •  Avg ${format_decimal(c_avg, 2, true)}  •  Count ${c_cnt}  •  ${scope}", theme_muted(s.dark_mode), 11.0)
         }
         vsep(mut v, s.dark_mode, "sb-sep-z")
         sec_btn(mut v, s.dark_mode, "sb-zout", "−", .ZoomOut)

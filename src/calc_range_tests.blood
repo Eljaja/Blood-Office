@@ -1,0 +1,86 @@
+namespace office
+
+fn select_block(mut s: State, at: str) {
+    apply_ui_msg(mut s, .CalcNameGo(at.clone()))
+}
+
+fn cell_at(s: State, at: str) -> Cell {
+    if parse_cell_ref(at) is .Some((row, col)) { get_cell(s.calc.sheets[s.calc.active], row, col) } else { Cell {} }
+}
+
+test "format buttons act on the whole selection" {
+    let s = initial_state(TAB_CALC)
+    select_block(mut s, "A2:C4")
+    apply_ui_msg(mut s, .CalcToggleBold)
+    apply_ui_msg(mut s, .CalcFill("FFF4CC"))
+    apply_ui_msg(mut s, .CalcAlign("center"))
+    assert cell_at(s, "A2").bold && cell_at(s, "C4").bold
+    assert !cell_at(s, "E4").bold
+    assert cell_at(s, "B3").bg == "FFF4CC" && cell_at(s, "B3").align == "center"
+    assert cell_at(s, "B3").raw == "980"
+    select_block(mut s, "B3:C3")
+    apply_ui_msg(mut s, .CalcClearFill)
+    assert cell_at(s, "B3").bg == "" && cell_at(s, "A3").bg == "FFF4CC"
+}
+
+test "formatting empty cells and whole columns stays bounded" {
+    let s = initial_state(TAB_CALC)
+    select_block(mut s, "H20:I21")
+    apply_ui_msg(mut s, .CalcFmt("percent"))
+    assert cell_at(s, "I21").fmt == "percent"
+    let before = s.calc.sheets[0].cells.len()
+    apply_ui_msg(mut s, .CalcPress(.Col { col: 1 }, false, GridView {}))
+    apply_ui_msg(mut s, .CalcFill("FFF4CC"))
+    assert cell_at(s, "B6").bg == "FFF4CC"
+    assert s.calc.sheets[0].cells.len() < before + 1
+}
+
+test "row buttons follow the selected rows" {
+    let s = initial_state(TAB_CALC)
+    select_block(mut s, "A2:A3")
+    apply_ui_msg(mut s, .CalcInsertRow)
+    assert cell_at(s, "A2").raw == "" && cell_at(s, "A3").raw == ""
+    assert cell_at(s, "A4").raw == "North"
+    apply_ui_msg(mut s, .CalcDeleteRow)
+    assert cell_at(s, "A2").raw == "North" && cell_at(s, "A3").raw == "East"
+    apply_ui_msg(mut s, .CalcPress(.Col { col: 0 }, false, GridView {}))
+    apply_ui_msg(mut s, .CalcDeleteRow)
+    assert cell_at(s, "A1").raw == "North" && cell_at(s, "A2").raw == "East"
+}
+
+test "stats cover the selection and use values, not rounded text" {
+    let s = initial_state(TAB_CALC)
+    s.calc = calc_set_cell(s.calc, 0, 10, 0, "0.004")
+    s.calc = calc_set_cell(s.calc, 0, 11, 0, "0.004")
+    s.calc = calc_set_cell(s.calc, 0, 12, 0, "text")
+    s.calc = calc_format_range(s.calc, 0, CellRange { r0: 10, c0: 0, r1: 10, c1: 0 }, CellStyle { fmt: .Some("decimal") })
+    let (sum, avg, count) = range_numeric_stats(s.calc, 0, CellRange { r0: 10, c0: 0, r1: 12, c1: 0 })
+    assert count == 2
+    assert sum > 0.0079 && sum < 0.0081
+    assert avg > 0.0039 && avg < 0.0041
+}
+
+test "autosum of a block writes one total per column" {
+    let s = initial_state(TAB_CALC)
+    apply_ui_msg(mut s, .CalcAddSheet)
+    let ix = s.calc.active
+    s.calc = calc_set_cell(s.calc, ix, 0, 0, "1")
+    s.calc = calc_set_cell(s.calc, ix, 1, 0, "2")
+    s.calc = calc_set_cell(s.calc, ix, 0, 1, "10")
+    select_block(mut s, "A1:B2")
+    apply_ui_msg(mut s, .CalcAutoSum)
+    assert cell_at(s, "A3").raw == "=SUM(A1:A2)"
+    assert cell_display(s.calc, ix, 2, 1) == "10"
+    select_block(mut s, "A1:A2")
+    apply_ui_msg(mut s, .CalcAutoSum)
+    assert cell_at(s, "A3").raw == "=SUM(A1:A2)"
+    assert cell_at(s, "A4").raw == "=SUM(A1:A2)"
+}
+
+test "a new chart takes the selected block" {
+    let s = initial_state(TAB_CALC)
+    select_block(mut s, "A2:B4")
+    apply_ui_msg(mut s, .CalcAddChart("bar"))
+    let charts = s.calc.sheets[0].charts
+    assert charts[charts.len() - 1].range == "A2:B4"
+}

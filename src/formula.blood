@@ -165,10 +165,19 @@ priv fn eval_cell_depth(book: CalcBook, sheet_ix: u64, row: u64, col: u64, depth
         if raw.len() <= 1 { return fv_err("#ERROR!") }
         return eval_expr_text(book, sheet_ix, raw[1..raw.len()].clone(), depth + 1)
     }
+    literal_value(raw)
+}
+
+fn literal_value(raw: str) -> FVal {
     if raw == "TRUE" || raw == "true" { return fv_bool(true) }
     if raw == "FALSE" || raw == "false" { return fv_bool(false) }
     if is_numeric_str(raw) { return fv_num(std.num.parse_f64(raw) ?? 0.0) }
     fv_str(raw)
+}
+
+pub fn cell_value(book: CalcBook, sheet_ix: u64, cell: Cell) -> FVal {
+    let raw = cell.raw.trim()
+    if raw.is_empty() || raw.starts_with("=") { eval_cell(book, sheet_ix, cell.row, cell.col) } else { literal_value(raw) }
 }
 
 priv fn eval_expr_text(book: CalcBook, sheet_ix: u64, text: str, depth: u64) -> FVal {
