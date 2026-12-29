@@ -63,6 +63,7 @@ pub struct WPara {
     pub rev: str = ""
     pub orig_xml: str = ""
     pub orig_key: str = ""
+    pub spans: Vec<WSpan> = []
 }
 
 /// Canonical fingerprint of every modelled paragraph field. Stored at import
@@ -96,6 +97,7 @@ pub fn para_fingerprint(p: WPara) -> str {
     out.push_str("\u{1}")
     out.push_str(p.rev)
     out.push_str("\u{1}")
+    for span in p.spans { out.push_str("${span.from}-${span.to}:${span.fmt.bold}${span.fmt.italic}${span.fmt.underline}${span.fmt.strike}${span.fmt.size_pt}/${span.fmt.color}/${span.fmt.highlight}/${span.fmt.font}/${span.fmt.vert}\u{1}") }
     out.push_str(p.text)
     if para_is_table(p) {
         out.push_str("\u{2}")
@@ -549,9 +551,7 @@ pub fn writer_replace_all(d: WriterDoc, needle: str, replacement: str) -> (Write
     let out = d.paragraphs.clone()
     if !needle.is_empty() {
         for i in 0..out.len() {
-            let parts = out[i].text.split(needle)
-            if parts.len() > 1 { total += parts.len() - 1 }
-            out[i].text = out[i].text.replace(needle, replacement)
+            total += para_replace(mut out[i], needle, replacement, std.u64.MAX)
         }
     }
     (WriterDoc { paragraphs: out, ..d.clone() }, total)
@@ -566,7 +566,7 @@ pub fn writer_replace_first_from(d: WriterDoc, needle: str, replacement: str, st
     let out = d.paragraphs.clone()
     for i in begin..out.len() {
         if out[i].text.contains(needle) {
-            out[i].text = out[i].text.replace(needle, replacement)
+            let _ = para_replace(mut out[i], needle, replacement, 1)
             return (WriterDoc { paragraphs: out, ..d.clone() }, i)
         }
     }
@@ -778,7 +778,11 @@ pub fn writer_merge_template(doc: WriterDoc, fields: Vec<str>, values: Vec<str>)
             }
             paras.push(WPara { table: WTable { cells, ..p.table.clone() }, ..p.clone() })
         } else {
-            paras.push(WPara { text: fill_fields(p.text.clone(), fields, values), ..p.clone() })
+            let filled = p.clone()
+            for i in 0..fields.len() {
+                if i < values.len() { let _ = para_replace(mut filled, "{${fields[i]}}", values[i], std.u64.MAX) }
+            }
+            paras.push(filled)
         }
     }
     WriterDoc { title: fill_fields(doc.title.clone(), fields, values), paragraphs: paras, ..doc.clone() }

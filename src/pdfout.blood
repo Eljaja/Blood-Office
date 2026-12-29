@@ -181,6 +181,45 @@ priv fn rgb_pdf_tuple(rgb: u32) -> str {
     "${format_decimal(r, 3, true)} ${format_decimal(g, 3, true)} ${format_decimal(b, 3, true)}"
 }
 
+fn pdf_font(p: WPara, fmt: WFmt) -> u64 {
+    if p.style == "Code" { 4 } else if fmt.bold { 2 } else if fmt.italic { 3 } else { 1 }
+}
+
+fn pdf_size(pt: u64) -> u64 { if pt < 8 { 8 } else if pt > 48 { 48 } else { pt } }
+
+fn pdf_blank(b: u8) -> bool { b == ' ' || b == '\n' || b == '\t' || b == '\r' }
+
+pub fn pdf_run_line(p: WPara, line: str, start: u64) -> Vec<u8> {
+    let out = std.bytes.Bytes.new()
+    let at = start
+    let done: u64 = 0
+    while done < line.len() {
+        let fmt = para_fmt_at(p, at + 1)
+        let from = done
+        while done < line.len() && para_fmt_at(p, at + 1) == fmt {
+            if line.byte(done) == ' ' { while at < p.text.len() && pdf_blank(p.text.byte(at)) { at += 1 } } else { at += 1 }
+            done += 1
+        }
+        done = line.floor_char_boundary(done)
+        out.push_str("/F${pdf_font(p, fmt)} ${pdf_size(fmt.size_pt)} Tf ${rgb_pdf_tuple(parse_hex_color(fmt.color))} rg (${pdf_literal_text(line[from..done])}) Tj ")
+    }
+    out.into_vec()
+}
+
+fn pdf_line_start(p: WPara, from: u64) -> u64 {
+    let at = from
+    while at < p.text.len() && pdf_blank(p.text.byte(at)) { at += 1 }
+    at
+}
+
+fn pdf_line_end(p: WPara, line: str, from: u64) -> u64 {
+    let at = from
+    for i in 0..line.len() {
+        if line.byte(i) == ' ' { while at < p.text.len() && pdf_blank(p.text.byte(at)) { at += 1 } } else { at += 1 }
+    }
+    at
+}
+
 fn write_obj(mut out: std.bytes.Bytes, obj_num: u64, body: str) {
     out.push_u64(obj_num)
     out.push_str(" 0 obj\n")
@@ -229,8 +268,9 @@ fn render_pdf(doc: WriterDoc) -> Vec<u8> {
             y -= 8.0
             continue
         }
-        let font: u64 = if p.style == "Code" { 4 } else if p.bold { 2 } else if p.italic { 3 } else { 1 }
-        let sz = if p.size_pt < 8 { 8u64 } else if p.size_pt > 48 { 48u64 } else { p.size_pt }
+        let font = pdf_font(p, para_fmt(p))
+        let sz = pdf_size(p.size_pt)
+        let read: u64 = 0
         let is_bullet = p.list_kind == "bullet"
         let is_num = p.list_kind == "number"
         if is_num { num_counter += 1 } else { num_counter = 0 }
@@ -250,7 +290,15 @@ fn render_pdf(doc: WriterDoc) -> Vec<u8> {
             let xs = format_decimal(margin_x + indent.to_f64(), 1, true)
             let ys = format_decimal(y, 1, true)
             let col = rgb_pdf_tuple(parse_hex_color(p.color))
-            page_buf.push_str("BT /F${font} ${sz} Tf ${col} rg 1 0 0 1 ${xs} ${ys} Tm (${pdf_literal_text(line_text)}) Tj ET\n")
+            if p.spans.is_empty() {
+                page_buf.push_str("BT /F${font} ${sz} Tf ${col} rg 1 0 0 1 ${xs} ${ys} Tm (${pdf_literal_text(line_text)}) Tj ET\n")
+            } else {
+                let start = pdf_line_start(p, read)
+                read = pdf_line_end(p, raw_line, start)
+                let mark = if wi == 0 && !prefix.is_empty() { "/F1 ${sz} Tf ${col} rg (${prefix}) Tj " } else { "" }
+                let runs = std.text.from_utf8_lossy(pdf_run_line(p, raw_line, start).view_of())
+                page_buf.push_str("BT 1 0 0 1 ${xs} ${ys} Tm ${mark}${runs}ET\n")
+            }
             if wi == 0 && (p.style == "Title" || p.style == "Heading 1" || p.style == "Heading 2") && !p.text.trim().is_empty() {
                 marks.push((p.text.trim().clone(), pages.len(), y))
             }

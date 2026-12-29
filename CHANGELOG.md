@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Slides fit the window.** The canvas and the slide show had a fixed size, so in a small window they covered the panels or left the screen. They now shrink to the space there is, keep 4:3 in the show too, and the slide previews no longer draw outside their card.
 - **Slides text in the dark theme:** the text of a white slide was drawn black on black. The editor now picks a readable colour, and the slide show uses the real colours of the slide.
 - **Calc formulas follow their cells.** Inserting, deleting or sorting rows left every formula pointing at the old place, so totals could be wrong without a sign. Formulas in all sheets, chart ranges, rules, validations, merges and widths now move, and a reference to a deleted cell says `#REF!`.
+- **Bold, color and size of single words survive in Word files.** A paragraph had one format, so a `.docx` with one bold word lost it, or turned the whole paragraph bold, as soon as the paragraph was edited. Each word now keeps its format when it is opened, edited, replaced and saved, in `.docx` and `.bdoc`, and shows in the PDF.
 
 ## [0.14.0] - 2026-12-29
 

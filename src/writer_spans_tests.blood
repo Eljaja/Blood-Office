@@ -1,0 +1,80 @@
+namespace office
+
+fn bold_word() -> WPara {
+    let p = WPara { text: "one two three" }
+    para_format(mut p, 4, 7, .Bold(true))
+    p
+}
+
+fn bold_text(p: WPara) -> str {
+    let out = ""
+    for seg in para_segments(p, 0, p.text.len()) { if seg.fmt.bold { out.push("[${p.text[seg.from..seg.to]}]") } }
+    out
+}
+
+test "a format covers only its words, and merges when it covers all" {
+    let p = bold_word()
+    assert !p.bold && bold_text(p) == "[two]"
+    para_format(mut p, 0, 13, .Bold(true))
+    assert p.bold && p.spans.is_empty()
+    para_format(mut p, 0, 3, .Bold(false))
+    assert bold_text(p) == "[ two three]"
+}
+
+test "typing keeps formats in place and inherits from the left" {
+    let p = bold_word()
+    para_splice(mut p, 0, 0, "x ")
+    assert bold_text(p) == "[two]"
+    para_splice(mut p, 9, 9, "!")
+    assert p.text == "x one two! three" && bold_text(p) == "[two!]"
+    para_splice(mut p, 6, 6, "a")
+    assert bold_text(p) == "[two!]"
+    para_splice(mut p, 8, 17, "")
+    assert p.text == "x one at" && bold_text(p) == "[t]"
+    let q = bold_word()
+    para_splice(mut q, 0, 13, "new")
+    assert q.text == "new"
+    para_set_text(mut q, "new añil")
+    assert q.text == "new añil"
+}
+
+test "replace keeps the format around it" {
+    let p = bold_word()
+    assert para_replace(mut p, "o", "00", 99) == 2
+    assert p.text == "00ne tw00 three" && bold_text(p) == "[tw00]"
+    let (doc, n) = writer_replace_all(WriterDoc { paragraphs: [bold_word()] }, "three", "3")
+    assert n == 1 && bold_text(doc.paragraphs[0]) == "[two]"
+}
+
+test "a cut keeps the format of its words" {
+    let p = bold_word()
+    assert bold_text(para_cut(p, 0, 5)) == "[t]" && bold_text(para_cut(p, 5, 13)) == "[wo]"
+}
+
+test "formatted words survive docx, bdoc and an edit" {
+    let p = bold_word()
+    para_format(mut p, 8, 13, .Color("B01E2E"))
+    para_format(mut p, 8, 13, .Italic(true))
+    let doc = WriterDoc { paragraphs: [p.clone()] }
+    let back = import_docx(export_docx(doc)?.view_of())?
+    assert para_segments(back.paragraphs[0], 0, 13) == para_segments(p, 0, 13)
+    assert writer_from_json(writer_to_json(doc))?.paragraphs[0].spans == p.spans
+    para_splice(mut back.paragraphs[0], 0, 0, "new ")
+    let again = import_docx(export_docx(back)?.view_of())?
+    assert again.paragraphs[0].text == "new one two three"
+    assert bold_text(again.paragraphs[0]) == "[two]"
+    assert para_fmt_at(again.paragraphs[0], 17).color == "B01E2E"
+}
+
+test "a PDF line changes font for the bold word" {
+    let text = std.text.from_utf8_lossy(pdf_run_line(bold_word(), "one two three", 0).view_of())
+    assert text == "/F1 11 Tf 0.118 0.118 0.157 rg (one ) Tj /F2 11 Tf 0.118 0.118 0.157 rg (two) Tj /F1 11 Tf 0.118 0.118 0.157 rg ( three) Tj "
+}
+
+test "a styled heading keeps its look when one word differs" {
+    let p = WPara { text: "Big plain", style: "Heading 1", size_pt: 22, bold: true }
+    para_format(mut p, 4, 9, .Bold(false))
+    let back = import_docx(export_docx(WriterDoc { paragraphs: [p.clone()] })?.view_of())?
+    assert bold_text(back.paragraphs[0]) == "[Big ]"
+    assert back.paragraphs[0].style == "Heading 1"
+}
