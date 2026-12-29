@@ -47,27 +47,6 @@ pub fn calc_format_range(book: CalcBook, sheet_ix: u64, rng: CellRange, style: C
     out
 }
 
-pub fn calc_insert_rows(book: CalcBook, sheet_ix: u64, row: u64, count: u64) -> CalcBook {
-    let out = book.clone()
-    for i in 0..out.sheets[sheet_ix].cells.len() {
-        if out.sheets[sheet_ix].cells[i].row >= row { out.sheets[sheet_ix].cells[i].row += count }
-    }
-    out
-}
-
-pub fn calc_delete_rows(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64) -> CalcBook {
-    let out = book.clone()
-    let kept: Vec<Cell> = []
-    for cell in book.sheets[sheet_ix].cells {
-        if cell.row >= r0 && cell.row <= r1 { continue }
-        let next = cell.clone()
-        if next.row > r1 { next.row -= r1 - r0 + 1 }
-        kept.push(next)
-    }
-    out.sheets[sheet_ix].cells = kept
-    out
-}
-
 pub fn range_numeric_stats(book: CalcBook, sheet_ix: u64, rng: CellRange) -> (f64, f64, u64) {
     let sum = 0.0
     let count: u64 = 0
@@ -101,9 +80,4 @@ pub fn calc_sum_below(book: CalcBook, sheet_ix: u64, rng: CellRange) -> CalcBook
         out = calc_set_cell(out, sheet_ix, target, col, "=SUM(${cell_ref(area.r0, col)}:${cell_ref(end, col)})")
     }
     out
-}
-
-pub fn selected_rows(s: State) -> (u64, u64) {
-    let rng = selection_range(s)
-    if rng.r1 == CALC_MAX_ROW { (s.c_row, s.c_row) } else { (rng.r0, rng.r1) }
 }

@@ -120,8 +120,8 @@ Every button acts on all the selected cells.
 
 ### Rows, sorting, and AutoSum
 
-- **+ Row** inserts as many rows as are selected above them; **- Row** deletes the selected rows.
-- **A→Z** and **Z→A** sort the data rows (row 2 onward, keeping row 1 as a header) by the selected column, comparing numbers numerically and text lexicographically.
+- **+ Row** inserts as many rows as are selected above them; **- Row** deletes the selected rows. **+ Col** and **- Col** do the same with columns. Formulas in every sheet, charts, rules and validations follow the cells; a reference to a deleted cell becomes `#REF!`.
+- **A→Z** and **Z→A** sort the data rows (row 2 onward, keeping row 1 as a header) by the selected column, or only the selected rows when there are several, comparing numbers numerically and text lexicographically.
 - **Σ AutoSum** writes a `=SUM(...)` formula into the selected cell that totals up to eight numeric cells above it in the same column. With a block selected, it writes one total per column below it.
 - The status bar shows the sum, average and count of the selected cells, or of the sheet when only one is selected.
 - A new chart takes the selected block.

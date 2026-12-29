@@ -343,7 +343,7 @@ pub fn calc_sort_range(book: CalcBook, sheet_ix: u64, r0: u64, r1: u64, col: u64
                 kept.push(Cell {
                     row: dest_row
                     col: c.col
-                    raw: c.raw.clone()
+                    raw: shift_formula(c.raw, dest_row.to_i64() - src_row.to_i64(), 0)
                     fmt: c.fmt.clone()
                     bold: c.bold
                     align: c.align.clone()
