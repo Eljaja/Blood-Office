@@ -1,0 +1,44 @@
+namespace office
+
+fn deck_with_table() -> State {
+    let s = initial_state(TAB_SLIDES)
+    s.slides.slides[0].shapes = [Shape { id: 9, kind: "table", x: 100.0, y: 100.0, w: 200.0, h: 100.0, rows: 1, cols: 1 }]
+    s.slides.active = 0
+    s
+}
+
+test "a shape is grabbed by its body or its corner" {
+    let s = deck_with_table()
+    let sl = s.slides.slides[0]
+    assert shape_hit(sl, "16:9", [], 150.0, 150.0, 8.0) == .Some((9, GrabKind.Move))
+    assert shape_hit(sl, "16:9", [], 302.0, 201.0, 8.0) is .None
+    assert shape_hit(sl, "16:9", [9], 302.0, 201.0, 8.0) == .Some((9, GrabKind.Size))
+    assert shape_hit(sl, "16:9", [9], 20.0, 20.0, 8.0) is .None
+}
+
+test "a drag moves the shape and is one undo step" {
+    let s = deck_with_table()
+    let steps = s.s_undo.len()
+    apply_ui_msg(mut s, .ShapeGrab(9, .Move, 150.0, 150.0, false))
+    apply_ui_msg(mut s, .ShapeDragTo(151.0, 150.0, false))
+    assert s.s_undo.len() == steps
+    apply_ui_msg(mut s, .ShapeDragTo(170.0, 160.0, false))
+    apply_ui_msg(mut s, .ShapeDragTo(190.0, 140.0, false))
+    apply_ui_msg(mut s, .ShapeDrop)
+    let sh = s.slides.slides[0].shapes[0]
+    assert sh.x == 140.0 && sh.y == 90.0 && s.s_undo.len() == steps + 1
+    apply_ui_msg(mut s, .ShapeGrab(9, .Size, 340.0, 190.0, false))
+    apply_ui_msg(mut s, .ShapeDragTo(390.0, 200.0, false))
+    apply_ui_msg(mut s, .ShapeDrop)
+    assert s.slides.slides[0].shapes[0].w == 250.0 && s.slides.slides[0].shapes[0].h == 110.0
+    apply_ui_msg(mut s, .Undo)
+    apply_ui_msg(mut s, .Undo)
+    assert s.slides.slides[0].shapes[0].x == 100.0
+}
+
+test "a cropped picture covers its box and keeps its proportions" {
+    assert picture_fit("fit", 200.0, 100.0, 100.0, 100.0) == (100.0, 100.0)
+    assert picture_fit("fill", 200.0, 100.0, 100.0, 100.0) == (200.0, 100.0)
+    let small = picture_shrink(Picture { w: 4, h: 2, rgba: Vec.filled(32, 80u8) }, 2)
+    assert small.w == 2 && small.h == 1 && small.rgba.len() == 8 && small.rgba[0] == 80
+}

@@ -1,76 +1,57 @@
 namespace office
 
-priv fn selection_has(ids: [u64], id: u64) -> bool {
-    for i in 0..ids.len() {
-        if ids[i] == id { return true }
-    }
-    false
-}
-
-/// Paints every picture and table shape of a slide onto the canvas at `scale` px per
-/// canvas unit. Runs in the slide editor and in Present mode, so the same geometry shows
-/// up in both.
-pub fn paint_slide_shapes(mut v: ui.View<Msg>, sl: Slide, size: str, scale: f32, sel: Vec<u64>, dark: bool) {
-    let shapes = slide_shapes(sl, size)
-    if shapes.len() == 0u64 { return }
-    let bg = slide_bg_u32(sl, dark)
-    let fg = slide_fg_u32(sl, dark)
-    let accent = parse_hex_color(sl.accent)
+pub fn paint_slide_shapes(mut v: ui.View<Msg>, s: State, sl: Slide, scale: f32, dark: bool, editing: bool) {
+    let shapes = slide_shapes(sl, s.slides.size)
     for i in 0..shapes.len() {
         let sh = shapes[i]
-        let selected = selection_has(sel.view_of(), sh.id)
-        if sh.kind == "picture" {
-            paint_picture_shape(mut v, sh, scale, selected, bg, fg)
-        } else if sh.kind == "table" {
-            paint_table_shape(mut v, sh, scale, selected, fg, accent, bg)
+        if !is_drawn_shape(sh) || sh.w <= 0.0 || sh.h <= 0.0 { continue }
+        let w = sh.w.to_f32() * scale
+        let h = sh.h.to_f32() * scale
+        let x = sh.x.to_f32() * scale
+        let y = sh.y.to_f32() * scale
+        put_at(mut v, "shape", i, x, y, w, h) { mut v =>
+            if sh.kind == "picture" { paint_picture_shape(mut v, s, sh, w, h, slide_fg_u32(sl, dark)) }
+            else { paint_table_shape(mut v, sh, scale, slide_fg_u32(sl, dark), parse_hex_color(sl.accent), slide_bg_u32(sl, dark)) }
+        }
+        if editing && shape_id_selected(s.shape_sel, sh.id) {
+            let ring = v.style(ui.Style { border_w: 2.0, border: .Some(ucol(theme_accent())) })
+            put_at(mut v, "ring", i, x, y, w, h, |mut v| v.rect("box", ui.Box { w: .Fixed(w), h: .Fixed(h), style: ring }))
+            paint(mut v, "grip", i, x + w - 5.0, y + h - 5.0, 10.0, 10.0, theme_accent())
         }
     }
 }
 
-priv fn shape_box_w(sh: Shape, fallback: f64, scale: f32) -> f32 {
-    (if sh.w > 0.0 { sh.w } else { fallback } * scale.to_f64()).to_f32()
-}
-
-priv fn shape_box_h(sh: Shape, fallback: f64, scale: f32) -> f32 {
-    (if sh.h > 0.0 { sh.h } else { fallback } * scale.to_f64()).to_f32()
-}
-
-/// Paints a picture shape as a sampled colour mosaic: decode the embedded bytes with the
-/// pure-Blood `image` package, then fill the shape box with one solid cell per sample.
-pub fn paint_picture_shape(mut v: ui.View<Msg>, sh: Shape, scale: f32, selected: bool, bg: u32, fg: u32) {
-    let w = shape_box_w(sh.clone(), 400.0, scale)
-    let h = shape_box_h(sh.clone(), 225.0, scale)
-    let ring = v.style(ui.Style {
-        bg: .Some(ucol(bg))
-        border_w: if selected { 2.0 } else { 1.0 }
-        border: .Some(ucol(if selected { 0xD62839u32 } else { bg }))
-        radius: 3.0
-    })
-    let pic = shape_picture(sh.clone())
-    v.col("shp-pic-${sh.id}", ui.Box { w: .Fixed(w), h: .Fixed(h), style: ring }) { mut v =>
-        match pic {
-            .None => {
-                lbl(mut v, "Picture (${sh.src}) — undecodable image data", fg, 12.0)
+fn paint_picture_shape(mut v: ui.View<Msg>, s: State, sh: Shape, w: f32, h: f32, fg: u32) {
+    let key = picture_key(sh)
+    let clip = v.style(ui.Style { clip_children: true })
+    v.row("pic", ui.Box { w: .Fixed(w), h: .Fixed(h), align: .Center, style: clip }) { mut v =>
+        for pic in s.pics {
+            if pic.key != key { continue }
+            if pic.id.is_none() {
+                lbl(mut v, "Cannot show ${sh.src}", fg, 12.0)
+                continue
             }
-            .Some(p) => {
-                let grid = picture_mosaic_grid(p.clone(), w.to_f64(), h.to_f64())
-                if grid.0 == 0u64 || grid.1 == 0u64 {
-                    lbl(mut v, "Picture (${sh.src})", fg, 12.0)
-                } else {
-                    let cols = grid.0
-                    let rows = grid.1
-                    let cells = picture_mosaic(p.clone(), cols, rows, sh.crop.clone(), bg)
-                    let cw = w / cols.to_f32()
-                    let ch = h / rows.to_f32()
-                    for ry in 0..rows {
-                        v.row("pr-${sh.id}-${ry}", ui.Box { w: .Fixed(w), h: .Fixed(ch), gap: 0.0 }) { mut v =>
-                            for cx in 0..cols {
-                                let ix = ry * cols + cx
-                                let color = if ix < cells.len() { cells[ix] } else { bg }
-                                let st = v.style(ui.Style { bg: .Some(ucol(color)) })
-                                v.rect("pc-${sh.id}-${ry}-${cx}", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st })
-                            }
-                        }
+            let (pw, ph) = picture_fit(sh.crop, pic.w, pic.h, w, h)
+            v.col("mid", ui.Box { w: .Fixed(w), h: .Fixed(ph), align: .Center }) { mut v => v.image("px", ui.Size { w: pw, h: ph }, pic.id) }
+        }
+    }
+}
+
+fn paint_table_shape(mut v: ui.View<Msg>, sh: Shape, scale: f32, fg: u32, accent: u32, bg: u32) {
+    let cells = shape_table_cells(sh)
+    if cells.is_empty() { return }
+    let (cell_w, cell_h) = shape_table_metrics(sh)
+    let cw = cell_w.to_f32() * scale
+    let ch = cell_h.to_f32() * scale
+    v.col("tbl", ui.Box { w: .Fixed(cw * sh.cols.to_f32()), h: .Fixed(ch * sh.rows.to_f32()) }) { mut v =>
+        for r in 0..sh.rows {
+            v.row_ix(r, ui.Box { w: .Fill, h: .Fixed(ch) }) { mut v =>
+                for c in 0..sh.cols {
+                    let cell = cells[r * sh.cols + c].clone()
+                    let st = v.style(ui.Style { bg: .Some(ucol(if cell.header { accent } else { bg })), border_w: 1.0, border: .Some(ucol(theme_border(false))), pad: ui.Insets.xy(6.0 * scale, 2.0) })
+                    v.col_at("cell", c, ui.Box { w: .Fixed(cw), h: .Fixed(ch), justify: .Center, style: st }) { mut v =>
+                        let ink = if cell.header { 0xFFFFFFu32 } else { fg }
+                        if cell.header { lbl_b(mut v, cell.text, ink, 14.0 * scale) } else { lbl(mut v, cell.text, ink, 14.0 * scale) }
                     }
                 }
             }
@@ -78,34 +59,30 @@ pub fn paint_picture_shape(mut v: ui.View<Msg>, sh: Shape, scale: f32, selected:
     }
 }
 
-/// Paints a table shape: one row per grid row, one bordered cell per column, header bold.
-pub fn paint_table_shape(mut v: ui.View<Msg>, sh: Shape, scale: f32, selected: bool, fg: u32, accent: u32, bg: u32) {
-    let w = shape_box_w(sh.clone(), 560.0, scale)
-    let cells = shape_table_cells(sh.clone())
-    let metrics = shape_table_metrics(sh.clone())
-    if cells.len() == 0u64 || sh.rows == 0u64 || sh.cols == 0u64 { return }
-    let cw = (metrics.0 * scale.to_f64()).to_f32()
-    let ch = (metrics.1 * scale.to_f64()).to_f32()
-    let border = theme_border(false)
-    v.col("shp-tbl-${sh.id}", ui.Box { w: .Fixed(w), gap: 0.0 }) { mut v =>
-        for ry in 0..sh.rows {
-            v.row("tr-${sh.id}-${ry}", ui.Box { w: .Fixed(w), h: .Fixed(ch), gap: 0.0 }) { mut v =>
-                for cx in 0..sh.cols {
-                    let cell = cells[ry * sh.cols + cx].clone()
-                    let fill = if cell.header { accent } else { bg }
-                    let color = if cell.header { 0xFFFFFFu32 } else { fg }
-                    let st = v.style(ui.Style {
-                        bg: .Some(ucol(fill))
-                        border_w: 1.0
-                        border: .Some(ucol(if selected { 0xD62839u32 } else { border }))
-                        pad: ui.Insets.xy(6.0, 2.0)
-                    })
-                    v.col("tc-${sh.id}-${ry}-${cx}", ui.Box { w: .Fixed(cw), h: .Fixed(ch), style: st }) { mut v =>
-                        let size = (if cell.header { 12.0 } else { 11.5 }) * scale
-                        if cell.header { lbl_b(mut v, cell.text, color, size) } else { lbl(mut v, cell.text, color, size) }
-                    }
-                }
+pub fn slide_input(s: State, scale: f32, move e: ui.InputEvent) -> ui.Reply<Msg> {
+    let x = (e.x / scale).to_f64()
+    let y = (e.y / scale).to_f64()
+    match move e.kind {
+        .Down { button, .. } => {
+            if !(button is .Left) { return .Pass }
+            if shape_hit(s.slides.slides[s.slides.active], s.slides.size, s.shape_sel, x, y, (10.0 / scale).to_f64()) is .Some((id, kind)) { return .Send(Msg.ShapeGrab(id, kind, x, y, e.mods.shift)) }
+            if s.shape_sel.is_empty() { .Pass } else { .Send(Msg.ShapeClear) }
+        }
+        .Move => if s.s_grab is .Some(_) { .Send(Msg.ShapeDragTo(x, y, e.mods.shift)) } else { .Pass }
+        .Up { .. } | .Cancel => if s.s_grab is .Some(_) { .Send(Msg.ShapeDrop) } else { .Pass }
+        .Key { key, .. } => {
+            if s.shape_sel.is_empty() { return .Pass }
+            let step: i64 = if e.mods.shift { 4 } else { 1 }
+            match key {
+                .Left => .Send(Msg.ShapeMove(0 - step, 0))
+                .Right => .Send(Msg.ShapeMove(step, 0))
+                .Up => .Send(Msg.ShapeMove(0, 0 - step))
+                .Down => .Send(Msg.ShapeMove(0, step))
+                .Delete | .Backspace => .Send(Msg.ShapeDelete)
+                .Escape => .Send(Msg.ShapeClear)
+                _ => .Pass
             }
         }
+        _ => .Pass
     }
 }

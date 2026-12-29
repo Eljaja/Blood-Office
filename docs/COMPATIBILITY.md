@@ -205,6 +205,6 @@ Compatibility claims in this document are checked in two ways:
 
 - **Writer:** tables, headers/footers, comments, and tracked changes round-trip; images, footnotes, equations, and content controls are not supported.
 - **Calc:** cross-sheet formulas, conditional formatting, and chart export exist; merged cells, pivot tables, defined names, and macros are not supported; fixed column widths.
-- **Slides:** text-centric slides with one exported master/layout; no free-form shapes, images, media, animations, or speaker notes in `.pptx`.
+- **Slides:** text-centric slides with one exported master/layout; pictures and tables are drawn on the canvas, other free-form shapes are not; no media, animations, or speaker notes in `.pptx`.
 - **Legacy and encrypted files:** binary `.doc`, `.xls`, `.ppt` and password-protected archives are refused cleanly.
 - **Platform:** native file dialogs work on Windows, macOS, and Linux; Linux needs `xdg-desktop-portal` with a file chooser backend.

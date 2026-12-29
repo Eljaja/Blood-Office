@@ -225,6 +225,9 @@ pub enum Msg {
     ShapeSelect(u64)
     ShapeToggle(u64)
     ShapeClear
+    ShapeGrab(u64, GrabKind, f64, f64, bool)
+    ShapeDragTo(f64, f64, bool)
+    ShapeDrop
     ShapeZOrder(str)
     ShapeAlign(str)
     ShapeDistribute(bool)
@@ -273,6 +276,8 @@ pub struct State {
 
     pub w_ed: WEditor = WEditor {}
     pub w_faces: Vec<str> = []
+    pub pics: Vec<SlidePic> = []
+    pub s_grab: Option<SlideGrab> = .None
     pub w_sel: u64 = 2
     pub w_cell: u64 = 0
     pub w_find: str = ""
@@ -399,7 +404,7 @@ fn w_page_changed(mut s: State) {
     s.w_dirty = true
 }
 
-priv fn s_snapshot(mut s: State) {
+fn s_snapshot(mut s: State) {
     s.s_undo.push(s.slides.clone())
     s.s_redo = []
     s.s_dirty = true
@@ -1164,7 +1169,12 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             }
         }
 
-        .SlideSelect(ix) => { if ix < s.slides.slides.len() { s.slides.active = ix } }
+        .SlideSelect(ix) => {
+            if ix < s.slides.slides.len() {
+                s.slides.active = ix
+                s.shape_sel = []
+            }
+        }
         .SlideInsertLayout(lay) => { s_snapshot(mut s); s.slides = deck_insert_after(s.slides, s.slides.active, lay); s.slides.active = s.slides.active + 1 }
         .SlideAddEnd => { s_snapshot(mut s); s.slides = deck_add_slide(s.slides, "title_content"); s.slides.active = s.slides.slides.len() - 1 }
         .SlideDelete => {
@@ -1215,6 +1225,9 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             } else { s.shape_sel.push(id) }
         }
         .ShapeClear => { s.shape_sel = [] }
+        .ShapeGrab(id, kind, x, y, extend) => shape_grab(mut s, id, kind, x, y, extend)
+        .ShapeDragTo(x, y, free) => shape_drag(mut s, x, y, free)
+        .ShapeDrop => { s.s_grab = .None }
         .ShapeZOrder(mode) => {
             if s.slides.active < s.slides.slides.len() && s.shape_sel.len() > 0 {
                 s_snapshot(mut s)

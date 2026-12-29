@@ -1,0 +1,57 @@
+namespace office
+
+@derive(Eq, Copy)
+pub enum GrabKind { Move, Size }
+
+pub struct SlideGrab {
+    pub kind: GrabKind = .Move
+    pub x: f64 = 0.0
+    pub y: f64 = 0.0
+    pub moved: bool = false
+    pub slide: Slide = Slide {}
+}
+
+pub fn slide_width(size: str) -> f64 { if size == "4:3" { 720.0 } else { 960.0 } }
+
+pub fn is_drawn_shape(sh: Shape) -> bool { sh.kind == "picture" || sh.kind == "table" }
+
+pub fn shape_hit(sl: Slide, size: str, sel: Vec<u64>, x: f64, y: f64, near: f64) -> Option<(u64, GrabKind)> {
+    let shapes = slide_shapes(sl, size)
+    for sh in shapes {
+        if is_drawn_shape(sh) && shape_id_selected(sel, sh.id) && std.f64.abs(x - sh.x - sh.w) <= near && std.f64.abs(y - sh.y - sh.h) <= near { return .Some((sh.id, GrabKind.Size)) }
+    }
+    let i = shapes.len()
+    while i > 0 {
+        i -= 1
+        let sh = shapes[i]
+        if is_drawn_shape(sh) && x >= sh.x && y >= sh.y && x <= sh.x + sh.w && y <= sh.y + sh.h { return .Some((sh.id, GrabKind.Move)) }
+    }
+    .None
+}
+
+pub fn shape_grab(mut s: State, id: u64, kind: GrabKind, x: f64, y: f64, extend: bool) {
+    if extend { if !shape_id_selected(s.shape_sel, id) { s.shape_sel.push(id) } }
+    else if !shape_id_selected(s.shape_sel, id) { s.shape_sel = [id] }
+    s.s_grab = .Some(SlideGrab { kind, x, y, slide: s.slides.slides[s.slides.active].clone() })
+}
+
+pub fn shape_drag(mut s: State, x: f64, y: f64, keep: bool) {
+    let Option.Some(grab) = s.s_grab else { return }
+    let dx = x - grab.x
+    let dy = y - grab.y
+    if !grab.moved {
+        if std.f64.abs(dx) + std.f64.abs(dy) < 3.0 { return }
+        s_snapshot(mut s)
+    }
+    let base = grab.slide.clone()
+    let size = s.slides.size.clone()
+    s.slides.slides[s.slides.active] = match grab.kind {
+        .Move => shape_move(base, size, s.shape_sel, dx, dy)
+        .Size => {
+            let sh = shape_by_id(base, size, s.shape_sel[0])
+            let dh = if keep || sh.kind != "picture" || sh.w <= 0.0 { dy } else { dx * sh.h / sh.w }
+            shape_resize(base, size, s.shape_sel, dx, dh)
+        }
+    }
+    s.s_grab = .Some(SlideGrab { moved: true, kind: grab.kind, x: grab.x, y: grab.y, slide: grab.slide.clone() })
+}

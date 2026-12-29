@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Calc grid:** it fills the window instead of stopping at 12 columns and 21 rows, scrolls with the mouse wheel, and follows the name box. Freeze Panes now keeps the frozen rows in sight; before, it only drew a line.
 - **Calc buttons act on the selection:** bold, number format, alignment, fill, row insert and delete, AutoSum, new charts, and the sum, average and count of the status bar. The totals of the status bar now add the values and not their rounded text.
 - **Writer is one continuous page now.** Paragraphs were separate one-line boxes; the text is now edited in place, on real pages with the margins, orientation, columns, header, footer and watermark of the document. A selection can run over many paragraphs, by mouse or keyboard, and bold, color, size and font apply to it, to the word under the cursor, or to what is typed next. Copy, cut and paste keep formats inside Writer. Italic and the chosen fonts are drawn.
+- **Slides pictures and tables sit where they belong.** They were drawn one under another below the text, and a picture was a mosaic of 16 cells. Now they show at their real place and resolution, in the editor and in the show. Drag one to move it, drag its corner to resize it, use the arrows to nudge it and Delete to remove it.
 
 ### Fixed
 

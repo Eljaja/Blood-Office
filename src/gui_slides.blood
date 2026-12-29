@@ -51,7 +51,7 @@ fn slide_canvas_scale(mut v: ui.View<Msg>, s: State) -> f32 {
     fit_scale(SLIDE_W, slide_height(s.slides.size, SLIDE_W), v.width() - panels, v.height() - bars) * zoom_scale(s.zoom)
 }
 
-fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, size: str, scale: f32) {
+fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, scale: f32) {
     let fg = slide_fg_u32(sl, false)
     let muted = slide_muted_u32(sl, false)
     let pad: f32 = (if sl.layout == "title" || sl.layout == "section" || sl.layout == "quote" { 56.0 } else { 44.0 }) * scale / 1.25
@@ -104,7 +104,6 @@ fn draw_slide_static_content(mut v: ui.View<Msg>, sl: Slide, size: str, scale: f
                 }
             }
         }
-        paint_slide_shapes(mut v, sl.clone(), size.clone(), scale, [], false)
     }
 }
 
@@ -121,8 +120,9 @@ pub fn draw_present(s: State, mut v: ui.View<Msg>) {
         })
         let show_h = slide_height(s.slides.size, PRESENT_W)
         let fit = fit_scale(PRESENT_W, show_h, v.width() - 48.0, v.height() - 110.0)
-        v.col("present-slide", ui.Box { w: .Fixed(PRESENT_W * fit), h: .Fixed(show_h * fit), style: slide_st }) { mut v =>
-            draw_slide_static_content(mut v, sl, s.slides.size.clone(), 1.25 * fit)
+        v.stack("present-slide", ui.Box { w: .Fixed(PRESENT_W * fit), h: .Fixed(show_h * fit), style: slide_st }) { mut v =>
+            draw_slide_static_content(mut v, sl, 1.25 * fit)
+            paint_slide_shapes(mut v, s, sl, PRESENT_W * fit / slide_width(s.slides.size).to_f32(), false, false)
         }
         let bar_st = v.style(st_box(theme_chrome(s.dark_mode), 14.0, 8.0, 8.0))
         v.row("present-bar", ui.Box { w: .Fixed(PRESENT_W * fit), gap: 14.0, align: .Center, style: bar_st }) { mut v =>
@@ -246,7 +246,6 @@ fn draw_slide_editor(mut v: ui.View<Msg>, s: State, zs: f32) {
                 }
             }
         }
-        paint_slide_shapes(mut v, sl.clone(), s.slides.size.clone(), 0.88 * zs, s.shape_sel.clone(), s.dark_mode)
     }
 }
 
@@ -418,6 +417,7 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                 }
             } else {
             let zs = slide_canvas_scale(mut v, s)
+            let unit = SLIDE_W * zs / slide_width(s.slides.size).to_f32()
             let desk = v.style(ui.Style { clip_children: true })
             v.col("s-canvas-center", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center, style: desk }) { mut v =>
                 let slide_box_st = v.style(ui.Style {
@@ -427,9 +427,11 @@ pub fn draw_slides(s: State, mut v: ui.View<Msg>) {
                     shadow_alpha: 0.35
                     shadow_dy: 6.0
                 })
-                v.col("s-slide-card", ui.Box { w: .Fixed(SLIDE_W * zs), h: .Fixed(slide_height(s.slides.size, SLIDE_W) * zs), style: slide_box_st }) { mut v =>
+                v.stack("s-slide-card", ui.Box { w: .Fixed(SLIDE_W * zs), h: .Fixed(slide_height(s.slides.size, SLIDE_W) * zs), style: slide_box_st }) { mut v =>
                     draw_slide_editor(mut v, s, zs)
+                    paint_slide_shapes(mut v, s, sl, unit, s.dark_mode, true)
                 }
+                v.on_input { move e => slide_input(s, unit, move e) }
             }
             if s.notes_open {
                 let notes_st = v.style(st_box(theme_panel(s.dark_mode), 10.0, 6.0, 6.0))
