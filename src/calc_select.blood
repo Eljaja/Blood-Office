@@ -5,11 +5,13 @@ pub enum GridHit {
     Cell { row: u64, col: u64 }
     Row { row: u64 }
     Col { col: u64 }
+    Edge { col: u64 }
+    Handle
     All
 }
 
 @derive(Eq, Copy)
-pub enum GridDrag { Idle, Cells, Rows, Cols }
+pub enum GridDrag { Idle, Cells, Rows, Cols, Edge, Fill }
 
 pub fn selection_range(s: State) -> CellRange {
     CellRange {
@@ -44,39 +46,30 @@ fn grid_index(at: f32, size: f32) -> i64 {
 }
 
 pub fn grid_hit(s: State, x: f32, y: f32) -> GridHit {
-    let zoom = zoom_scale(s.zoom)
-    let side = if s.c_show_headings { CALC_ROW_HEAD_W * zoom + 1.0 } else { 0.0 }
-    let col_ix = grid_index(x - side, CALC_COL_W * zoom + 1.0)
-    let row_ix = grid_index(y - CALC_HEAD_H * zoom, CALC_ROW_H * zoom)
-    let on_side = x < side
-    let on_head = y < CALC_HEAD_H * zoom
-    let row = if row_ix < 0 { 0u64 } else { grid_row(s, row_ix.to_u64()) }
-    let col = if col_ix < 0 { 0u64 } else { s.c_left + col_ix.to_u64() }
-    if on_side && on_head { return .All }
-    if on_head { return .Col { col } }
+    let head = CALC_HEAD_H * zoom_scale(s.zoom)
+    let on_side = x < grid_side(s)
+    if y < head {
+        if s.c_show_headings && grid_edge_at(s, x) is .Some(col) { return .Edge { col } }
+        return if on_side { GridHit.All } else { GridHit.Col { col: grid_col_at(s, x) } }
+    }
+    let row = grid_row(s, grid_index(y - head, CALC_ROW_H * zoom_scale(s.zoom)).to_u64())
     if on_side { return .Row { row } }
-    .Cell { row, col }
+    if on_handle(s, x, y) { return .Handle }
+    .Cell { row, col: grid_col_at(s, x) }
 }
 
 pub fn grid_drag_cell(s: State, x: f32, y: f32) -> (u64, u64) {
-    let zoom = zoom_scale(s.zoom)
-    let side = if s.c_show_headings { CALC_ROW_HEAD_W * zoom + 1.0 } else { 0.0 }
-    let col_ix = grid_index(x - side, CALC_COL_W * zoom + 1.0)
-    let row_ix = grid_index(y - CALC_HEAD_H * zoom, CALC_ROW_H * zoom)
-    let last_row = s.c_view.rows
-    let last_col = s.c_view.cols
+    let row_ix = grid_index(y - CALC_HEAD_H * zoom_scale(s.zoom), CALC_ROW_H * zoom_scale(s.zoom))
     let top = grid_row(s, s.c_freeze_row)
     let row = if row_ix < 0 {
         if top > s.c_freeze_row { top - 1 } else { 0u64 }
     } else {
-        grid_row(s, if row_ix.to_u64() > last_row { last_row } else { row_ix.to_u64() })
+        grid_row(s, if row_ix.to_u64() > s.c_view.rows { s.c_view.rows } else { row_ix.to_u64() })
     }
-    let col = if col_ix < 0 {
-        if s.c_left > 0 { s.c_left - 1 } else { 0u64 }
-    } else {
-        s.c_left + (if col_ix.to_u64() > last_col { last_col } else { col_ix.to_u64() })
-    }
-    (if row > CALC_MAX_ROW { CALC_MAX_ROW } else { row }, if col > CALC_MAX_COL { CALC_MAX_COL } else { col })
+    let edge = s.c_left + s.c_view.cols
+    let col = if x < grid_side(s) { if s.c_left > 0 { s.c_left - 1 } else { 0u64 } } else { grid_col_at(s, x) }
+    let col_in = if col > edge { edge } else { col }
+    (if row > CALC_MAX_ROW { CALC_MAX_ROW } else { row }, if col_in > CALC_MAX_COL { CALC_MAX_COL } else { col_in })
 }
 
 pub fn calc_select(mut s: State, row: u64, col: u64) {
@@ -109,13 +102,26 @@ pub fn calc_press(mut s: State, hit: GridHit, extend: bool) {
             s.c_end_col = col
             sync_bar(mut s)
         }
+        .Edge { col } => {
+            s.c_drag = .Edge
+            s.c_drag_col = col
+            s.c_resized = false
+        }
+        .Handle => {
+            s.c_drag = .Fill
+            s.c_fill = selection_range(s)
+        }
         .All => calc_select_all(mut s)
     }
 }
 
 pub fn calc_drag_to(mut s: State, row: u64, col: u64) {
     match s.c_drag {
-        .Idle => {}
+        .Idle | .Edge => {}
+        .Fill => {
+            s.c_fill = fill_target(selection_range(s), row, col)
+            calc_reveal(mut s, row, col)
+        }
         .Cells => {
             s.c_end_row = row
             s.c_end_col = col
@@ -259,14 +265,14 @@ pub fn calc_key(key: ui.KeyIn, mods: ui.Mods, view: GridView) -> Option<Msg> {
 
 pub fn calc_ends_edit(msg: Msg) -> bool {
     match msg {
-        .BarInput(_) | .CalcType(_) | .CalcEdit | .CalcCancel | .CalcWheel(_, _) | .CalcRelease | .Noop => false
+        .BarInput(_) | .CalcType(_) | .CalcEdit | .CalcCancel | .CalcWheel(_, _) | .CalcRelease | .CalcPointer(_) | .Noop => false
         _ => true
     }
 }
 
 pub fn calc_keeps_focus(msg: Msg) -> bool {
     match msg {
-        .BarInput(_) | .CalcNameInput(_) | .CalcWheel(_, _) | .Noop => true
+        .BarInput(_) | .CalcNameInput(_) | .CalcWheel(_, _) | .CalcPointer(_) | .Noop => true
         _ => false
     }
 }

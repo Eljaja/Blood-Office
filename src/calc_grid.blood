@@ -12,6 +12,7 @@ pub const CALC_MAX_FROZEN: u64 = 12
 pub struct GridView {
     pub rows: u64 = 20
     pub cols: u64 = 12
+    pub wide: u64 = 0
 }
 
 fn whole_cells(space: f32, size: f32) -> u64 {
@@ -64,6 +65,5 @@ pub fn calc_reveal(mut s: State, row: u64, col: u64) {
         let top = if s.c_top > frozen { s.c_top } else { frozen }
         if row >= top + body { s.c_top = row + 1 - body }
     }
-    if col < s.c_left { s.c_left = col }
-    if col >= s.c_left + s.c_view.cols { s.c_left = col + 1 - s.c_view.cols }
+    reveal_col(mut s, col)
 }
