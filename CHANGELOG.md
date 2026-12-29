@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Calc selection and typing:** drag, Shift and the headers select blocks, rows and columns. Typing goes straight into the cell, Enter and Tab keep it and move on, F2 or a double click edits, Delete clears the selection, and Ctrl with an arrow goes to the edge of the data.
+
 ### Changed
 
 - **Calc grid:** it fills the window instead of stopping at 12 columns and 21 rows, scrolls with the mouse wheel, and follows the name box. Freeze Panes now keeps the frozen rows in sight; before, it only drew a line.

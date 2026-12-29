@@ -1,0 +1,266 @@
+namespace office
+
+@derive(Eq, Copy)
+pub enum GridHit {
+    Cell { row: u64, col: u64 }
+    Row { row: u64 }
+    Col { col: u64 }
+    All
+}
+
+@derive(Eq, Copy)
+pub enum GridDrag { Idle, Cells, Rows, Cols }
+
+pub fn selection_range(s: State) -> CellRange {
+    CellRange {
+        r0: if s.c_row < s.c_end_row { s.c_row } else { s.c_end_row }
+        c0: if s.c_col < s.c_end_col { s.c_col } else { s.c_end_col }
+        r1: if s.c_row < s.c_end_row { s.c_end_row } else { s.c_row }
+        c1: if s.c_col < s.c_end_col { s.c_end_col } else { s.c_col }
+    }
+}
+
+pub fn selection_is_single(s: State) -> bool {
+    s.c_row == s.c_end_row && s.c_col == s.c_end_col
+}
+
+pub fn selection_label(s: State) -> str {
+    if selection_is_single(s) { return cell_ref(s.c_row, s.c_col) }
+    let rng = selection_range(s)
+    if rng.r0 == 0 && rng.r1 == CALC_MAX_ROW { return "${col_letters(rng.c0)}:${col_letters(rng.c1)}" }
+    if rng.c0 == 0 && rng.c1 == CALC_MAX_COL { return "${rng.r0 + 1}:${rng.r1 + 1}" }
+    "${cell_ref(rng.r0, rng.c0)}:${cell_ref(rng.r1, rng.c1)}"
+}
+
+pub fn grid_slot(s: State, row: u64) -> u64 {
+    let frozen = s.c_freeze_row
+    if row < frozen { return row }
+    let top = grid_row(s, frozen)
+    if row < top { frozen } else { row - top + frozen }
+}
+
+fn grid_index(at: f32, size: f32) -> i64 {
+    (at / size).floor().to_i64()
+}
+
+pub fn grid_hit(s: State, x: f32, y: f32) -> GridHit {
+    let zoom = zoom_scale(s.zoom)
+    let side = if s.c_show_headings { CALC_ROW_HEAD_W * zoom + 1.0 } else { 0.0 }
+    let col_ix = grid_index(x - side, CALC_COL_W * zoom + 1.0)
+    let row_ix = grid_index(y - CALC_HEAD_H * zoom, CALC_ROW_H * zoom)
+    let on_side = x < side
+    let on_head = y < CALC_HEAD_H * zoom
+    let row = if row_ix < 0 { 0u64 } else { grid_row(s, row_ix.to_u64()) }
+    let col = if col_ix < 0 { 0u64 } else { s.c_left + col_ix.to_u64() }
+    if on_side && on_head { return .All }
+    if on_head { return .Col { col } }
+    if on_side { return .Row { row } }
+    .Cell { row, col }
+}
+
+pub fn grid_drag_cell(s: State, x: f32, y: f32) -> (u64, u64) {
+    let zoom = zoom_scale(s.zoom)
+    let side = if s.c_show_headings { CALC_ROW_HEAD_W * zoom + 1.0 } else { 0.0 }
+    let col_ix = grid_index(x - side, CALC_COL_W * zoom + 1.0)
+    let row_ix = grid_index(y - CALC_HEAD_H * zoom, CALC_ROW_H * zoom)
+    let last_row = s.c_view.rows
+    let last_col = s.c_view.cols
+    let top = grid_row(s, s.c_freeze_row)
+    let row = if row_ix < 0 {
+        if top > s.c_freeze_row { top - 1 } else { 0u64 }
+    } else {
+        grid_row(s, if row_ix.to_u64() > last_row { last_row } else { row_ix.to_u64() })
+    }
+    let col = if col_ix < 0 {
+        if s.c_left > 0 { s.c_left - 1 } else { 0u64 }
+    } else {
+        s.c_left + (if col_ix.to_u64() > last_col { last_col } else { col_ix.to_u64() })
+    }
+    (if row > CALC_MAX_ROW { CALC_MAX_ROW } else { row }, if col > CALC_MAX_COL { CALC_MAX_COL } else { col })
+}
+
+pub fn calc_select(mut s: State, row: u64, col: u64) {
+    s.c_row = row
+    s.c_col = col
+    s.c_end_row = row
+    s.c_end_col = col
+    s.c_edit = false
+    s.c_name = .None
+    sync_bar(mut s)
+}
+
+pub fn calc_press(mut s: State, hit: GridHit, extend: bool) {
+    match hit {
+        .Cell { row, col } => {
+            s.c_drag = .Cells
+            if extend { s.c_end_row = row; s.c_end_col = col } else { calc_select(mut s, row, col) }
+        }
+        .Row { row } => {
+            s.c_drag = .Rows
+            if !extend { calc_select(mut s, row, 0) } else { s.c_col = 0 }
+            s.c_end_row = row
+            s.c_end_col = CALC_MAX_COL
+            sync_bar(mut s)
+        }
+        .Col { col } => {
+            s.c_drag = .Cols
+            if !extend { calc_select(mut s, 0, col) } else { s.c_row = 0 }
+            s.c_end_row = CALC_MAX_ROW
+            s.c_end_col = col
+            sync_bar(mut s)
+        }
+        .All => calc_select_all(mut s)
+    }
+}
+
+pub fn calc_drag_to(mut s: State, row: u64, col: u64) {
+    match s.c_drag {
+        .Idle => {}
+        .Cells => {
+            s.c_end_row = row
+            s.c_end_col = col
+            calc_reveal(mut s, row, col)
+        }
+        .Rows => {
+            s.c_end_row = row
+            calc_reveal(mut s, row, s.c_left)
+        }
+        .Cols => {
+            s.c_end_col = col
+            calc_reveal(mut s, grid_row(s, s.c_freeze_row), col)
+        }
+    }
+}
+
+pub fn calc_select_all(mut s: State) {
+    calc_select(mut s, 0, 0)
+    s.c_end_row = CALC_MAX_ROW
+    s.c_end_col = CALC_MAX_COL
+}
+
+pub fn calc_step(mut s: State, rows: i64, cols: i64, extend: bool) {
+    if extend {
+        s.c_end_row = clamp_step(s.c_end_row, rows, 0, CALC_MAX_ROW)
+        s.c_end_col = clamp_step(s.c_end_col, cols, 0, CALC_MAX_COL)
+        calc_reveal(mut s, if rows != 0 { s.c_end_row } else { grid_row(s, s.c_freeze_row) }, if cols != 0 { s.c_end_col } else { s.c_left })
+    } else {
+        calc_select(mut s, clamp_step(s.c_row, rows, 0, CALC_MAX_ROW), clamp_step(s.c_col, cols, 0, CALC_MAX_COL))
+        calc_reveal(mut s, s.c_row, s.c_col)
+    }
+}
+
+fn calc_filled(sheet: Sheet, row: u64, col: u64) -> bool {
+    if find_cell_index(sheet, row, col) is .Some(ix) { !sheet.cells[ix].raw.is_empty() } else { false }
+}
+
+fn jump_target(sheet: Sheet, row: u64, col: u64, rows: i64, cols: i64) -> (u64, u64) {
+    let (last_row, last_col) = sheet_extent(sheet)
+    let at = if rows != 0 { row } else { col }
+    let last = if rows != 0 { last_row } else { last_col }
+    let forward = rows > 0 || cols > 0
+    let end = if forward { if at > last { at } else { last } } else { 0u64 }
+    let pos = at
+    let run = false
+    while pos != end {
+        let next = if forward { pos + 1 } else { pos - 1 }
+        let filled = if rows != 0 { calc_filled(sheet, next, col) } else { calc_filled(sheet, row, next) }
+        if pos == at { run = filled && calc_filled(sheet, row, col) }
+        if run && !filled { break }
+        pos = next
+        if !run && filled { break }
+    }
+    if rows != 0 { (pos, col) } else { (row, pos) }
+}
+
+pub fn calc_jump(mut s: State, rows: i64, cols: i64, extend: bool) {
+    let sheet = s.calc.sheets[s.calc.active].clone()
+    let from_row = if extend { s.c_end_row } else { s.c_row }
+    let from_col = if extend { s.c_end_col } else { s.c_col }
+    let (row, col) = jump_target(sheet, from_row, from_col, rows, cols)
+    calc_step(mut s, row.to_i64() - from_row.to_i64(), col.to_i64() - from_col.to_i64(), extend)
+}
+
+pub fn calc_commit(mut s: State) -> bool {
+    if s.calc.active >= s.calc.sheets.len() { return false }
+    let sheet = s.calc.sheets[s.calc.active].clone()
+    s.c_edit = false
+    if get_cell(sheet, s.c_row, s.c_col).raw == s.bar_text { return true }
+    if sheet_validation_error(sheet, s.c_row, s.c_col, s.bar_text) is .Some(why) {
+        s.c_edit = true
+        s.status = "Blocked by data validation: ${why}"
+        return false
+    }
+    c_snapshot(mut s)
+    s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
+    s.status = "${cell_ref(s.c_row, s.c_col)} updated."
+    true
+}
+
+pub fn calc_settle(mut s: State) -> bool {
+    if s.c_edit { calc_commit(mut s) } else { true }
+}
+
+pub fn calc_begin_edit(mut s: State) {
+    if s.c_edit { return }
+    calc_select(mut s, s.c_row, s.c_col)
+    calc_reveal(mut s, s.c_row, s.c_col)
+    s.c_edit = true
+}
+
+pub fn calc_clear_cells(book: CalcBook, sheet_ix: u64, rng: CellRange) -> CalcBook {
+    let out = book.clone()
+    for i in 0..out.sheets[sheet_ix].cells.len() {
+        let row = out.sheets[sheet_ix].cells[i].row
+        let col = out.sheets[sheet_ix].cells[i].col
+        if range_contains(rng, row, col) { out.sheets[sheet_ix].cells[i].raw = "" }
+    }
+    out
+}
+
+pub fn calc_key(key: ui.KeyIn, mods: ui.Mods, view: GridView) -> Option<Msg> {
+    if mods.opt || mods.ctrl { return .None }
+    let page = view.rows.to_i64()
+    let ext = mods.shift
+    if mods.cmd {
+        return match key {
+            .Up => .Some(Msg.CalcJump(-1, 0, ext))
+            .Down => .Some(Msg.CalcJump(1, 0, ext))
+            .Left => .Some(Msg.CalcJump(0, -1, ext))
+            .Right => .Some(Msg.CalcJump(0, 1, ext))
+            .Home => .Some(Msg.CalcMove(0 - CALC_MAX_ROW.to_i64(), 0 - CALC_MAX_COL.to_i64(), ext, view))
+            .Char { ch } => if ch == 'a' { .Some(Msg.CalcSelectAll) } else { .None }
+            _ => .None
+        }
+    }
+    match key {
+        .Up => .Some(Msg.CalcMove(-1, 0, ext, view))
+        .Down => .Some(Msg.CalcMove(1, 0, ext, view))
+        .Left => .Some(Msg.CalcMove(0, -1, ext, view))
+        .Right => .Some(Msg.CalcMove(0, 1, ext, view))
+        .PageUp => .Some(Msg.CalcMove(0 - page, 0, ext, view))
+        .PageDown => .Some(Msg.CalcMove(page, 0, ext, view))
+        .Home => .Some(Msg.CalcMove(0, 0 - CALC_MAX_COL.to_i64(), ext, view))
+        .Enter => .Some(Msg.CalcCommit(if ext { -1 } else { 1 }, 0))
+        .Tab => .Some(Msg.CalcCommit(0, if ext { -1 } else { 1 }))
+        .Escape => .Some(Msg.CalcCancel)
+        .Delete => .Some(Msg.CalcDelete)
+        .Backspace => .Some(Msg.CalcType(""))
+        .Space => .Some(Msg.CalcType(" "))
+        .F { n } => if n == 2 { .Some(Msg.CalcEdit) } else { .None }
+        _ => .None
+    }
+}
+
+pub fn calc_ends_edit(msg: Msg) -> bool {
+    match msg {
+        .BarInput(_) | .CalcType(_) | .CalcEdit | .CalcCancel | .CalcWheel(_, _) | .CalcRelease | .Noop => false
+        _ => true
+    }
+}
+
+pub fn calc_keeps_focus(msg: Msg) -> bool {
+    match msg {
+        .BarInput(_) | .CalcNameInput(_) | .CalcWheel(_, _) | .Noop => true
+        _ => false
+    }
+}

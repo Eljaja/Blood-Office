@@ -318,8 +318,11 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
             .WinClose => { cmds.quit() }
             _ => {}
         }
+        if s.dialog is .None && s.active == TAB_CALC { cmds.focus(calc_focus_id(s)) }
         return
     }
+    let refocus = !calc_keeps_focus(msg)
+    if s.active == TAB_CALC && calc_ends_edit(msg) && !calc_settle(mut s) { return }
     match move msg {
         .WinClose => { cmds.quit() }
         .ShapeAddPicture => handle_file_action(mut s, FileAction.Picture, mut cmds)
@@ -402,6 +405,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
         }
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }
+    if refocus && s.active == TAB_CALC && s.modal.is_empty() { cmds.focus(calc_focus_id(s)) }
 }
 
 fn start_state(initial_tab: u64, present_mode: bool) -> State needs { std.sys.Env, std.sys.Fs } {

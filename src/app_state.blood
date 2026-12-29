@@ -110,6 +110,7 @@ pub enum Msg {
     CalcToggleHeadings
     CalcFreezeHere
     CalcUnfreeze
+    CalcNameInput(str)
     CalcNameGo(str)
     CalcRemoveDuplicates
     CalcTextToColumns
@@ -151,7 +152,17 @@ pub enum Msg {
     RuleClear
 
     CalcSelect(u64, u64)
-    CalcMove(i64, i64, GridView)
+    CalcMove(i64, i64, bool, GridView)
+    CalcJump(i64, i64, bool)
+    CalcPress(GridHit, bool, GridView)
+    CalcDragTo(u64, u64)
+    CalcRelease
+    CalcSelectAll
+    CalcType(str)
+    CalcEdit
+    CalcCommit(i64, i64)
+    CalcCancel
+    CalcDelete
     CalcWheel(i64, i64)
     CalcGridShift(u64, bool)
     BarInput(str)
@@ -257,6 +268,11 @@ pub struct State {
 
     pub c_row: u64 = 1
     pub c_col: u64 = 1
+    pub c_end_row: u64 = 1
+    pub c_end_col: u64 = 1
+    pub c_edit: bool = false
+    pub c_name: Option<str> = .None
+    pub c_drag: GridDrag = .Idle
     pub c_top: u64 = 0
     pub c_left: u64 = 0
     pub c_view: GridView = GridView {}
@@ -342,7 +358,7 @@ priv fn w_snapshot(mut s: State) {
     s.w_dirty = true
 }
 
-priv fn c_snapshot(mut s: State) {
+fn c_snapshot(mut s: State) {
     s.c_undo.push(s.calc.clone())
     s.c_redo = []
     s.c_dirty = true
@@ -360,7 +376,7 @@ priv fn s_snapshot(mut s: State) {
     s.s_dirty = true
 }
 
-priv fn sync_bar(mut s: State) {
+fn sync_bar(mut s: State) {
     if s.calc.active < s.calc.sheets.len() {
         s.bar_text = get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).raw
     } else {
@@ -407,6 +423,7 @@ pub fn apply_undo(mut s: State) {
         if (try s.c_undo.pop()).ok() is .Some(prev) {
             s.c_redo.push(s.calc.clone())
             s.calc = prev.clone()
+            s.c_edit = false
             sync_bar(mut s)
             s.c_dirty = true
         }
@@ -430,6 +447,7 @@ pub fn apply_redo(mut s: State) {
         if (try s.c_redo.pop()).ok() is .Some(nxt) {
             s.c_undo.push(s.calc.clone())
             s.calc = nxt.clone()
+            s.c_edit = false
             sync_bar(mut s)
             s.c_dirty = true
         }
@@ -1053,16 +1071,43 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             }
         }
         .CalcUnfreeze => { s.c_freeze_row = 0; s.status = "Freeze panes cleared." }
+        .CalcNameInput(text) => { s.c_name = .Some(text) }
         .CalcNameGo(raw) => {
-            let want = raw.trim()
-            if parse_cell_ref(want) is .Some((nr, nc)) { s.c_row = nr; s.c_col = nc; calc_reveal(mut s, nr, nc); sync_bar(mut s) }
-            else { s.status = "Name Box: enter a reference like B12." }
+            s.c_name = .None
+            if parse_range(raw) is .Some(rng) {
+                if calc_settle(mut s) {
+                    calc_select(mut s, rng.r0, rng.c0)
+                    s.c_end_row = rng.r1
+                    s.c_end_col = rng.c1
+                    calc_reveal(mut s, rng.r0, rng.c0)
+                }
+            } else { s.status = "Name Box: enter a reference like B12 or B2:D5." }
         }
-        .CalcSelect(r, c) => { s.c_row = r; s.c_col = c; sync_bar(mut s) }
-        .CalcMove(rows, cols, view) => {
+        .CalcSelect(r, c) => calc_select(mut s, r, c)
+        .CalcMove(rows, cols, extend, view) => {
             s.c_view = view
-            calc_step(mut s, rows, cols)
+            if calc_settle(mut s) { calc_step(mut s, rows, cols, extend) }
+        }
+        .CalcJump(rows, cols, extend) => { if calc_settle(mut s) { calc_jump(mut s, rows, cols, extend) } }
+        .CalcPress(hit, extend, view) => {
+            s.c_view = view
+            if calc_settle(mut s) { calc_press(mut s, hit, extend) }
+        }
+        .CalcDragTo(row, col) => calc_drag_to(mut s, row, col)
+        .CalcRelease => { s.c_drag = .Idle }
+        .CalcSelectAll => { if calc_settle(mut s) { calc_select_all(mut s) } }
+        .CalcType(text) => {
+            calc_begin_edit(mut s)
+            s.bar_text = text
+        }
+        .CalcEdit => calc_begin_edit(mut s)
+        .CalcCommit(rows, cols) => { if calc_commit(mut s) { calc_step(mut s, rows, cols, false) } }
+        .CalcCancel => calc_select(mut s, s.c_row, s.c_col)
+        .CalcDelete => {
+            c_snapshot(mut s)
+            s.calc = calc_clear_cells(s.calc, s.calc.active, selection_range(s))
             sync_bar(mut s)
+            s.status = "${selection_label(s)} cleared."
         }
         .CalcWheel(rows_milli, cols_milli) => calc_wheel(mut s, rows_milli, cols_milli)
         .CalcGridShift(axis, forward) => {
@@ -1070,19 +1115,8 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             let signed = if forward { step } else { 0 - step }
             if axis == CALC_AXIS_ROW { calc_scroll(mut s, signed, 0) } else { calc_scroll(mut s, 0, signed) }
         }
-        .BarInput(t) => { s.bar_text = t }
-        .CommitBar => {
-            if s.calc.active < s.calc.sheets.len() {
-                let sheet = s.calc.sheets[s.calc.active].clone()
-                if sheet_validation_error(sheet, s.c_row, s.c_col, s.bar_text.clone()) is .Some(msg) {
-                    s.status = "Blocked by data validation: ${msg}"
-                } else {
-                    c_snapshot(mut s)
-                    s.calc = calc_set_cell(s.calc, s.calc.active, s.c_row, s.c_col, s.bar_text)
-                    s.status = "${cell_ref(s.c_row, s.c_col)} updated."
-                }
-            }
-        }
+        .BarInput(t) => { s.bar_text = t; s.c_edit = true }
+        .CommitBar => { let _ = calc_commit(mut s) }
         .CalcToggleBold => {
             if s.calc.active < s.calc.sheets.len() {
                 c_snapshot(mut s)
@@ -1146,10 +1180,10 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
                 if max_r > 0 { s.calc = calc_sort_range(s.calc, s.calc.active, 1, max_r, s.c_col, asc); s.status = "Sorted data rows by column ${col_letters(s.c_col)}." }
             }
         }
-        .CalcAddSheet => { c_snapshot(mut s); s.calc = calc_add_sheet(s.calc); s.c_row = 0; s.c_col = 0; sync_bar(mut s) }
-        .CalcRemoveSheet => { c_snapshot(mut s); s.calc = calc_remove_sheet(s.calc, s.calc.active); s.c_row = 0; s.c_col = 0; sync_bar(mut s) }
+        .CalcAddSheet => { c_snapshot(mut s); s.calc = calc_add_sheet(s.calc); calc_select(mut s, 0, 0) }
+        .CalcRemoveSheet => { c_snapshot(mut s); s.calc = calc_remove_sheet(s.calc, s.calc.active); calc_select(mut s, 0, 0) }
         .CalcSwitchSheet(ix) => {
-            if ix < s.calc.sheets.len() { s.calc.active = ix; sync_bar(mut s) }
+            if ix < s.calc.sheets.len() && calc_settle(mut s) { s.calc.active = ix; calc_select(mut s, s.c_row, s.c_col) }
         }
         .CalcAutoSum => {
             if s.calc.active < s.calc.sheets.len() {
