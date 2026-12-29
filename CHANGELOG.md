@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - **Documents keep all their parts while they are edited.** Opening a file, or adding, deleting or replacing a paragraph, dropped the header, footer, margins, watermark, footnotes and comments that the document had, and adding or moving a slide set the deck back to 16:9 and the Office theme. Page settings changed in an opened `.docx` are now saved too.
+- **Slides fit the window.** The canvas and the slide show had a fixed size, so in a small window they covered the panels or left the screen. They now shrink to the space there is, keep 4:3 in the show too, and the slide previews no longer draw outside their card.
+- **Slides text in the dark theme:** the text of a white slide was drawn black on black. The editor now picks a readable colour, and the slide show uses the real colours of the slide.
 
 ## [0.14.0] - 2026-12-29
 
