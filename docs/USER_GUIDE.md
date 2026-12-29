@@ -237,6 +237,8 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 
 ## 5. Keyboard shortcuts
 
+On macOS, use `Cmd` instead of `Ctrl`.
+
 | Shortcut | Scope | Action |
 |---|---|---|
 | `Ctrl+S` | All studios | Save the active document |
@@ -244,7 +246,7 @@ Present mode hides the editor chrome and shows the current slide with a minimal 
 | `Ctrl+O` | All studios | Open a document |
 | `Ctrl+N` | All studios | Open the New Document dialog |
 | `Ctrl+Z` | All studios | Undo the last change in the active studio (also the **↶ Undo** chrome button) |
-| `Ctrl+Y` | All studios | Redo the last undone change in the active studio (also the **↷ Redo** chrome button) |
+| `Ctrl+Y` or `Ctrl+Shift+Z` | All studios | Redo the last undone change in the active studio (also the **↷ Redo** chrome button) |
 | `Esc` | All studios | Close an open modal; in Calc, revert the formula bar |
 | `Enter` | Rename Sheet dialog | Confirm the sheet rename |
 | Arrow keys | Calc | Move the selected cell; with `Shift` extend the selection, with `Ctrl` go to the edge of the data |

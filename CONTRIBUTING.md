@@ -94,6 +94,7 @@ src/                  Blood source files (single `namespace office`, no imports)
 assets/icon/          Logo source, multi-size .ico, .rc and compiled icon resource (.res.lib)
 build-support/win/    Optional CRT bootstrap and header shims for minimal Windows hosts
 build-support/icon/   Runtime window-icon installer compiled into the package
+build-support/mac/    Title bar double click for macOS compiled into the package
 build-support/linux/  D-Bus client for xdg-desktop-portal compiled into the package
 scripts/              Build, toolchain, icon, validation, and release helpers
 docs/                 Architecture, user guide, compatibility matrix, project site

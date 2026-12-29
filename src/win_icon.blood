@@ -3,10 +3,16 @@ namespace office
 extern service WindowIcon {
     fn install() = "blood_office_install_window_icon"
     fn set_dark(dark: i32) = "blood_office_set_dark_titlebar"
+    fn zoom() = "blood_office_zoom_window"
 }
 
 pub fn install_window_icon() needs { WindowIcon } {
     WindowIcon.install()
+}
+
+/// Zooms or minimises the window, as the macOS title bar setting says. Does nothing on other systems.
+pub fn zoom_window() needs { WindowIcon } {
+    WindowIcon.zoom()
 }
 
 pub fn set_window_dark_mode(dark: bool) needs { WindowIcon } {

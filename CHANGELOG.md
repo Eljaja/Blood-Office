@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- **macOS app:** `scripts/build_macos_app.py` builds `Blood Office.app` for Apple Silicon (macOS 15+), and releases carry it as `blood-office-macos-arm64.zip`. A macOS failure does not hold back the Windows release.
+- **Redo with Ctrl+Shift+Z**, or Cmd+Shift+Z on macOS, next to Ctrl+Y.
+- **Calc File tab** with New, Open, Save, Save As and Export, like Writer and Slides.
+- **Double click on the top bar** zooms or minimises the window on macOS, as set in System Settings.
 - **Calc selection and typing:** drag, Shift and the headers select blocks, rows and columns. Typing goes straight into the cell, Enter and Tab keep it and move on, F2 or a double click edits, Delete clears the selection, and Ctrl with an arrow goes to the edge of the data.
 - **Calc copy, cut and paste:** blocks go through the system clipboard as tab separated text, so they work with Excel and LibreOffice. Inside Blood Office they keep formulas and formats, and references without `$` move with the copy.
 - **Calc feel:** the selection has one outline with a handle to fill down or right, which continues a series of numbers, repeats text and moves formulas. Columns resize by dragging the edge of their header, with its pointer, and a double click fits them to their text. The widths of an opened `.xlsx` show in the grid.
@@ -22,8 +26,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Writer is one continuous page now.** Paragraphs were separate one-line boxes; the text is now edited in place, on real pages with the margins, orientation, columns, header, footer and watermark of the document. A selection can run over many paragraphs, by mouse or keyboard, and bold, color, size and font apply to it, to the word under the cursor, or to what is typed next. Copy, cut and paste keep formats inside Writer. Italic and the chosen fonts are drawn.
 - **Slides pictures and tables sit where they belong.** They were drawn one under another below the text, and a picture was a mosaic of 16 cells. Now they show at their real place and resolution, in the editor and in the show. Drag one to move it, drag its corner to resize it, use the arrows to nudge it and Delete to remove it.
 
+
 ### Fixed
 
+- The About window and the sample document name the Cmd key on macOS instead of Ctrl.
 - **Documents keep all their parts while they are edited.** Opening a file, or adding, deleting or replacing a paragraph, dropped the header, footer, margins, watermark, footnotes and comments that the document had, and adding or moving a slide set the deck back to 16:9 and the Office theme. Page settings changed in an opened `.docx` are now saved too.
 - **Slides fit the window.** The canvas and the slide show had a fixed size, so in a small window they covered the panels or left the screen. They now shrink to the space there is, keep 4:3 in the show too, and the slide previews no longer draw outside their card.
 - **Slides text in the dark theme:** the text of a white slide was drawn black on black. The editor now picks a readable colour, and the slide show uses the real colours of the slide.

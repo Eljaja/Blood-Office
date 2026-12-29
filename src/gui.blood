@@ -47,6 +47,8 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
         pad: ui.Insets.xy(10.0, 5.0)
     })
     v.row("top-chrome", ui.Box { w: .Fill, h: .Fixed(40.0), gap: 6.0, align: .Center, style: bar }) { mut v =>
+        // The close, minimise and zoom buttons of macOS lie over the start of this row.
+        if std.os.target() is .MacOs { v.rect("window-buttons", ui.Box { w: .Fixed(62.0), h: .Fixed(1.0) }) }
         let mark = v.style(ui.Style { bg: .Some(ucol(theme_accent())), radius: 6.0 })
         v.rect("app-mark", ui.Box { w: .Fixed(18.0), h: .Fixed(18.0), style: mark })
         tool_btn(mut v, s.dark_mode, "tab-writer", "Writer", s.active == TAB_WRITER, .SwitchApp(TAB_WRITER))
@@ -66,6 +68,11 @@ fn draw_top_chrome(mut v: ui.View<Msg>, s: State) {
         vsep(mut v, s.dark_mode, "top-sep3")
         sec_btn(mut v, s.dark_mode, "win-max", symbol("⛶", "□"), .WinMaximize)
         sec_btn(mut v, s.dark_mode, "win-close", "✕", .WinClose)
+    }
+    if std.os.target() is .MacOs {
+        v.on_input { move e =>
+            if e.kind is .Down { button, clicks } && button == .Left && clicks == 2 { .Send(.WinZoom) } else { .Pass }
+        }
     }
 }
 
@@ -144,7 +151,8 @@ fn draw_modal_box(mut v: ui.View<Msg>, s: State) {
                 v.rect("ab-rule", ui.Box { w: .Fill, h: .Fixed(1.0), style: v.style(ui.Style { bg: .Some(ucol(theme_border(s.dark_mode))) }) })
                 lbl(mut v, "Writer, Calc, and Slides sharing one native GPU-accelerated shell on Blood's ui toolkit (Direct3D 12 + DirectWrite on Windows).", theme_text(s.dark_mode), 12.5)
                 lbl(mut v, "Formats: .docx, .xlsx, .pptx OpenXML, .pdf, .csv/.tsv, .md, and native .bdoc/.bsheet/.bslides JSON formats.", theme_text(s.dark_mode), 12.0)
-                lbl(mut v, "Shortcuts: Ctrl+S Save  •  Ctrl+O Open  •  Ctrl+N New  •  Ctrl+Z Undo  •  Ctrl+Y Redo  •  Arrows in Calc  •  Arrow keys & Esc in Present.", theme_muted(s.dark_mode), 11.5)
+                let mod = shortcut_mod()
+                lbl(mut v, "Shortcuts: ${mod}+S Save  •  ${mod}+O Open  •  ${mod}+N New  •  ${mod}+Z Undo  •  ${mod}+Y Redo  •  Arrows in Calc  •  Arrow keys & Esc in Present.", theme_muted(s.dark_mode), 11.5)
                 v.row("ab-links", ui.Box { w: .Fill, gap: 8.0 }) { mut v =>
                     prim_btn(mut v, "ab-repo", "GitHub Repo", .OpenUrl("https://github.com/saboorsarem/Blood-Office"))
                     sec_btn(mut v, s.dark_mode, "ab-rel", "Get Updates", .OpenUrl("https://github.com/saboorsarem/Blood-Office/releases/latest"))
@@ -305,6 +313,7 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: 'w' }, ui.Mods { cmd: true }, .WinClose)
             v.key(ui.KeyIn.Char { ch: 'z' }, ui.Mods { cmd: true }, .Undo)
             v.key(ui.KeyIn.Char { ch: 'y' }, ui.Mods { cmd: true }, .Redo)
+            v.key(ui.KeyIn.Char { ch: 'z' }, ui.Mods { cmd: true, shift: true }, .Redo)
             v.key(ui.KeyIn.Char { ch: '+' }, ui.Mods { cmd: true }, .ZoomIn)
             v.key(ui.KeyIn.Char { ch: '=' }, ui.Mods { cmd: true }, .ZoomIn)
             v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
@@ -368,6 +377,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
         }
         .ShapeAddPicture => handle_file_action(mut s, FileAction.Picture, mut cmds)
         .WinMaximize => { cmds.fullscreen() }
+        .WinZoom => zoom_window()
         .OpenDialog => { if !ask_before(mut s, .Open) { handle_file_action(mut s, FileAction.Open, mut cmds) } }
         .Save => save_active(mut s, mut cmds)
         .SaveAs => handle_file_action(mut s, FileAction.SaveAs, mut cmds)

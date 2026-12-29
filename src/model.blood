@@ -330,7 +330,7 @@ pub fn writer_sample() -> WriterDoc {
             ], true))
             WPara { text: "Fast software should feel inevitable. Zero browser runtimes. Zero Electron. Just native code.", style: "Quote", italic: true, size_pt: 12, color: "555566" }
             WPara { text: "Next steps", style: "Heading 1", size_pt: 22, bold: true }
-            WPara { text: "Open this document with Ctrl+S to save it as .docx.", list_kind: "number" }
+            WPara { text: "Press ${shortcut_mod()}+S to save this document as .docx.", list_kind: "number" }
             WPara { text: "Switch to Calc to test =SUM(A1:A5) and formatting.", list_kind: "number" }
             WPara { text: "Open Slides and press Present to run the deck.", list_kind: "number" }
         ]

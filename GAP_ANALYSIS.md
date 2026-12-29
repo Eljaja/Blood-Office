@@ -353,3 +353,9 @@ Landed in 0.11.0:
 
 - **Linux x86-64 is shipped (contributed by @tryingtoaec):** the Linux workflow builds an AppImage and a `.tar.gz` from Ubuntu 22.04; file dialogs and links go through `xdg-desktop-portal` (`src/linux_portal.blood`, `build-support/linux/portal.c`); the help/full-screen symbols render correctly and the agent skill finds the home folder. Requirements: glibc 2.34+, a Vulkan driver and a running portal service for dialogs.
 - **macOS arm64 — still pending:** branch `macos-local`, no verified Apple Silicon/CI run, no macOS asset in this release.
+
+## Unreleased — macOS support
+
+- **macOS arm64:** `scripts/build_macos_app.py` builds `Blood Office.app` and `blood-office-macos-arm64.zip`; `scripts/smoke-macos.sh` tests the archive. This replaces the `macos-local` branch.
+- **Opening documents from Finder — BLOCKED:** Blood's `ui` shell does not pass on macOS open-file events, so the app declares no document types.
+- **Notarisation — not done:** it needs an Apple Developer ID. The app is signed ad hoc.

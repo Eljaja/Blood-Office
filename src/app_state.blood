@@ -129,6 +129,7 @@ pub enum Msg {
     LeaveSave
     LeaveDiscard
     WinMaximize
+    WinZoom
     DialogPoll
     WInsertBelow
     WDelete
@@ -1558,7 +1559,7 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CloseHelpMenu => { s.help_open = false }
         .ToggleDarkMode => { s.dark_mode = !s.dark_mode }
         .OpenDialog | .Save | .SaveAs | .ExportPrimary | .CheckUpdates | .OpenUrl(_) | .InstallAgentSkill(_) | .MMLoad => {}
-        .WinClose | .LeaveSave | .LeaveDiscard | .WinMaximize | .DialogPoll => {}
+        .WinClose | .WinMaximize | .WinZoom | .LeaveSave | .LeaveDiscard | .DialogPoll => {}
     }
 }
 
