@@ -81,6 +81,7 @@ pub fn calc_copy(mut s: State, cut: bool) {
     let text = out.to_str() ?? ""
     s.c_clip = CalcClip { text: text.clone(), sheet: sheet_ix, area, cells, cut }
     s.clip_out = .Some(text)
+    s.c_marked = true
     s.status = "${selection_label(s)} ${if cut { "cut" } else { "copied" }}."
 }
 
@@ -139,7 +140,10 @@ fn paste_cells(mut s: State, clip: CalcClip) {
         }
         row += rows
     }
-    if clip.cut { s.c_clip = CalcClip {} }
+    if clip.cut {
+        s.c_clip = CalcClip {}
+        s.c_marked = false
+    }
     calc_mark(mut s, target)
 }
 

@@ -298,13 +298,14 @@ pub fn draw(s: State, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Char { ch: '=' }, ui.Mods { cmd: true }, .ZoomIn)
             v.key(ui.KeyIn.Char { ch: '-' }, ui.Mods { cmd: true }, .ZoomOut)
             v.key(ui.KeyIn.Char { ch: '0' }, ui.Mods { cmd: true }, .ZoomReset)
-            v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar)
+            if s.active != TAB_CALC { v.key(ui.KeyIn.Char { ch: 'b' }, ui.Mods { cmd: true }, .ToggleSidebar) }
             v.key(ui.KeyIn.Escape, ui.Mods {}, .CloseModal)
             if s.modal == "rename_sheet" { v.key(ui.KeyIn.Enter, ui.Mods {}, .ConfirmRenameSheet) }
         }
         if s.help_open {
             draw_help_dropdown(mut v, s)
         }
+        if s.c_menu is .Some((x, y)) { draw_calc_menu(mut v, s, x, y) }
         if !s.modal.is_empty() {
             draw_modal_box(mut v, s)
         }
@@ -324,6 +325,7 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
         return
     }
     let refocus = !calc_keeps_focus(msg)
+    if !calc_menu_stays(msg) { s.c_menu = .None }
     if s.active == TAB_CALC && calc_ends_edit(msg) && !calc_settle(mut s) { return }
     match move msg {
         .WinClose => { cmds.quit() }
@@ -405,8 +407,10 @@ pub fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.E
             apply_ui_msg(mut s, .WNewLine)
             cmds.focus(writer_edit_id(s.w_sel))
         }
+        .CalcField(edit) => calc_field_edit(mut s, edit)
         other => { apply_ui_msg(mut s, move other); set_window_dark_mode(s.dark_mode) }
     }
+    calc_load_field(mut s)
     if refocus && s.active == TAB_CALC && s.modal.is_empty() { cmds.focus(calc_focus_id(s)) }
 }
 
@@ -431,6 +435,7 @@ fn send_msg(mut r: ui.app.Runner<ui.app.Main, Msg>, mut s: State, move msg: Msg)
 pub fn run_gui_app(initial_tab: u64, present_mode: bool) -> u8 needs { std.sys.Env, std.sys.Fs, ui.WindowHost, ui.desktop.Host, LinuxPortal, WindowIcon } {
     install_window_icon()
     let s = start_state(initial_tab, present_mode)
+    calc_load_field(mut s)
     let r = ui.app.Runner.open<ui.app.Main, Msg>()
     defer r.close()
     let started = false

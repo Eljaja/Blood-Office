@@ -170,6 +170,10 @@ pub enum Msg {
     CalcCut
     CalcPasteAsk
     CalcPaste(str)
+    CalcField(FieldEdit)
+    CalcPoint(u64, u64, bool)
+    CalcMenu(u64, u64, GridHit, GridView)
+    CalcMenuClose
     CalcWheel(i64, i64)
     CalcGridShift(u64, bool)
     BarInput(str)
@@ -287,6 +291,11 @@ pub struct State {
     pub c_fill: CellRange = CellRange {}
     pub c_pointer: ui.PointerCursor = .Default
     pub c_clip: CalcClip = CalcClip {}
+    pub c_marked: bool = false
+    pub c_field: ui.TextField = ui.TextField {}
+    pub c_point: CellRange = CellRange {}
+    pub c_point_len: u64 = 0
+    pub c_menu: Option<(u64, u64)> = .None
     pub clip_out: Option<str> = .None
     pub clip_ask: bool = false
     pub c_top: u64 = 0
@@ -1132,12 +1141,26 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
         .CalcType(text) => {
             calc_begin_edit(mut s)
             s.bar_text = text
+            s.c_marked = false
         }
         .CalcEdit => calc_begin_edit(mut s)
         .CalcCommit(rows, cols) => { if calc_commit(mut s) { calc_step(mut s, rows, cols, false) } }
-        .CalcCancel => calc_select(mut s, s.c_row, s.c_col)
+        .CalcCancel => {
+            if !s.c_edit && s.c_marked {
+                s.c_marked = false
+                s.c_clip = CalcClip {}
+            } else { calc_select(mut s, s.c_row, s.c_col) }
+        }
+        .CalcField(_) => {}
+        .CalcPoint(row, col, extend) => {
+            s.c_drag = .Point
+            calc_point(mut s, row, col, extend)
+        }
+        .CalcMenu(x, y, hit, view) => calc_open_menu(mut s, x, y, hit, view)
+        .CalcMenuClose => { s.c_menu = .None }
         .CalcDelete => {
             c_snapshot(mut s)
+            s.c_marked = false
             s.calc = calc_clear_cells(s.calc, s.calc.active, selection_range(s))
             sync_bar(mut s)
             s.status = "${selection_label(s)} cleared."
@@ -1152,7 +1175,12 @@ pub fn apply_ui_msg(mut s: State, move msg: Msg) {
             let signed = if forward { step } else { 0 - step }
             if axis == CALC_AXIS_ROW { calc_scroll(mut s, signed, 0) } else { calc_scroll(mut s, 0, signed) }
         }
-        .BarInput(t) => { s.bar_text = t; s.c_edit = true }
+        .BarInput(t) => {
+            s.bar_text = t
+            s.c_edit = true
+            s.c_marked = false
+            s.c_point_len = 0
+        }
         .CommitBar => { let _ = calc_commit(mut s) }
         .CalcToggleBold => {
             let on = !get_cell(s.calc.sheets[s.calc.active], s.c_row, s.c_col).bold

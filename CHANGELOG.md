@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Calc copy, cut and paste:** blocks go through the system clipboard as tab separated text, so they work with Excel and LibreOffice. Inside Blood Office they keep formulas and formats, and references without `$` move with the copy.
 - **Calc feel:** the selection has one outline with a handle to fill down or right, which continues a series of numbers, repeats text and moves formulas. Columns resize by dragging the edge of their header, with its pointer, and a double click fits them to their text. The widths of an opened `.xlsx` show in the grid.
 - **Calc columns:** insert and delete columns, next to the row buttons.
+- **Calc details:** a dashed line marks copied and cut cells, a click while typing a formula writes the reference, the right button opens a menu, long text runs over empty cells, a number that does not fit shows `###`, and Ctrl+B is bold.
 
 ### Changed
 

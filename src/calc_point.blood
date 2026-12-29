@@ -1,0 +1,52 @@
+namespace office
+
+pub fn can_point(s: State) -> bool {
+    if !s.c_edit || !s.bar_text.starts_with("=") { return false }
+    if s.c_point_len > 0 { return true }
+    let last = s.bar_text.byte(s.bar_text.len() - 1)
+    "=+-*/^&(,;:<> ".contains(std.text.from_utf8_lossy([last]))
+}
+
+pub fn calc_point(mut s: State, row: u64, col: u64, extend: bool) {
+    let keep = s.bar_text.len() - s.c_point_len
+    let from = if extend && s.c_point_len > 0 { s.c_point } else { CellRange { r0: row, c0: col, r1: row, c1: col } }
+    s.c_point = CellRange { r0: from.r0, c0: from.c0, r1: row, c1: col }
+    let area = point_area(s)
+    let name = if area.r0 == area.r1 && area.c0 == area.c1 { cell_ref(row, col) } else { "${cell_ref(area.r0, area.c0)}:${cell_ref(area.r1, area.c1)}" }
+    s.bar_text = "${s.bar_text[0..keep]}${name}"
+    s.c_point_len = name.len()
+}
+
+pub fn point_area(s: State) -> CellRange {
+    let p = s.c_point
+    CellRange {
+        r0: if p.r0 < p.r1 { p.r0 } else { p.r1 }
+        c0: if p.c0 < p.c1 { p.c0 } else { p.c1 }
+        r1: if p.r0 < p.r1 { p.r1 } else { p.r0 }
+        c1: if p.c0 < p.c1 { p.c1 } else { p.c0 }
+    }
+}
+
+pub fn calc_open_menu(mut s: State, x: u64, y: u64, hit: GridHit, view: GridView) {
+    s.c_view = view
+    if !calc_settle(mut s) { return }
+    let rng = selection_range(s)
+    let inside = match hit {
+        .Cell { row, col } => range_contains(rng, row, col)
+        .Row { row } => rng.c1 == CALC_MAX_COL && row >= rng.r0 && row <= rng.r1
+        .Col { col } | .Edge { col } => rng.r1 == CALC_MAX_ROW && col >= rng.c0 && col <= rng.c1
+        _ => true
+    }
+    if !inside {
+        calc_press(mut s, if hit is .Edge { col } { GridHit.Col { col } } else { hit }, false)
+        s.c_drag = .Idle
+    }
+    s.c_menu = .Some((x, y))
+}
+
+pub fn calc_menu_stays(msg: Msg) -> bool {
+    match msg {
+        .CalcMenu(_, _, _, _) | .CalcPointer(_) | .CalcRelease | .Noop => true
+        _ => false
+    }
+}
